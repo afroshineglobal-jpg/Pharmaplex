@@ -1,4 +1,5 @@
 import { ConflictException } from '@nestjs/common';
+import { toIsoDate } from './lagos-date';
 import type { MovementKind } from '../generated/prisma/enums';
 import type { TenantTx } from '../prisma/prisma.service';
 
@@ -56,4 +57,28 @@ export async function applyMovement(tx: TenantTx, m: MovementInput): Promise<voi
     }
     throw err;
   }
+}
+
+/**
+ * The batch with this number for this product, created if new. A batch number
+ * already recorded with a different expiry is refused: it is almost always a
+ * typing mistake, and one batch has one expiry date.
+ */
+export async function findOrCreateBatch(
+  tx: TenantTx,
+  b: { tenantId: string; productId: string; batchNumber: string; expiryDate: string },
+) {
+  const batchNumber = b.batchNumber.trim().toUpperCase();
+  const existing = await tx.batch.findUnique({
+    where: { tenantId_productId_batchNumber: { tenantId: b.tenantId, productId: b.productId, batchNumber } },
+  });
+  if (existing) {
+    if (toIsoDate(existing.expiryDate) !== b.expiryDate) {
+      throw new ConflictException(`Batch ${batchNumber} is already recorded with expiry ${toIsoDate(existing.expiryDate)}`);
+    }
+    return existing;
+  }
+  return tx.batch.create({
+    data: { tenantId: b.tenantId, productId: b.productId, batchNumber, expiryDate: new Date(`${b.expiryDate}T00:00:00Z`) },
+  });
 }

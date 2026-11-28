@@ -7,6 +7,14 @@ import { addDays, lagosToday } from '../stock/lagos-date';
 
 export const EXPIRING_SOON_DAYS = 90;
 
+type Results<T extends readonly (() => Promise<unknown>)[]> = { -readonly [K in keyof T]: Awaited<ReturnType<T[K]>> };
+
+async function sequence<const T extends readonly (() => Promise<unknown>)[]>(steps: T): Promise<Results<T>> {
+  const out: unknown[] = [];
+  for (const step of steps) out.push(await step());
+  return out as Results<T>;
+}
+
 @Controller('dashboard')
 export class DashboardController {
   constructor(private readonly prisma: PrismaService) {}
@@ -15,19 +23,20 @@ export class DashboardController {
   summary(@Auth() auth: AuthContext): Promise<DashboardSummary> {
     const soon = addDays(lagosToday(), EXPIRING_SOON_DAYS);
     return this.prisma.withTenant(auth.tenantId, async (tx) => {
-      const [tenant, locations, productCount, userCount, value, expiring, low] = await Promise.all([
-        tx.tenant.findUniqueOrThrow({ where: { id: auth.tenantId } }),
-        tx.location.findMany({ orderBy: [{ kind: 'desc' }, { name: 'asc' }] }),
-        tx.product.count({ where: { active: true } }),
-        tx.user.count({ where: { active: true } }),
-        tx.$queryRaw<{ v: string | null }[]>`
+      // One connection per transaction: run the queries one after another.
+      const [tenant, locations, productCount, userCount, value, expiring, low, onOrder] = await sequence([
+        () => tx.tenant.findUniqueOrThrow({ where: { id: auth.tenantId } }),
+        () => tx.location.findMany({ orderBy: [{ kind: 'desc' }, { name: 'asc' }] }),
+        () => tx.product.count({ where: { active: true } }),
+        () => tx.user.count({ where: { active: true } }),
+        () => tx.$queryRaw<{ v: string | null }[]>`
           SELECT ROUND(SUM(l.quantity::numeric * p.pack_cost_kobo / p.pack_size))::text AS v
           FROM stock_levels l JOIN products p ON p.id = l.product_id WHERE l.quantity > 0`,
-        tx.$queryRaw<{ n: bigint }[]>`
+        () => tx.$queryRaw<{ n: bigint }[]>`
           SELECT COUNT(*) AS n FROM stock_levels l JOIN batches b ON b.id = l.batch_id
           WHERE l.quantity > 0 AND b.expiry_date <= ${soon}::date`,
         // A product is low at a branch when what is on hand there is under its reorder level.
-        tx.$queryRaw<{ n: bigint }[]>`
+        () => tx.$queryRaw<{ n: bigint }[]>`
           SELECT COUNT(*) AS n FROM (
             SELECT p.id, loc.id AS loc
             FROM products p CROSS JOIN locations loc
@@ -36,6 +45,11 @@ export class DashboardController {
             GROUP BY p.id, loc.id, p.reorder_level
             HAVING COALESCE(SUM(l.quantity), 0) < p.reorder_level
           ) t`,
+        () => tx.$queryRaw<{ n: bigint; v: string | null }[]>`
+          SELECT COUNT(DISTINCT o.id) AS n,
+                 SUM((ol.ordered_packs - ol.received_packs)::numeric * ol.pack_cost_kobo)::text AS v
+          FROM purchase_orders o JOIN purchase_order_lines ol ON ol.purchase_order_id = o.id
+          WHERE o.status IN ('SENT', 'PARTLY_RECEIVED')`,
       ]);
       return {
         tenantName: tenant.name,
@@ -45,6 +59,8 @@ export class DashboardController {
         stockValueKobo: value[0]?.v ?? '0',
         expiringSoonCount: Number(expiring[0]?.n ?? 0),
         lowStockCount: Number(low[0]?.n ?? 0),
+        openOrderCount: Number(onOrder[0]?.n ?? 0),
+        onOrderValueKobo: onOrder[0]?.v ?? '0',
       };
     });
   }

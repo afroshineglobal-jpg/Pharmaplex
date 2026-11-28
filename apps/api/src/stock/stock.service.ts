@@ -15,7 +15,7 @@ import { randomUUID } from 'node:crypto';
 import type { AuthContext } from '../auth/auth.types';
 import { Prisma } from '../generated/prisma/client';
 import { PrismaService, TenantTx } from '../prisma/prisma.service';
-import { applyMovement } from './ledger';
+import { applyMovement, findOrCreateBatch } from './ledger';
 import { addDays, daysBetween, lagosToday, toIsoDate } from './lagos-date';
 
 interface StockRowRaw {
@@ -27,6 +27,7 @@ interface StockRowRaw {
   unit_name: string;
   pack_size: number;
   pack_price_kobo: bigint;
+  pack_cost_kobo: bigint;
   reorder_level: number;
   on_hand: bigint;
   nearest_expiry: Date | null;
@@ -43,6 +44,7 @@ function toStockRow(r: StockRowRaw): StockRowDto {
     unitName: r.unit_name,
     packSize: r.pack_size,
     packPriceKobo: r.pack_price_kobo.toString(),
+    packCostKobo: r.pack_cost_kobo.toString(),
     reorderLevel: r.reorder_level,
     onHand: Number(r.on_hand),
     nearestExpiry: r.nearest_expiry ? toIsoDate(r.nearest_expiry) : null,
@@ -55,7 +57,7 @@ export class StockService {
   constructor(private readonly prisma: PrismaService) {}
 
   /** Non-owners may only move stock at their own location. */
-  private assertCanActAt(auth: AuthContext, locationId: string) {
+  assertCanActAt(auth: AuthContext, locationId: string) {
     if (auth.role !== 'OWNER' && auth.locationId !== locationId) {
       throw new ForbiddenException('You can only change stock at your own location');
     }
@@ -78,7 +80,7 @@ export class StockService {
       : Prisma.empty;
     return tx.$queryRaw<StockRowRaw[]>`
       SELECT p.id AS product_id, p.sku, p.name, p.generic_name, p.category, p.unit_name, p.pack_size,
-             p.pack_price_kobo, p.reorder_level,
+             p.pack_price_kobo, p.pack_cost_kobo, p.reorder_level,
              COALESCE(SUM(l.quantity), 0) AS on_hand,
              MIN(b.expiry_date) FILTER (WHERE l.quantity > 0 AND b.expiry_date > ${opts.today}::date) AS nearest_expiry,
              COUNT(DISTINCT l.batch_id) FILTER (WHERE l.quantity > 0) AS batch_count
@@ -124,21 +126,12 @@ export class StockService {
     this.assertCanActAt(auth, input.locationId);
     if (input.expiryDate <= lagosToday()) throw new BadRequestException('This batch has already expired');
     return this.prisma.withTenant(auth.tenantId, async (tx) => {
-      const [location, product] = await Promise.all([
-        tx.location.findUnique({ where: { id: input.locationId } }),
-        tx.product.findUnique({ where: { id: input.productId } }),
-      ]);
+      const location = await tx.location.findUnique({ where: { id: input.locationId } });
+      const product = await tx.product.findUnique({ where: { id: input.productId } });
       if (!location || !product) throw new NotFoundException('Location or product not found');
 
-      const batchNumber = input.batchNumber.toUpperCase();
-      let batch = await tx.batch.findUnique({
-        where: { tenantId_productId_batchNumber: { tenantId: auth.tenantId, productId: product.id, batchNumber } },
-      });
-      if (batch && toIsoDate(batch.expiryDate) !== input.expiryDate) {
-        throw new ConflictException(`Batch ${batchNumber} is already recorded with expiry ${toIsoDate(batch.expiryDate)}`);
-      }
-      batch ??= await tx.batch.create({
-        data: { tenantId: auth.tenantId, productId: product.id, batchNumber, expiryDate: new Date(`${input.expiryDate}T00:00:00Z`) },
+      const batch = await findOrCreateBatch(tx, {
+        tenantId: auth.tenantId, productId: product.id, batchNumber: input.batchNumber, expiryDate: input.expiryDate,
       });
       await applyMovement(tx, {
         tenantId: auth.tenantId, productId: product.id, batchId: batch.id, locationId: location.id,

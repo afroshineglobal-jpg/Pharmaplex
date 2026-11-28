@@ -6,9 +6,14 @@ import { DashboardPage } from './DashboardPage';
 import { ExpiringPage } from './ExpiringPage';
 import { Layout } from './Layout';
 import { LoginPage } from './LoginPage';
+import { NewOrderPage } from './NewOrderPage';
+import { OrderPage } from './OrderPage';
+import { OrdersPage } from './OrdersPage';
 import { ProductPage } from './ProductPage';
+import { ReorderPage } from './ReorderPage';
 import { useRoute } from './router';
 import { StockPage } from './StockPage';
+import { SuppliersPage } from './SuppliersPage';
 
 export function App() {
   const [user, setUser] = useState<SessionUser | null>(null);
@@ -29,6 +34,11 @@ export function App() {
   else if (section === 'stock') page = <StockPage key={query.get('location') ?? ''} user={user} initialLocation={query.get('location')} />;
   else if (section === 'batch' && id) page = <BatchPage key={id} batchId={id} />;
   else if (section === 'expiring') page = <ExpiringPage />;
+  else if (section === 'orders' && id === 'new') page = <NewOrderPage user={user} />;
+  else if (section === 'orders' && id) page = <OrderPage key={id} user={user} orderId={id} />;
+  else if (section === 'orders') page = <OrdersPage key={query.toString()} user={user} initialStatus={query.get('status')} supplierId={query.get('supplier')} />;
+  else if (section === 'reorder') page = <ReorderPage user={user} />;
+  else if (section === 'suppliers') page = <SuppliersPage user={user} />;
   else page = <DashboardPage />;
 
   return (

@@ -31,6 +31,14 @@ enum MovementKind {
   SALE
 }
 
+enum PurchaseOrderStatus {
+  DRAFT
+  SENT
+  PARTLY_RECEIVED
+  RECEIVED
+  CANCELLED
+}
+
 /// A customer organisation: a pharmacy chain, and later a distributor.
 /// Not protected by RLS: it only holds public identity used at sign-in.
 model Tenant {
@@ -47,6 +55,11 @@ model Tenant {
   batches   Batch[]
   movements StockMovement[]
   levels    StockLevel[]
+  suppliers Supplier[]
+  purchaseOrders PurchaseOrder[]
+  purchaseOrderLines PurchaseOrderLine[]
+  goodsReceipts GoodsReceipt[]
+  goodsReceiptLines GoodsReceiptLine[]
 
   @@map("tenants")
 }
@@ -65,6 +78,8 @@ model Location {
   users     User[]
   movements StockMovement[]
   levels    StockLevel[]
+  purchaseOrders PurchaseOrder[]
+  goodsReceipts  GoodsReceipt[]
 
   @@unique([tenantId, name])
   @@index([tenantId])
@@ -86,6 +101,8 @@ model User {
   tenant    Tenant          @relation(fields: [tenantId], references: [id])
   location  Location?       @relation(fields: [locationId], references: [id])
   movements StockMovement[]
+  purchaseOrders PurchaseOrder[]
+  goodsReceipts  GoodsReceipt[]
 
   @@unique([tenantId, email])
   @@index([tenantId])
@@ -120,11 +137,16 @@ model Product {
 
   /// Below this many base units at a location, the product counts as low stock
   reorderLevel       Int      @default(0) @map("reorder_level")
+  /// The supplier this product is usually bought from
+  preferredSupplierId String? @map("preferred_supplier_id") @db.Uuid
 
   tenant    Tenant          @relation(fields: [tenantId], references: [id])
+  preferredSupplier Supplier? @relation(fields: [preferredSupplierId], references: [id])
   batches   Batch[]
   movements StockMovement[]
   levels    StockLevel[]
+  orderLines   PurchaseOrderLine[]
+  receiptLines GoodsReceiptLine[]
 
   @@unique([tenantId, sku])
   @@unique([tenantId, barcode])
@@ -145,6 +167,7 @@ model Batch {
   product   Product         @relation(fields: [productId], references: [id])
   movements StockMovement[]
   levels    StockLevel[]
+  receiptLines GoodsReceiptLine[]
 
   @@unique([tenantId, productId, batchNumber])
   @@index([tenantId, expiryDate])
@@ -199,4 +222,124 @@ model StockLevel {
   @@id([batchId, locationId])
   @@index([tenantId, locationId, productId])
   @@map("stock_levels")
+}
+
+/// A company the tenant buys stock from.
+model Supplier {
+  id                String   @id @default(uuid(7)) @db.Uuid
+  tenantId          String   @map("tenant_id") @db.Uuid
+  name              String
+  contactName       String?  @map("contact_name")
+  phone             String?
+  email             String?
+  address           String?
+  city              String
+  /// Days the supplier gives us to pay
+  paymentTermsDays  Int      @default(30) @map("payment_terms_days")
+  /// Usual days from order to delivery
+  leadTimeDays      Int      @default(3) @map("lead_time_days")
+  active            Boolean  @default(true)
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant   Tenant          @relation(fields: [tenantId], references: [id])
+  products Product[]
+  orders   PurchaseOrder[]
+
+  @@unique([tenantId, name])
+  @@index([tenantId])
+  @@map("suppliers")
+}
+
+/// An order to a supplier for delivery to one location.
+model PurchaseOrder {
+  id           String              @id @default(uuid(7)) @db.Uuid
+  tenantId     String              @map("tenant_id") @db.Uuid
+  /// PO-000001, per tenant
+  number       String
+  supplierId   String              @map("supplier_id") @db.Uuid
+  locationId   String              @map("location_id") @db.Uuid
+  status       PurchaseOrderStatus @default(DRAFT)
+  expectedDate DateTime?           @map("expected_date") @db.Date
+  note         String?
+  createdById  String              @map("created_by_id") @db.Uuid
+  sentAt       DateTime?           @map("sent_at") @db.Timestamptz(3)
+  createdAt    DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant    Tenant              @relation(fields: [tenantId], references: [id])
+  supplier  Supplier            @relation(fields: [supplierId], references: [id])
+  location  Location            @relation(fields: [locationId], references: [id])
+  createdBy User                @relation(fields: [createdById], references: [id])
+  lines     PurchaseOrderLine[]
+  receipts  GoodsReceipt[]
+
+  @@unique([tenantId, number])
+  @@index([tenantId, status])
+  @@map("purchase_orders")
+}
+
+/// One product on a purchase order. Ordered and received in whole packs.
+model PurchaseOrderLine {
+  id              String @id @default(uuid(7)) @db.Uuid
+  tenantId        String @map("tenant_id") @db.Uuid
+  purchaseOrderId String @map("purchase_order_id") @db.Uuid
+  productId       String @map("product_id") @db.Uuid
+  orderedPacks    Int    @map("ordered_packs")
+  receivedPacks   Int    @default(0) @map("received_packs")
+  /// Agreed cost of one pack, in kobo
+  packCostKobo    BigInt @map("pack_cost_kobo")
+
+  tenant       Tenant             @relation(fields: [tenantId], references: [id])
+  order        PurchaseOrder      @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+  product      Product            @relation(fields: [productId], references: [id])
+  receiptLines GoodsReceiptLine[]
+
+  @@unique([purchaseOrderId, productId])
+  @@index([tenantId])
+  @@map("purchase_order_lines")
+}
+
+/// A delivery received against a purchase order (goods received note).
+model GoodsReceipt {
+  id              String   @id @default(uuid(7)) @db.Uuid
+  tenantId        String   @map("tenant_id") @db.Uuid
+  /// GRN-000001, per tenant
+  number          String
+  purchaseOrderId String   @map("purchase_order_id") @db.Uuid
+  locationId      String   @map("location_id") @db.Uuid
+  supplierInvoice String?  @map("supplier_invoice")
+  note            String?
+  receivedById    String   @map("received_by_id") @db.Uuid
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant     Tenant             @relation(fields: [tenantId], references: [id])
+  order      PurchaseOrder      @relation(fields: [purchaseOrderId], references: [id])
+  location   Location           @relation(fields: [locationId], references: [id])
+  receivedBy User               @relation(fields: [receivedById], references: [id])
+  lines      GoodsReceiptLine[]
+
+  @@unique([tenantId, number])
+  @@index([tenantId, purchaseOrderId])
+  @@map("goods_receipts")
+}
+
+/// One batch received on a goods received note.
+model GoodsReceiptLine {
+  id                  String @id @default(uuid(7)) @db.Uuid
+  tenantId            String @map("tenant_id") @db.Uuid
+  goodsReceiptId      String @map("goods_receipt_id") @db.Uuid
+  purchaseOrderLineId String @map("purchase_order_line_id") @db.Uuid
+  productId           String @map("product_id") @db.Uuid
+  batchId             String @map("batch_id") @db.Uuid
+  packs               Int
+
+  tenant  Tenant            @relation(fields: [tenantId], references: [id])
+  receipt GoodsReceipt      @relation(fields: [goodsReceiptId], references: [id])
+  line    PurchaseOrderLine @relation(fields: [purchaseOrderLineId], references: [id])
+  product Product           @relation(fields: [productId], references: [id])
+  batch   Batch             @relation(fields: [batchId], references: [id])
+
+  @@index([tenantId])
+  @@index([batchId])
+  @@map("goods_receipt_lines")
 }

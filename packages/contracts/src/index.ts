@@ -36,6 +36,10 @@ export const dashboardSummarySchema = z.object({
   stockValueKobo: z.string(),
   expiringSoonCount: z.number().int(),
   lowStockCount: z.number().int(),
+  /** Purchase orders sent and not yet fully received */
+  openOrderCount: z.number().int(),
+  /** Cost of what is still to arrive on open orders, in kobo */
+  onOrderValueKobo: z.string(),
 });
 export type DashboardSummary = z.infer<typeof dashboardSummarySchema>;
 
@@ -94,6 +98,7 @@ export interface StockRowDto {
   unitName: string;
   packSize: number;
   packPriceKobo: string;
+  packCostKobo: string;
   reorderLevel: number;
   onHand: number;
   nearestExpiry: string | null;
@@ -154,4 +159,149 @@ export interface ExpiringBatchDto {
   quantity: number;
   /** Cost value at risk, in kobo */
   valueKobo: string;
+}
+
+// ---- M2: procurement ----
+
+const kobo = z.string().regex(/^\d{1,15}$/, 'Amount in kobo, digits only');
+
+export const createSupplierSchema = z.object({
+  name: z.string().trim().min(2).max(120),
+  contactName: z.string().trim().max(120).optional(),
+  phone: z.string().trim().max(40).optional(),
+  email: z.string().trim().email().optional().or(z.literal('').transform(() => undefined)),
+  address: z.string().trim().max(200).optional(),
+  city: z.string().trim().min(2).max(80),
+  paymentTermsDays: z.number().int().min(0).max(365).default(30),
+  leadTimeDays: z.number().int().min(0).max(180).default(3),
+});
+export type CreateSupplierRequest = z.input<typeof createSupplierSchema>;
+
+export interface SupplierDto {
+  id: string;
+  name: string;
+  contactName: string | null;
+  phone: string | null;
+  email: string | null;
+  address: string | null;
+  city: string;
+  paymentTermsDays: number;
+  leadTimeDays: number;
+  productCount: number;
+  openOrderCount: number;
+}
+
+const orderLineSchema = z.object({
+  productId: uuid,
+  packs: z.number().int().positive().max(100_000),
+  /** Defaults to the product's usual pack cost */
+  packCostKobo: kobo.optional(),
+});
+
+const uniqueProducts = (lines: { productId: string }[]) => new Set(lines.map((l) => l.productId)).size === lines.length;
+
+export const createPurchaseOrderSchema = z.object({
+  supplierId: uuid,
+  locationId: uuid,
+  expectedDate: isoDate.optional(),
+  note: z.string().max(500).optional(),
+  lines: z.array(orderLineSchema).min(1, 'Add at least one product').max(300)
+    .refine(uniqueProducts, 'Each product can appear only once'),
+});
+export type CreatePurchaseOrderRequest = z.infer<typeof createPurchaseOrderSchema>;
+
+export const updatePurchaseOrderSchema = z.object({
+  expectedDate: isoDate.nullable().optional(),
+  note: z.string().max(500).nullable().optional(),
+  lines: z.array(orderLineSchema).min(1, 'Add at least one product').max(300)
+    .refine(uniqueProducts, 'Each product can appear only once').optional(),
+});
+export type UpdatePurchaseOrderRequest = z.infer<typeof updatePurchaseOrderSchema>;
+
+export const ordersFromSuggestionsSchema = z.object({
+  locationId: uuid,
+  items: z.array(z.object({ productId: uuid, packs: z.number().int().positive().max(100_000) })).min(1).max(500)
+    .refine(uniqueProducts, 'Each product can appear only once'),
+});
+export type OrdersFromSuggestionsRequest = z.infer<typeof ordersFromSuggestionsSchema>;
+
+export const receiveGoodsSchema = z.object({
+  supplierInvoice: z.string().trim().max(60).optional(),
+  note: z.string().max(500).optional(),
+  lines: z.array(z.object({
+    lineId: uuid,
+    batchNumber: z.string().trim().min(1).max(40),
+    expiryDate: isoDate,
+    packs: z.number().int().positive().max(100_000),
+  })).min(1, 'Enter at least one batch received').max(300),
+});
+export type ReceiveGoodsRequest = z.infer<typeof receiveGoodsSchema>;
+
+export type PurchaseOrderStatus = 'DRAFT' | 'SENT' | 'PARTLY_RECEIVED' | 'RECEIVED' | 'CANCELLED';
+
+export interface PurchaseOrderSummaryDto {
+  id: string;
+  number: string;
+  status: PurchaseOrderStatus;
+  supplierId: string;
+  supplierName: string;
+  locationId: string;
+  locationName: string;
+  expectedDate: string | null;
+  lineCount: number;
+  totalKobo: string;
+  /** 0-100, by packs */
+  receivedPercent: number;
+  createdAt: string;
+  sentAt: string | null;
+}
+
+export interface PurchaseOrderLineDto {
+  id: string;
+  productId: string;
+  sku: string;
+  name: string;
+  packSize: number;
+  unitName: string;
+  orderedPacks: number;
+  receivedPacks: number;
+  packCostKobo: string;
+  lineTotalKobo: string;
+}
+
+export interface GoodsReceiptDto {
+  id: string;
+  number: string;
+  createdAt: string;
+  receivedByName: string;
+  supplierInvoice: string | null;
+  note: string | null;
+  lines: { productName: string; batchId: string; batchNumber: string; expiryDate: string; packs: number }[];
+}
+
+export interface PurchaseOrderDto extends PurchaseOrderSummaryDto {
+  note: string | null;
+  createdByName: string;
+  supplier: SupplierDto;
+  locationCity: string;
+  lines: PurchaseOrderLineDto[];
+  receipts: GoodsReceiptDto[];
+}
+
+export interface ReorderSuggestionDto {
+  productId: string;
+  sku: string;
+  name: string;
+  category: string;
+  packSize: number;
+  unitName: string;
+  /** Unexpired base units on hand at the location */
+  onHand: number;
+  /** Base units on open orders to the location */
+  onOrder: number;
+  reorderLevel: number;
+  suggestedPacks: number;
+  packCostKobo: string;
+  supplierId: string | null;
+  supplierName: string | null;
 }

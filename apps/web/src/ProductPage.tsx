@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import type { LocationDto, ProductStockDto, SessionUser, TransferResultDto } from '@pharmaplex/contracts';
 import { api, ApiError } from './api';
-import { formatDate, naira, packs } from './format';
+import { formatDate, naira, packOf, packs } from './format';
 import { go } from './router';
 import { useLocations } from './StockPage';
 import { Card, ErrorText, ExpiryBadge, field, Loading, primaryBtn, secondaryBtn } from './ui';
@@ -41,7 +41,7 @@ export function ProductPage({ user, productId }: { user: SessionUser; productId:
         <a href="#/stock" className="text-sm text-teal-700">← Stock</a>
         <h1 className="mt-1 text-xl font-semibold">{p.name}</h1>
         <p className="text-sm text-slate-500">
-          {p.genericName} · {p.sku} · pack of {p.packSize} {p.unitName}s · {naira(p.packPriceKobo)} per pack
+          {p.genericName} · {p.sku} · {packOf(p.packSize, p.unitName)} · {naira(p.packPriceKobo)} per pack
         </p>
       </div>
 
