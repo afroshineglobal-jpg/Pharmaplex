@@ -2,6 +2,7 @@ import 'reflect-metadata';
 import { loadConfig } from '../config';
 import { PrismaService } from '../prisma/prisma.service';
 import { DEMO_EMAIL_DOMAIN, DEMO_TENANT_SLUG, seedDemo } from './seed-demo';
+import { seedDemoProcurement } from './seed-procurement';
 import { seedDemoStock } from './seed-stock';
 
 async function main() {
@@ -17,6 +18,8 @@ async function main() {
     );
     const stock = await seedDemoStock(prisma);
     if (stock === 'created') console.log('Demo opening stock loaded.');
+    const procurement = await seedDemoProcurement(prisma);
+    if (procurement === 'created') console.log('Demo suppliers and purchase orders loaded.');
   } finally {
     await prisma.$disconnect();
   }

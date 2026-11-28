@@ -34,13 +34,14 @@ export function LoginPage({ onSignedIn }: { onSignedIn: (user: SessionUser) => v
   const field = 'mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20';
 
   return (
-    <main className="flex min-h-screen items-center justify-center px-4 py-10">
+    <main className="flex min-h-screen items-center justify-center bg-gradient-to-br from-teal-800 via-teal-600 to-emerald-500 px-4 py-10">
       <div className="w-full max-w-sm">
         <div className="mb-6 text-center">
-          <div className="text-2xl font-bold text-teal-700">PharmaPlex</div>
-          <p className="mt-1 text-sm text-slate-500">Smart pharmacy ERP</p>
+          <div className="mx-auto mb-2 grid h-12 w-12 place-items-center rounded-xl bg-white/15 text-2xl font-black text-white ring-1 ring-white/40" aria-hidden>℞</div>
+          <div className="text-3xl font-bold tracking-tight text-white">PharmaPlex</div>
+          <p className="mt-1 text-sm text-teal-50">Smart pharmacy ERP for Nigeria</p>
         </div>
-        <form onSubmit={submit} className="space-y-4 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+        <form onSubmit={submit} className="space-y-4 rounded-2xl bg-white p-6 shadow-xl">
           <label className="block text-sm font-medium">
             Organisation
             <input className={field} value={tenant} onChange={(e) => setTenant(e.target.value)} autoComplete="organization" required />
@@ -58,7 +59,7 @@ export function LoginPage({ onSignedIn }: { onSignedIn: (user: SessionUser) => v
             {busy ? 'Signing in…' : 'Sign in'}
           </button>
         </form>
-        <div className="mt-4 rounded-lg border border-dashed border-slate-300 p-4 text-xs text-slate-600">
+        <div className="mt-4 rounded-xl bg-white/90 p-4 text-xs text-slate-600 shadow">
           <p className="font-semibold">Demo accounts (organisation demo-pharmacy)</p>
           <ul className="mt-2 space-y-1">
             {DEMO_ACCOUNTS.map(([role, addr]) => (

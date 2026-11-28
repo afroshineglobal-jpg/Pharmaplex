@@ -19,13 +19,13 @@ export class PrismaService extends PrismaClient implements OnModuleDestroy {
    * security only shows and accepts that tenant's rows. All access to tenant
    * tables must go through here.
    */
-  async withTenant<T>(tenantId: string, work: (tx: TenantTx) => Promise<T>): Promise<T> {
+  async withTenant<T>(tenantId: string, work: (tx: TenantTx) => Promise<T>, opts?: { timeout?: number }): Promise<T> {
     if (!UUID_RE.test(tenantId)) throw new Error('Invalid tenant id');
     return this.$transaction(async (tx) => {
       await tx.$executeRawUnsafe('SET LOCAL ROLE pharmaplex_app');
       await tx.$queryRaw`SELECT set_config('app.tenant_id', ${tenantId}, true)`;
       return work(tx);
-    });
+    }, opts?.timeout ? { timeout: opts.timeout, maxWait: 10_000 } : undefined);
   }
 
   async onModuleDestroy(): Promise<void> {

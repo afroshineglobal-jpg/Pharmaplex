@@ -35,3 +35,18 @@ describe('pickFefo', () => {
     expect(() => pickFefo(batches, 61, '2026-11-28')).toThrow(InsufficientStockError);
   });
 });
+
+import { suggestReorderPacks } from './reorder.js';
+
+describe('reorder suggestion', () => {
+  it('orders whole packs up to three times the reorder level, less what is on order', () => {
+    // level 48 tablets, target 144; 10 on hand -> 134 short -> 6 packs of 24
+    expect(suggestReorderPacks({ onHand: 10, onOrder: 0, reorderLevel: 48, packSize: 24 })).toBe(6);
+    expect(suggestReorderPacks({ onHand: 10, onOrder: 96, reorderLevel: 48, packSize: 24 })).toBe(2);
+    expect(suggestReorderPacks({ onHand: 10, onOrder: 200, reorderLevel: 48, packSize: 24 })).toBe(0);
+  });
+  it('suggests nothing when stock is not low or there is no reorder level', () => {
+    expect(suggestReorderPacks({ onHand: 48, onOrder: 0, reorderLevel: 48, packSize: 24 })).toBe(0);
+    expect(suggestReorderPacks({ onHand: 0, onOrder: 0, reorderLevel: 0, packSize: 24 })).toBe(0);
+  });
+});
