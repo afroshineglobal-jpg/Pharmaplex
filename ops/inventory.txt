@@ -1,0 +1,433 @@
+
+===== SYSTEM =====
+ Static hostname: hal-server-864996
+       Icon name: computer-vm
+         Chassis: vm 🖴
+      Machine ID: 6e3693b8e3d24621abf117781344abc2
+         Boot ID: 9e216c32b0b74e5e97ca7add557da2bc
+  Virtualization: kvm
+Operating System: Ubuntu 24.04.5 LTS
+          Kernel: Linux 6.8.0-149-generic
+    Architecture: x86-64
+ Hardware Vendor: RDO
+  Hardware Model: OpenStack Compute
+Firmware Version: 1.16.3-6.el9.alma.1
+   Firmware Date: Sun 2023-11-05
+    Firmware Age: 3y 3w 2d
+PRETTY_NAME="Ubuntu 24.04.5 LTS"
+NAME="Ubuntu"
+VERSION_ID="24.04"
+VERSION="24.04.5 LTS (Noble Numbat)"
+ 13:56:11 up 9 days, 15:00,  3 users,  load average: 0.00, 0.00, 0.00
+
+===== CPU / RAM =====
+2
+               total        used        free      shared  buff/cache   available
+Mem:           3.8Gi       665Mi       1.5Gi        51Mi       2.0Gi       3.2Gi
+Swap:          2.0Gi          0B       2.0Gi
+NAME      TYPE SIZE USED PRIO
+/swapfile file   2G   0B   -2
+
+===== DISK =====
+Filesystem     Type  Size  Used Avail Use% Mounted on
+/dev/root      ext4   96G  6.7G   90G   7% /
+/dev/sda16     ext4  881M  142M  677M  18% /boot
+/dev/sda15     vfat  105M  6.2M   99M   6% /boot/efi
+NAME     SIZE TYPE MOUNTPOINT
+sda      100G disk 
+├─sda1    99G part /
+├─sda14    4M part 
+├─sda15  106M part /boot/efi
+└─sda16  913M part /boot
+
+===== BIG DIRS =====
+542M	/opt/estatium
+200M	/var/lib/apt
+69M	/var/lib/postgresql
+16M	/var/lib/dpkg
+7.0M	/var/lib/ubuntu-advantage
+592K	/var/lib/systemd
+372K	/var/lib/snapd
+308K	/var/lib/letsencrypt
+260K	/var/lib/nginx
+232K	/var/lib/cloud
+116K	/var/lib/ucf
+92K	/var/lib/estatium
+28K	/var/lib/pam
+24K	/home/ubuntu
+16K	/var/lib/grub
+12K	/var/lib/dhcpcd
+8.0K	/var/lib/vim
+8.0K	/var/lib/ubuntu-release-upgrader
+8.0K	/var/lib/sudo
+8.0K	/var/lib/shim-signed
+
+===== LISTENING PORTS =====
+Netid State  Recv-Q Send-Q        Local Address:Port Peer Address:PortProcess                                                                            
+udp   UNCONN 0      0                127.0.0.54:53        0.0.0.0:*    users:(("systemd-resolve",pid=373,fd=16))                                         
+udp   UNCONN 0      0             127.0.0.53%lo:53        0.0.0.0:*    users:(("systemd-resolve",pid=373,fd=14))                                         
+udp   UNCONN 0      0      129.121.148.223%ens3:68        0.0.0.0:*    users:(("systemd-network",pid=528,fd=22))                                         
+tcp   LISTEN 0      200               127.0.0.1:5432      0.0.0.0:*    users:(("postgres",pid=28632,fd=6))                                               
+tcp   LISTEN 0      511                 0.0.0.0:443       0.0.0.0:*    users:(("nginx",pid=75757,fd=7),("nginx",pid=75756,fd=7),("nginx",pid=37659,fd=7))
+tcp   LISTEN 0      4096          127.0.0.53%lo:53        0.0.0.0:*    users:(("systemd-resolve",pid=373,fd=15))                                         
+tcp   LISTEN 0      511                 0.0.0.0:80        0.0.0.0:*    users:(("nginx",pid=75757,fd=5),("nginx",pid=75756,fd=5),("nginx",pid=37659,fd=5))
+tcp   LISTEN 0      4096                0.0.0.0:22        0.0.0.0:*    users:(("sshd",pid=757,fd=3),("systemd",pid=1,fd=144))                            
+tcp   LISTEN 0      4096             127.0.0.54:53        0.0.0.0:*    users:(("systemd-resolve",pid=373,fd=17))                                         
+tcp   LISTEN 0      511                       *:4000            *:*    users:(("node /root/VMS/",pid=701,fd=22))                                         
+tcp   LISTEN 0      511                    [::]:443          [::]:*    users:(("nginx",pid=75757,fd=8),("nginx",pid=75756,fd=8),("nginx",pid=37659,fd=8))
+tcp   LISTEN 0      511                    [::]:80           [::]:*    users:(("nginx",pid=75757,fd=6),("nginx",pid=75756,fd=6),("nginx",pid=37659,fd=6))
+tcp   LISTEN 0      4096                   [::]:22           [::]:*    users:(("sshd",pid=757,fd=4),("systemd",pid=1,fd=145))                            
+tcp   LISTEN 0      511                       *:3001            *:*    users:(("node",pid=141161,fd=22))                                                 
+
+===== FIREWALL (ufw) =====
+Status: active
+Logging: on (low)
+Default: deny (incoming), allow (outgoing), disabled (routed)
+New profiles: skip
+
+To                         Action      From
+--                         ------      ----
+22/tcp                     ALLOW IN    Anywhere                   # SSH
+4000/tcp                   ALLOW IN    Anywhere                  
+3000/tcp                   ALLOW IN    Anywhere                  
+80/tcp                     ALLOW IN    Anywhere                  
+443/tcp                    ALLOW IN    Anywhere                  
+22/tcp (v6)                ALLOW IN    Anywhere (v6)              # SSH
+4000/tcp (v6)              ALLOW IN    Anywhere (v6)             
+3000/tcp (v6)              ALLOW IN    Anywhere (v6)             
+80/tcp (v6)                ALLOW IN    Anywhere (v6)             
+443/tcp (v6)               ALLOW IN    Anywhere (v6)             
+
+
+===== FIREWALL (nft/iptables summary) =====
+table ip filter {
+	chain ufw-before-logging-input {
+	chain ufw-before-logging-output {
+	chain ufw-before-logging-forward {
+	chain ufw-before-input {
+		udp sport 67 udp dport 68 counter packets 2 bytes 656 accept
+		ip daddr 224.0.0.251 udp dport 5353 counter packets 0 bytes 0 accept
+		ip daddr 239.255.255.250 udp dport 1900 counter packets 0 bytes 0 accept
+	chain ufw-before-output {
+	chain ufw-before-forward {
+	chain ufw-after-input {
+		udp dport 137 counter packets 542 bytes 43138 jump ufw-skip-to-policy-input
+		udp dport 138 counter packets 1157 bytes 264953 jump ufw-skip-to-policy-input
+		tcp dport 139 counter packets 152 bytes 7616 jump ufw-skip-to-policy-input
+		tcp dport 445 counter packets 520 bytes 24610 jump ufw-skip-to-policy-input
+		udp dport 67 counter packets 4120 bytes 1386596 jump ufw-skip-to-policy-input
+		udp dport 68 counter packets 0 bytes 0 jump ufw-skip-to-policy-input
+		fib daddr type broadcast counter packets 157566 bytes 5042112 jump ufw-skip-to-policy-input
+	chain ufw-after-output {
+	chain ufw-after-forward {
+	chain ufw-after-logging-input {
+	chain ufw-after-logging-output {
+	chain ufw-after-logging-forward {
+	chain ufw-reject-input {
+	chain ufw-reject-output {
+	chain ufw-reject-forward {
+	chain ufw-track-input {
+	chain ufw-track-output {
+	chain ufw-track-forward {
+	chain INPUT {
+		type filter hook input priority filter; policy drop;
+	chain OUTPUT {
+		type filter hook output priority filter; policy accept;
+	chain FORWARD {
+		type filter hook forward priority filter; policy drop;
+	chain ufw-logging-deny {
+	chain ufw-logging-allow {
+	chain ufw-skip-to-policy-input {
+	chain ufw-skip-to-policy-output {
+	chain ufw-skip-to-policy-forward {
+	chain ufw-not-local {
+	chain ufw-user-input {
+		tcp dport 22 counter packets 47459 bytes 2833769 accept
+		tcp dport 4000 counter packets 1058 bytes 56296 accept
+		tcp dport 3000 counter packets 479 bytes 24116 accept
+		tcp dport 80 counter packets 17510 bytes 1026486 accept
+		tcp dport 443 counter packets 17798 bytes 1038772 accept
+	chain ufw-user-output {
+	chain ufw-user-forward {
+	chain ufw-user-logging-input {
+	chain ufw-user-logging-output {
+	chain ufw-user-logging-forward {
+	chain ufw-user-limit {
+	chain ufw-user-limit-accept {
+table ip6 filter {
+	chain ufw6-before-logging-input {
+	chain ufw6-before-logging-output {
+	chain ufw6-before-logging-forward {
+	chain ufw6-before-input {
+		ip6 saddr fe80::/10 ip6 daddr fe80::/10 udp sport 547 udp dport 546 counter packets 0 bytes 0 accept
+		ip6 daddr ff02::fb udp dport 5353 counter packets 0 bytes 0 accept
+		ip6 daddr ff02::f udp dport 1900 counter packets 0 bytes 0 accept
+	chain ufw6-before-output {
+	chain ufw6-before-forward {
+	chain ufw6-after-input {
+		udp dport 137 counter packets 0 bytes 0 jump ufw6-skip-to-policy-input
+		udp dport 138 counter packets 0 bytes 0 jump ufw6-skip-to-policy-input
+		tcp dport 139 counter packets 0 bytes 0 jump ufw6-skip-to-policy-input
+		tcp dport 445 counter packets 0 bytes 0 jump ufw6-skip-to-policy-input
+		udp dport 546 counter packets 0 bytes 0 jump ufw6-skip-to-policy-input
+		udp dport 547 counter packets 0 bytes 0 jump ufw6-skip-to-policy-input
+	chain ufw6-after-output {
+	chain ufw6-after-forward {
+	chain ufw6-after-logging-input {
+	chain ufw6-after-logging-output {
+	chain ufw6-after-logging-forward {
+	chain ufw6-reject-input {
+	chain ufw6-reject-output {
+	chain ufw6-reject-forward {
+	chain ufw6-track-input {
+
+===== FAIL2BAN =====
+
+===== RUNNING SERVICES =====
+  UNIT                        LOAD   ACTIVE SUB     DESCRIPTION
+  dbus.service                loaded active running D-Bus System Message Bus
+  estatium.service            loaded active running Estatium API
+  getty@tty1.service          loaded active running Getty on tty1
+  nginx.service               loaded active running A high performance web server and a reverse proxy server
+  pm2-root.service            loaded active running PM2 process manager
+  postgresql@16-main.service  loaded active running PostgreSQL Cluster 16-main
+  qemu-guest-agent.service    loaded active running QEMU Guest Agent
+  serial-getty@ttyS0.service  loaded active running Serial Getty on ttyS0
+  ssh.service                 loaded active running OpenBSD Secure Shell server
+  systemd-hostnamed.service   loaded active running Hostname Service
+  systemd-journald.service    loaded active running Journal Service
+  systemd-logind.service      loaded active running User Login Management
+  systemd-networkd.service    loaded active running Network Configuration
+  systemd-resolved.service    loaded active running Network Name Resolution
+  systemd-timesyncd.service   loaded active running Network Time Synchronization
+  systemd-udevd.service       loaded active running Rule-based Manager for Device Events and Files
+  unattended-upgrades.service loaded active running Unattended Upgrades Shutdown
+  user@0.service              loaded active running User Manager for UID 0
+
+Legend: LOAD   → Reflects whether the unit definition was properly loaded.
+        ACTIVE → The high-level unit activation state, i.e. generalization of SUB.
+        SUB    → The low-level unit activation state, values depend on unit type.
+
+18 loaded units listed.
+
+===== ENABLED SERVICES =====
+UNIT FILE                              STATE   PRESET
+apport-autoreport.path                 enabled enabled
+apparmor.service                       enabled enabled
+apport.service                         enabled enabled
+cloud-config.service                   enabled enabled
+cloud-final.service                    enabled enabled
+cloud-init-local.service               enabled enabled
+cloud-init.service                     enabled enabled
+console-setup.service                  enabled enabled
+e2scrub_reap.service                   enabled enabled
+estatium.service                       enabled enabled
+getty@.service                         enabled enabled
+gpu-manager.service                    enabled enabled
+grub-common.service                    enabled enabled
+grub-initrd-fallback.service           enabled enabled
+keyboard-setup.service                 enabled enabled
+nginx.service                          enabled enabled
+pm2-root.service                       enabled enabled
+pollinate.service                      enabled enabled
+postgresql.service                     enabled enabled
+secureboot-db.service                  enabled enabled
+setvtrgb.service                       enabled enabled
+snapd.apparmor.service                 enabled enabled
+snapd.autoimport.service               enabled enabled
+snapd.core-fixup.service               enabled enabled
+snapd.recovery-chooser-trigger.service enabled enabled
+snapd.seeded.service                   enabled enabled
+snapd.service                          enabled enabled
+snapd.system-shutdown.service          enabled enabled
+ssl-cert.service                       enabled enabled
+systemd-networkd-wait-online.service   enabled enabled
+systemd-networkd.service               enabled enabled
+systemd-pstore.service                 enabled enabled
+systemd-resolved.service               enabled enabled
+systemd-timesyncd.service              enabled enabled
+ua-reboot-cmds.service                 enabled enabled
+ubuntu-advantage.service               enabled enabled
+ufw.service                            enabled enabled
+unattended-upgrades.service            enabled enabled
+apport-forward.socket                  enabled enabled
+cloud-init-hotplugd.socket             enabled enabled
+lxd-installer.socket                   enabled enabled
+snapd.socket                           enabled enabled
+ssh.socket                             enabled enabled
+systemd-networkd.socket                enabled enabled
+remote-fs.target                       enabled enabled
+apport-autoreport.timer                enabled enabled
+apt-daily-upgrade.timer                enabled enabled
+apt-daily.timer                        enabled enabled
+certbot.timer                          enabled enabled
+dpkg-db-backup.timer                   enabled enabled
+e2scrub_all.timer                      enabled enabled
+fstrim.timer                           enabled enabled
+logrotate.timer                        enabled enabled
+motd-news.timer                        enabled enabled
+snapd.snap-repair.timer                enabled enabled
+ua-timer.timer                         enabled enabled
+
+56 unit files listed.
+
+===== TIMERS =====
+NEXT                             LEFT LAST                              PASSED UNIT                         ACTIVATES
+Sat 2026-11-28 15:50:19 UTC  1h 54min Sat 2026-11-28 06:02:13 UTC       7h ago motd-news.timer              motd-news.service
+Sat 2026-11-28 16:22:47 UTC  2h 26min Sat 2026-11-28 09:59:57 UTC 3h 56min ago certbot.timer                certbot.service
+Sat 2026-11-28 19:34:30 UTC  5h 38min Sat 2026-11-28 10:36:30 UTC 3h 19min ago apt-daily.timer              apt-daily.service
+Sat 2026-11-28 23:12:21 UTC        9h Fri 2026-11-27 23:12:21 UTC      14h ago systemd-tmpfiles-clean.timer systemd-tmpfiles-clean.service
+Sun 2026-11-29 00:00:00 UTC       10h Sat 2026-11-28 00:00:00 UTC      13h ago dpkg-db-backup.timer         dpkg-db-backup.service
+Sun 2026-11-29 00:00:00 UTC       10h Sat 2026-11-28 00:00:00 UTC      13h ago logrotate.timer              logrotate.service
+Sun 2026-11-29 03:10:53 UTC       13h Sun 2026-11-22 03:10:43 UTC   6 days ago e2scrub_all.timer            e2scrub_all.service
+Sun 2026-11-29 06:43:13 UTC       16h Sat 2026-11-28 06:52:16 UTC       7h ago apt-daily-upgrade.timer      apt-daily-upgrade.service
+Mon 2026-11-30 01:29:36 UTC 1 day 11h Mon 2026-11-23 00:00:13 UTC   5 days ago fstrim.timer                 fstrim.service
+-                                   - -                                      - apport-autoreport.timer      apport-autoreport.service
+-                                   - -                                      - snapd.snap-repair.timer      snapd.snap-repair.service
+-                                   - -                                      - ua-timer.timer               ua-timer.service
+
+12 timers listed.
+
+===== CRON =====
+/etc/cron.d:
+total 24
+drwxr-xr-x  2 root root 4096 Nov 20 17:13 .
+drwxr-xr-x 80 root root 4096 Nov 27 06:17 ..
+-rw-r--r--  1 root root  802 Apr 16  2023 certbot
+-rw-r--r--  1 root root  201 Apr  8  2024 e2scrub_all
+-rw-r--r--  1 root root   87 Nov 20 17:13 estatium-backup
+-rw-r--r--  1 root root  396 Jan  9  2024 sysstat
+
+/etc/cron.daily:
+total 28
+drwxr-xr-x  2 root root 4096 Nov 20 16:00 .
+drwxr-xr-x 80 root root 4096 Nov 27 06:17 ..
+-rwxr-xr-x  1 root root  376 Jul  8  2025 apport
+-rwxr-xr-x  1 root root 1478 Mar 22  2024 apt-compat
+-rwxr-xr-x  1 root root  123 Feb  5  2024 dpkg
+-rwxr-xr-x  1 root root  377 Apr  8  2024 logrotate
+-rwxr-xr-x  1 root root  518 Jan  9  2024 sysstat
+
+===== DOCKER =====
+docker not installed
+
+===== OTHER RUNTIMES =====
+node: /usr/bin/node
+pm2: /usr/bin/pm2
+python3: /usr/bin/python3
+nginx: /usr/sbin/nginx
+psql: /usr/bin/psql
+┌────┬────────────┬─────────────┬─────────┬─────────┬──────────┬────────┬──────┬───────────┬──────────┬──────────┬──────────┬──────────┐
+│ id │ name       │ namespace   │ version │ mode    │ pid      │ uptime │ ↺    │ status    │ cpu      │ mem      │ user     │ watching │
+├────┼────────────┼─────────────┼─────────┼─────────┼──────────┼────────┼──────┼───────────┼──────────┼──────────┼──────────┼──────────┤
+│ 0  │ vms-api    │ default     │ 1.0.0   │ fork    │ 701      │ 9D     │ 0    │ online    │ 0%       │ 110.3mb  │ root     │ disabled │
+└────┴────────────┴─────────────┴─────────┴─────────┴──────────┴────────┴──────┴───────────┴──────────┴──────────┴──────────┴──────────┘
+host metrics | cpu: 0.2% | ram usage: 16.2% | ens3: ⇓ 4kb/s ⇑ 0mb/s | disk: ⇓ 0mb/s ⇑ 0mb/s
+
+===== REVERSE PROXY =====
+-- /etc/nginx/sites-enabled --
+total 12
+drwxr-xr-x 2 root root 4096 Nov 20 17:10 .
+drwxr-xr-x 8 root root 4096 Nov 21 06:55 ..
+lrwxrwxrwx 1 root root   35 Nov 20 17:10 estatium -> /etc/nginx/sites-available/estatium
+lrwxrwxrwx 1 root root   35 Nov 19 12:48 soulharb -> /etc/nginx/sites-available/soulharb
+-rw-r--r-- 1 root root 1361 Nov 16 13:18 vms
+-- /etc/nginx/conf.d --
+total 8
+drwxr-xr-x 2 root root 4096 Oct 24 14:34 .
+drwxr-xr-x 8 root root 4096 Nov 21 06:55 ..
+        proxy_pass http://127.0.0.1:4000;
+    listen 443 ssl; # managed by Certbot
+    listen 80 default_server;
+    root /var/www/vms;
+    server_name vms.afroshineglobal.com;
+
+===== TLS CERTS =====
+
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+Found the following certs:
+  Certificate Name: estatium.afroshineglobal.com
+    Serial Number: 59f3c9818717c40f637d363609c9f9be993
+    Key Type: ECDSA
+    Domains: estatium.afroshineglobal.com
+    Expiry Date: 2027-02-18 16:13:24+00:00 (VALID: 82 days)
+    Certificate Path: /etc/letsencrypt/live/estatium.afroshineglobal.com/fullchain.pem
+    Private Key Path: /etc/letsencrypt/live/estatium.afroshineglobal.com/privkey.pem
+  Certificate Name: soulharb.com
+    Serial Number: 548859eea2497ff8c1ab2289eaac1d39058
+    Key Type: ECDSA
+    Domains: soulharb.com www.soulharb.com
+    Expiry Date: 2027-02-17 12:04:01+00:00 (VALID: 80 days)
+    Certificate Path: /etc/letsencrypt/live/soulharb.com/fullchain.pem
+    Private Key Path: /etc/letsencrypt/live/soulharb.com/privkey.pem
+  Certificate Name: vms.afroshineglobal.com
+    Serial Number: 6e8064cb5fb22c0a1f2cb4b3259f8509bf4
+    Key Type: ECDSA
+    Domains: vms.afroshineglobal.com
+    Expiry Date: 2027-02-08 14:04:02+00:00 (VALID: 72 days)
+    Certificate Path: /etc/letsencrypt/live/vms.afroshineglobal.com/fullchain.pem
+    Private Key Path: /etc/letsencrypt/live/vms.afroshineglobal.com/privkey.pem
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+README
+estatium.afroshineglobal.com
+soulharb.com
+vms.afroshineglobal.com
+
+===== DATABASES =====
+PostgreSQL 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1) on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, 64-bit
+postgres|7503 kB
+template1|7567 kB
+template0|7345 kB
+estatium|13 MB
+
+===== USERS WITH SHELL =====
+root:x:0:0:root:/root:/bin/bash
+sync:x:4:65534:sync:/bin:/bin/sync
+ubuntu:x:1000:1000:Ubuntu:/home/ubuntu:/bin/bash
+postgres:x:105:109:PostgreSQL administrator,,,:/var/lib/postgresql:/bin/bash
+
+===== SUDO / DOCKER GROUP =====
+sudo:x:27:ubuntu
+
+===== SSH CONFIG =====
+port 22
+permitrootlogin yes
+pubkeyauthentication yes
+passwordauthentication yes
+
+===== RECENT LOGINS =====
+root     pts/1        105.113.111.13   Sat Nov 28 13:51   still logged in
+root     pts/0        105.113.111.13   Sat Nov 28 13:12   still logged in
+root     pts/0        105.113.114.1    Thu Nov 26 15:55 - 19:10  (03:14)
+root     pts/2        105.113.58.86    Thu Nov 26 15:33 - 17:58  (02:24)
+root     pts/2        105.113.58.86    Thu Nov 26 15:32 - 15:32  (00:00)
+root     pts/2        105.113.58.86    Thu Nov 26 15:31 - 15:31  (00:00)
+root     pts/2        105.113.58.86    Thu Nov 26 15:30 - 15:30  (00:00)
+root     pts/2        105.113.58.86    Thu Nov 26 15:17 - 15:18  (00:00)
+root     pts/1        105.113.58.86    Thu Nov 26 14:47 - 17:02  (02:14)
+root     pts/0        105.113.94.88    Thu Nov 26 13:52 - 15:54  (02:01)
+root     pts/0        105.113.94.88    Thu Nov 26 13:08 - 13:21  (00:12)
+root     pts/0        105.113.94.88    Thu Nov 26 12:54 - 13:02  (00:08)
+root     pts/0        105.115.3.194    Wed Nov 25 11:17 - 13:30  (02:13)
+root     pts/1        105.113.94.88    Tue Nov 24 16:59 - 17:42  (00:43)
+root     pts/0        105.113.94.88    Tue Nov 24 15:06 - 18:21  (03:15)
+
+wtmp begins Wed Sep 16 14:26:21 2026
+
+===== BACKUP HINTS =====
+total 1268
+drwxr-xr-x  3 root root   4096 Nov 28 00:00 .
+drwxr-xr-x 14 root root   4096 Nov  6 18:43 ..
+-rw-r--r--  1 root root  30720 Oct 23 00:00 alternatives.tar.0
+-rw-r--r--  1 root root   1646 Sep 17 00:00 alternatives.tar.1.gz
+-rw-r--r--  1 root root   1648 Sep 16 14:26 alternatives.tar.2.gz
+-rw-r--r--  1 root root  21084 Nov 25 06:08 apt.extended_states.0
+-rw-r--r--  1 root root   2360 Nov 20 16:00 apt.extended_states.1.gz
+-rw-r--r--  1 root root   2251 Nov 19 12:57 apt.extended_states.2.gz
+-rw-r--r--  1 root root   2210 Nov 12 06:18 apt.extended_states.3.gz
+
+===== UPDATES =====
+29
+REBOOT REQUIRED
+
+===== DONE =====
