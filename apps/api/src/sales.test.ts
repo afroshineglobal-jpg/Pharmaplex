@@ -171,6 +171,49 @@ describe('selling', () => {
   });
 });
 
+describe('shifts and the till', () => {
+  it('opens a shift, links sales to it, and closes with a cash count', async () => {
+    const f = await fixture();
+    expect((await call('GET', '/shifts/current', f.cashier)).body).toBe('null');
+    expect((await call('POST', '/shifts', f.cashier, { locationId: f.other, openingFloatKobo: '1000000' })).statusCode).toBe(403);
+    const opened = await call('POST', '/shifts', f.cashier, { locationId: f.branch, openingFloatKobo: '1000000' });
+    expect(opened.statusCode).toBe(201);
+    const shiftId = opened.json().id as string;
+    expect((await call('POST', '/shifts', f.cashier, { locationId: f.branch, openingFloatKobo: '0' })).statusCode).toBe(409);
+
+    // Cash ₦5,000 for a ₦4,500 pack (₦500 change), and a transfer for the glucometer.
+    const cash = await call('POST', '/sales', f.cashier, sale(f, [{ productId: f.coartem, quantity: 24 }], [{ method: 'CASH', amountKobo: '500000' }]));
+    expect(cash.json()).toMatchObject({ shiftId, changeKobo: '50000' });
+    await call('POST', '/sales', f.cashier, sale(f, [{ productId: f.vatItem, quantity: 1 }], [{ method: 'TRANSFER', amountKobo: '1075000' }]));
+
+    const current = (await call('GET', '/shifts/current', f.cashier)).json();
+    expect(current).toMatchObject({ id: shiftId, salesCount: 2, salesKobo: '1525000', expectedCashKobo: '1450000', closedAt: null });
+    expect(current.byMethod).toEqual([
+      { method: 'CASH', amountKobo: '450000' }, { method: 'TRANSFER', amountKobo: '1075000' }, { method: 'CARD', amountKobo: '0' },
+    ]);
+
+    // The cashier counts ₦200 short.
+    const closed = await call('POST', `/shifts/${shiftId}/close`, f.cashier, { countedCashKobo: '1430000', note: 'Short ₦200' });
+    expect(closed.json()).toMatchObject({ expectedCashKobo: '1450000', countedCashKobo: '1430000', differenceKobo: '-20000' });
+    expect((await call('POST', `/shifts/${shiftId}/close`, f.cashier, { countedCashKobo: '0' })).statusCode).toBe(409);
+    expect((await call('GET', '/shifts/current', f.cashier)).body).toBe('null');
+
+    // A sale after closing belongs to no shift.
+    const later = await call('POST', '/sales', f.cashier, sale(f, [{ productId: f.bandage, quantity: 12 }], [{ method: 'CARD', amountKobo: '120000' }]));
+    expect(later.json().shiftId).toBeNull();
+    expect((await call('GET', `/shifts/${shiftId}`, f.owner)).json().salesCount).toBe(2);
+  });
+
+  it('lists products with unexpired stock for the till', async () => {
+    const f = await fixture();
+    const rows = (await call('GET', `/till/products?locationId=${f.branch}`, f.cashier)).json();
+    expect(rows.find((r: { productId: string }) => r.productId === f.coartem)).toMatchObject({ onHand: 58, packSize: 24, sellLooseUnits: true });
+    const elsewhere = (await call('GET', `/till/products?locationId=${f.other}`, f.owner)).json();
+    expect(elsewhere.every((r: { onHand: number }) => r.onHand === 0)).toBe(true);
+    expect((await call('POST', '/shifts', f.store, { locationId: f.branch, openingFloatKobo: '0' })).statusCode).toBe(403);
+  });
+});
+
 describe('demo sales', () => {
   it('loads history once and today through the till', async () => {
     await seedDemo(prisma, 'Demo@2026!');

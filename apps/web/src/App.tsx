@@ -15,6 +15,7 @@ import { SalePage, SalesPage } from './SalesPage';
 import { useRoute } from './router';
 import { StockPage } from './StockPage';
 import { SuppliersPage } from './SuppliersPage';
+import { TillPage } from './TillPage';
 
 export function App() {
   const [user, setUser] = useState<SessionUser | null>(null);
@@ -29,7 +30,10 @@ export function App() {
   if (checking) return <div className="p-6 text-sm text-slate-500">Loading…</div>;
   if (!user) return <LoginPage onSignedIn={setUser} />;
 
-  const [section = '', id] = parts;
+  const signOut = () => { setToken(null); setUser(null); };
+  const [section = user.role === 'CASHIER' ? 'till' : '', id] = parts;
+  // The till is full screen; cashiers start there.
+  if (section === 'till') return <TillPage user={user} onSignOut={signOut} />;
   let page;
   if (section === 'stock' && id) page = <ProductPage key={id} user={user} productId={id} />;
   else if (section === 'stock') page = <StockPage key={query.get('location') ?? ''} user={user} initialLocation={query.get('location')} />;
@@ -45,7 +49,7 @@ export function App() {
   else page = <DashboardPage />;
 
   return (
-    <Layout user={user} section={section === 'batch' ? 'stock' : section} onSignOut={() => { setToken(null); setUser(null); }}>
+    <Layout user={user} section={section === 'batch' ? 'stock' : section} onSignOut={signOut}>
       {page}
     </Layout>
   );

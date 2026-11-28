@@ -145,6 +145,12 @@ export async function seedDemoSales(prisma: PrismaService, now = new Date()): Pr
   const until = Math.max(nowMinutes - 5, open + 30);
   for (const b of branches) {
     const auth: AuthContext = { userId: b.cashier.id, tenantId: tenant.id, role: 'CASHIER', locationId: b.location.id };
+    // Each cashier opened a shift this morning with a ₦20,000 float; it stays open for the demo.
+    await prisma.withTenant(tenant.id, (tx) =>
+      tx.shift.create({
+        data: { tenantId: tenant.id, locationId: b.location.id, cashierId: b.cashier.id, openingFloatKobo: 2_000_000n, openedAt: lagosTime(today, open - 10) },
+      }),
+    );
     const sold = Math.round(b.base * 1.2 * Math.min(1, (until - open) / (13 * 60)));
     for (let i = 0; i < sold; i++) {
       const minute = Math.min(open + Math.floor(((until - open) * (i + random())) / sold), nowMinutes > open ? nowMinutes - 1 : open + 29);

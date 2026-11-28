@@ -31,6 +31,9 @@ export function Layout({ user, section, onSignOut, children }: { user: SessionUs
           </div>
         </div>
         <nav className="mx-auto flex max-w-5xl gap-1 overflow-x-auto px-2 pb-2">
+          {user.role !== 'STOREKEEPER' && (
+            <a href="#/till" className="whitespace-nowrap rounded-full bg-gradient-to-r from-orange-500 to-amber-400 px-3 py-1.5 text-sm font-semibold text-white shadow-sm hover:brightness-110">Open till</a>
+          )}
           {NAV.map(([path, label]) => (
             <a
               key={path}
