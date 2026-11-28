@@ -3,6 +3,7 @@ import type {
   ProductStockDto, ReceiveStockRequest, SessionUser, StockRowDto, TransferResultDto, TransferStockRequest,
   CreatePurchaseOrderRequest, CreateSupplierRequest, OrdersFromSuggestionsRequest, PurchaseOrderDto,
   PurchaseOrderSummaryDto, ReceiveGoodsRequest, ReorderSuggestionDto, SupplierDto, UpdatePurchaseOrderRequest,
+  CloseShiftRequest, OpenShiftRequest, ShiftDto, TillProductDto,
   CreateSaleRequest, LiveEvent, SaleDto, SaleSummaryDto, SalesReportDto,
 } from '@pharmaplex/contracts';
 import { useEffect, useRef, useState } from 'react';
@@ -86,6 +87,12 @@ export const api = {
   createSale: (body: CreateSaleRequest) => post<SaleDto>('/sales', body),
   sales: (f: { locationId?: string; date?: string } = {}) => request<SaleSummaryDto[]>(`/sales${qs(f)}`),
   sale: (id: string) => request<SaleDto>(`/sales/${id}`),
+  tillProducts: (locationId: string) => request<TillProductDto[]>(`/till/products${qs({ locationId })}`),
+  currentShift: () => request<ShiftDto | null>('/shifts/current'),
+  shifts: (locationId?: string) => request<ShiftDto[]>(`/shifts${qs({ locationId })}`),
+  shift: (id: string) => request<ShiftDto>(`/shifts/${id}`),
+  openShift: (body: OpenShiftRequest) => post<ShiftDto>('/shifts', body),
+  closeShift: (id: string, body: CloseShiftRequest) => post<ShiftDto>(`/shifts/${id}/close`, body),
   salesReport: (days: number, locationId?: string) => request<SalesReportDto>(`/reports/sales${qs({ days, locationId })}`),
 };
 

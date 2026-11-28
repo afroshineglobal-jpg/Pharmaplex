@@ -10,6 +10,7 @@ import { ProcurementController } from './procurement/procurement.controller';
 import { ProcurementService } from './procurement/procurement.service';
 import { SalesController } from './sales/sales.controller';
 import { SalesService } from './sales/sales.service';
+import { ShiftsService } from './sales/shifts.service';
 import { StockController } from './stock/stock.controller';
 import { StockService } from './stock/stock.service';
 
@@ -21,7 +22,7 @@ export class AppModule {
       global: true,
       imports: [PrismaModule, AuthModule],
       controllers: [DashboardController, HealthController, StockController, ProcurementController, SalesController, EventsController],
-      providers: [{ provide: APP_CONFIG, useValue: config }, StockService, ProcurementService, SalesService, EventsService],
+      providers: [{ provide: APP_CONFIG, useValue: config }, StockService, ProcurementService, SalesService, ShiftsService, EventsService],
       exports: [APP_CONFIG],
     };
   }

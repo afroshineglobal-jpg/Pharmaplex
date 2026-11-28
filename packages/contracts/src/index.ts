@@ -337,6 +337,7 @@ export type CreateSaleRequest = z.infer<typeof createSaleSchema>;
 export interface SaleSummaryDto {
   id: string;
   number: string;
+  shiftId: string | null;
   source: 'POS' | 'IMPORT';
   locationId: string;
   locationName: string;
@@ -385,4 +386,51 @@ export interface LiveEvent {
   type: 'sale.created' | 'stock.changed' | 'order.changed';
   locationId?: string;
   at: string;
+}
+
+// ---- M4: till and shifts ----
+
+export const openShiftSchema = z.object({ locationId: uuid, openingFloatKobo: kobo });
+export type OpenShiftRequest = z.infer<typeof openShiftSchema>;
+
+export const closeShiftSchema = z.object({ countedCashKobo: kobo, note: z.string().max(300).optional() });
+export type CloseShiftRequest = z.infer<typeof closeShiftSchema>;
+
+export interface ShiftDto {
+  id: string;
+  locationId: string;
+  locationName: string;
+  cashierName: string;
+  openedAt: string;
+  closedAt: string | null;
+  openingFloatKobo: string;
+  salesCount: number;
+  salesKobo: string;
+  /** Money kept, by method (cash net of change) */
+  byMethod: { method: PaymentMethod; amountKobo: string }[];
+  /** Float plus cash kept */
+  expectedCashKobo: string;
+  countedCashKobo: string | null;
+  /** Counted less expected: negative means cash is missing */
+  differenceKobo: string | null;
+  note: string | null;
+}
+
+/** What the till needs to sell a product at one location. */
+export interface TillProductDto {
+  productId: string;
+  sku: string;
+  name: string;
+  genericName: string;
+  barcode: string | null;
+  category: string;
+  unitName: string;
+  packSize: number;
+  packPriceKobo: string;
+  packCostKobo: string;
+  sellLooseUnits: boolean;
+  vatExempt: boolean;
+  prescriptionOnly: boolean;
+  /** Unexpired base units on hand here */
+  onHand: number;
 }

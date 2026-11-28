@@ -25,7 +25,7 @@ const lagosMidnight = (isoDate: string) => new Date(`${isoDate}T00:00:00+01:00`)
 
 function toDto(s: SaleWithAll): SaleDto {
   return {
-    id: s.id, number: s.number, source: s.source, locationId: s.locationId, locationName: s.location.name,
+    id: s.id, number: s.number, shiftId: s.shiftId, source: s.source, locationId: s.locationId, locationName: s.location.name,
     cashierName: s.cashier.fullName, soldAt: s.soldAt.toISOString(), itemCount: s.lines.length,
     totalKobo: s.totalKobo.toString(), methods: [...new Set(s.payments.map((p) => p.method))],
     subtotalKobo: s.subtotalKobo.toString(), vatKobo: s.vatKobo.toString(), changeKobo: s.changeKobo.toString(),
@@ -91,8 +91,11 @@ export class SalesService {
       const cash = input.payments.filter((p) => p.method === 'CASH').reduce((t, p) => t + BigInt(p.amountKobo), 0n);
       if (change > cash) throw new BadRequestException('Only cash can be overpaid and given back as change');
 
+      // The sale belongs to the cashier's open shift at this branch, if there is one.
+      const shift = await tx.shift.findFirst({ where: { cashierId: auth.userId, locationId: location.id, closedAt: null } });
       const sale = await tx.sale.create({
         data: {
+          shiftId: shift?.id ?? null,
           id: input.id, tenantId: auth.tenantId, number: await this.nextNumber(tx, auth.tenantId, receiptPrefix(location.name)),
           locationId: location.id, cashierId: auth.userId, source: 'POS', subtotalKobo: subtotal, vatKobo: vat,
           totalKobo: total, costKobo: cost, changeKobo: change, soldAt: input.soldAt ? new Date(input.soldAt) : new Date(),
