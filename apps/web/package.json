@@ -12,7 +12,8 @@
   "dependencies": {
     "@pharmaplex/contracts": "workspace:*",
     "react": "19.1.10",
-    "react-dom": "19.1.10"
+    "react-dom": "19.1.10",
+    "@pharmaplex/domain": "workspace:*"
   },
   "devDependencies": {
     "@tailwindcss/vite": "4.3.5",

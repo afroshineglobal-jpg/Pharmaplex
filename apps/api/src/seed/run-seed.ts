@@ -2,6 +2,7 @@ import 'reflect-metadata';
 import { loadConfig } from '../config';
 import { PrismaService } from '../prisma/prisma.service';
 import { DEMO_EMAIL_DOMAIN, DEMO_TENANT_SLUG, seedDemo } from './seed-demo';
+import { seedDemoStock } from './seed-stock';
 
 async function main() {
   if (process.env.SEED_DEMO === 'false') return;
@@ -14,6 +15,8 @@ async function main() {
         ? `Demo data loaded. Sign in to "${DEMO_TENANT_SLUG}" as owner@${DEMO_EMAIL_DOMAIN}.`
         : 'Demo data already present, nothing changed.',
     );
+    const stock = await seedDemoStock(prisma);
+    if (stock === 'created') console.log('Demo opening stock loaded.');
   } finally {
     await prisma.$disconnect();
   }

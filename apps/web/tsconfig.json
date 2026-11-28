@@ -20,6 +20,9 @@
     "paths": {
       "@pharmaplex/contracts": [
         "../../packages/contracts/src/index.ts"
+      ],
+      "@pharmaplex/domain": [
+        "../../packages/domain/src/index.ts"
       ]
     }
   },

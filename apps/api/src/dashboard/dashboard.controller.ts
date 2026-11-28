@@ -3,6 +3,9 @@ import type { DashboardSummary } from '@pharmaplex/contracts';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { PrismaService } from '../prisma/prisma.service';
+import { addDays, lagosToday } from '../stock/lagos-date';
+
+export const EXPIRING_SOON_DAYS = 90;
 
 @Controller('dashboard')
 export class DashboardController {
@@ -10,18 +13,38 @@ export class DashboardController {
 
   @Get('summary')
   summary(@Auth() auth: AuthContext): Promise<DashboardSummary> {
+    const soon = addDays(lagosToday(), EXPIRING_SOON_DAYS);
     return this.prisma.withTenant(auth.tenantId, async (tx) => {
-      const [tenant, locations, productCount, userCount] = await Promise.all([
+      const [tenant, locations, productCount, userCount, value, expiring, low] = await Promise.all([
         tx.tenant.findUniqueOrThrow({ where: { id: auth.tenantId } }),
         tx.location.findMany({ orderBy: [{ kind: 'desc' }, { name: 'asc' }] }),
         tx.product.count({ where: { active: true } }),
         tx.user.count({ where: { active: true } }),
+        tx.$queryRaw<{ v: string | null }[]>`
+          SELECT ROUND(SUM(l.quantity::numeric * p.pack_cost_kobo / p.pack_size))::text AS v
+          FROM stock_levels l JOIN products p ON p.id = l.product_id WHERE l.quantity > 0`,
+        tx.$queryRaw<{ n: bigint }[]>`
+          SELECT COUNT(*) AS n FROM stock_levels l JOIN batches b ON b.id = l.batch_id
+          WHERE l.quantity > 0 AND b.expiry_date <= ${soon}::date`,
+        // A product is low at a branch when what is on hand there is under its reorder level.
+        tx.$queryRaw<{ n: bigint }[]>`
+          SELECT COUNT(*) AS n FROM (
+            SELECT p.id, loc.id AS loc
+            FROM products p CROSS JOIN locations loc
+            LEFT JOIN stock_levels l ON l.product_id = p.id AND l.location_id = loc.id
+            WHERE p.active AND p.reorder_level > 0 AND loc.kind = 'BRANCH'
+            GROUP BY p.id, loc.id, p.reorder_level
+            HAVING COALESCE(SUM(l.quantity), 0) < p.reorder_level
+          ) t`,
       ]);
       return {
         tenantName: tenant.name,
         locations: locations.map((l) => ({ id: l.id, name: l.name, kind: l.kind, city: l.city })),
         productCount,
         userCount,
+        stockValueKobo: value[0]?.v ?? '0',
+        expiringSoonCount: Number(expiring[0]?.n ?? 0),
+        lowStockCount: Number(low[0]?.n ?? 0),
       };
     });
   }

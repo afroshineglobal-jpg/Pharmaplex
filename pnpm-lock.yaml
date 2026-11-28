@@ -80,6 +80,9 @@ importers:
       '@pharmaplex/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@pharmaplex/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
       react:
         specifier: 19.1.10
         version: 19.1.10

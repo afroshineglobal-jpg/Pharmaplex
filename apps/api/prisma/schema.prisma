@@ -23,6 +23,14 @@ enum LocationKind {
   BRANCH
 }
 
+enum MovementKind {
+  RECEIPT
+  ADJUSTMENT
+  TRANSFER_OUT
+  TRANSFER_IN
+  SALE
+}
+
 /// A customer organisation: a pharmacy chain, and later a distributor.
 /// Not protected by RLS: it only holds public identity used at sign-in.
 model Tenant {
@@ -36,6 +44,9 @@ model Tenant {
   locations Location[]
   users     User[]
   products  Product[]
+  batches   Batch[]
+  movements StockMovement[]
+  levels    StockLevel[]
 
   @@map("tenants")
 }
@@ -50,8 +61,10 @@ model Location {
   address   String?
   createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  tenant Tenant @relation(fields: [tenantId], references: [id])
-  users  User[]
+  tenant    Tenant          @relation(fields: [tenantId], references: [id])
+  users     User[]
+  movements StockMovement[]
+  levels    StockLevel[]
 
   @@unique([tenantId, name])
   @@index([tenantId])
@@ -70,8 +83,9 @@ model User {
   active       Boolean  @default(true)
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  tenant   Tenant    @relation(fields: [tenantId], references: [id])
-  location Location? @relation(fields: [locationId], references: [id])
+  tenant    Tenant          @relation(fields: [tenantId], references: [id])
+  location  Location?       @relation(fields: [locationId], references: [id])
+  movements StockMovement[]
 
   @@unique([tenantId, email])
   @@index([tenantId])
@@ -104,10 +118,85 @@ model Product {
   active             Boolean  @default(true)
   createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  tenant Tenant @relation(fields: [tenantId], references: [id])
+  /// Below this many base units at a location, the product counts as low stock
+  reorderLevel       Int      @default(0) @map("reorder_level")
+
+  tenant    Tenant          @relation(fields: [tenantId], references: [id])
+  batches   Batch[]
+  movements StockMovement[]
+  levels    StockLevel[]
 
   @@unique([tenantId, sku])
   @@unique([tenantId, barcode])
   @@index([tenantId, genericName])
   @@map("products")
+}
+
+/// A manufacturer's batch (lot) of one product, with its expiry date.
+model Batch {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  tenantId    String   @map("tenant_id") @db.Uuid
+  productId   String   @map("product_id") @db.Uuid
+  batchNumber String   @map("batch_number")
+  expiryDate  DateTime @map("expiry_date") @db.Date
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant    Tenant          @relation(fields: [tenantId], references: [id])
+  product   Product         @relation(fields: [productId], references: [id])
+  movements StockMovement[]
+  levels    StockLevel[]
+
+  @@unique([tenantId, productId, batchNumber])
+  @@index([tenantId, expiryDate])
+  @@map("batches")
+}
+
+/// The stock ledger. One row per change of stock of one batch at one
+/// location. Rows are never updated or deleted (the app role may only insert).
+model StockMovement {
+  id         String       @id @default(uuid(7)) @db.Uuid
+  tenantId   String       @map("tenant_id") @db.Uuid
+  productId  String       @map("product_id") @db.Uuid
+  batchId    String       @map("batch_id") @db.Uuid
+  locationId String       @map("location_id") @db.Uuid
+  kind       MovementKind
+  /// Signed change in base units: positive in, negative out
+  quantity   Int
+  reason     String?
+  note       String?
+  /// Groups the two halves of a transfer, or links to a sale or receipt
+  reference  String?      @db.Uuid
+  userId     String       @map("user_id") @db.Uuid
+  createdAt  DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id])
+  product  Product  @relation(fields: [productId], references: [id])
+  batch    Batch    @relation(fields: [batchId], references: [id])
+  location Location @relation(fields: [locationId], references: [id])
+  user     User     @relation(fields: [userId], references: [id])
+
+  @@index([tenantId, batchId, createdAt])
+  @@index([tenantId, locationId, createdAt])
+  @@index([reference])
+  @@map("stock_movements")
+}
+
+/// Current quantity of each batch at each location. Kept in step with the
+/// ledger in the same transaction; can never go below zero.
+model StockLevel {
+  tenantId   String   @map("tenant_id") @db.Uuid
+  batchId    String   @map("batch_id") @db.Uuid
+  locationId String   @map("location_id") @db.Uuid
+  productId  String   @map("product_id") @db.Uuid
+  quantity   Int
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id])
+  batch    Batch    @relation(fields: [batchId], references: [id])
+  location Location @relation(fields: [locationId], references: [id])
+  product  Product  @relation(fields: [productId], references: [id])
+
+  @@id([batchId, locationId])
+  @@index([tenantId, locationId, productId])
+  @@map("stock_levels")
 }
