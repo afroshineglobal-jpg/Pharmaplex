@@ -24,7 +24,8 @@ export class DashboardController {
     const soon = addDays(lagosToday(), EXPIRING_SOON_DAYS);
     return this.prisma.withTenant(auth.tenantId, async (tx) => {
       // One connection per transaction: run the queries one after another.
-      const [tenant, locations, productCount, userCount, value, expiring, low, onOrder] = await sequence([
+      const today = lagosToday();
+      const [tenant, locations, productCount, userCount, value, expiring, low, onOrder, todaySales] = await sequence([
         () => tx.tenant.findUniqueOrThrow({ where: { id: auth.tenantId } }),
         () => tx.location.findMany({ orderBy: [{ kind: 'desc' }, { name: 'asc' }] }),
         () => tx.product.count({ where: { active: true } }),
@@ -50,7 +51,12 @@ export class DashboardController {
                  SUM((ol.ordered_packs - ol.received_packs)::numeric * ol.pack_cost_kobo)::text AS v
           FROM purchase_orders o JOIN purchase_order_lines ol ON ol.purchase_order_id = o.id
           WHERE o.status IN ('SENT', 'PARTLY_RECEIVED')`,
+        () => tx.$queryRaw<{ location_id: string; v: bigint; n: bigint }[]>`
+          SELECT location_id, SUM(total_kobo)::bigint AS v, COUNT(*) AS n FROM sales
+          WHERE sold_at >= ${new Date(`${today}T00:00:00+01:00`)} AND sold_at < ${new Date(`${addDays(today, 1)}T00:00:00+01:00`)}
+          GROUP BY location_id`,
       ]);
+      const salesAt = new Map(todaySales.map((r) => [r.location_id, r]));
       return {
         tenantName: tenant.name,
         locations: locations.map((l) => ({ id: l.id, name: l.name, kind: l.kind, city: l.city })),
@@ -61,6 +67,11 @@ export class DashboardController {
         lowStockCount: Number(low[0]?.n ?? 0),
         openOrderCount: Number(onOrder[0]?.n ?? 0),
         onOrderValueKobo: onOrder[0]?.v ?? '0',
+        todaySalesKobo: todaySales.reduce((t, r) => t + r.v, 0n).toString(),
+        todaySalesCount: todaySales.reduce((t, r) => t + Number(r.n), 0),
+        todayByLocation: locations
+          .filter((l) => l.kind === 'BRANCH')
+          .map((l) => ({ locationId: l.id, name: l.name, salesKobo: (salesAt.get(l.id)?.v ?? 0n).toString(), count: Number(salesAt.get(l.id)?.n ?? 0) })),
       };
     });
   }

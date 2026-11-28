@@ -6,13 +6,20 @@ import {
 import type { AuthContext } from '../auth/auth.types';
 import { Auth, Roles } from '../auth/decorators';
 import { ZodPipe } from '../common/zod.pipe';
+import { EventsService } from '../events/events.service';
 import { StockService } from './stock.service';
 
 const optionalUuid = new ParseUUIDPipe({ optional: true });
 
 @Controller()
 export class StockController {
-  constructor(private readonly stock: StockService) {}
+  constructor(private readonly stock: StockService, private readonly events: EventsService) {}
+
+  private async changed<T>(auth: AuthContext, locationId: string, work: Promise<T>): Promise<T> {
+    const result = await work;
+    this.events.publish(auth.tenantId, { type: 'stock.changed', locationId });
+    return result;
+  }
 
   @Get('locations')
   locations(@Auth() auth: AuthContext) {
@@ -46,18 +53,18 @@ export class StockController {
   @Post('stock/receipts')
   @Roles('OWNER', 'PHARMACIST', 'STOREKEEPER')
   receive(@Auth() auth: AuthContext, @Body(new ZodPipe(receiveStockSchema)) body: ReceiveStockRequest) {
-    return this.stock.receive(auth, body);
+    return this.changed(auth, body.locationId, this.stock.receive(auth, body));
   }
 
   @Post('stock/adjustments')
   @Roles('OWNER', 'PHARMACIST', 'STOREKEEPER')
   adjust(@Auth() auth: AuthContext, @Body(new ZodPipe(adjustStockSchema)) body: AdjustStockRequest) {
-    return this.stock.adjust(auth, body);
+    return this.changed(auth, body.locationId, this.stock.adjust(auth, body));
   }
 
   @Post('stock/transfers')
   @Roles('OWNER', 'PHARMACIST', 'STOREKEEPER')
   transfer(@Auth() auth: AuthContext, @Body(new ZodPipe(transferStockSchema)) body: TransferStockRequest) {
-    return this.stock.transfer(auth, body);
+    return this.changed(auth, body.toLocationId, this.stock.transfer(auth, body));
   }
 }

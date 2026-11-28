@@ -31,7 +31,7 @@ export async function seedDemo(prisma: PrismaService, password: string): Promise
     const ikeja = await tx.location.create({
       data: { ...t, name: 'Ikeja Branch', kind: 'BRANCH', city: 'Lagos', address: '45 Allen Avenue, Ikeja' },
     });
-    await tx.location.create({
+    const lekki = await tx.location.create({
       data: { ...t, name: 'Lekki Branch', kind: 'BRANCH', city: 'Lagos', address: '8 Admiralty Way, Lekki Phase 1' },
     });
 
@@ -40,6 +40,7 @@ export async function seedDemo(prisma: PrismaService, password: string): Promise
       { email: 'pharmacist', fullName: 'Tunde Bakare', role: 'PHARMACIST' as const, locationId: ikeja.id },
       { email: 'store', fullName: 'Ibrahim Musa', role: 'STOREKEEPER' as const, locationId: warehouse.id },
       { email: 'cashier', fullName: 'Grace Eze', role: 'CASHIER' as const, locationId: ikeja.id },
+      { email: 'cashier.lekki', fullName: 'Blessing Udo', role: 'CASHIER' as const, locationId: lekki.id },
     ];
     await tx.user.createMany({
       data: users.map((u) => ({ ...t, ...u, email: `${u.email}@${DEMO_EMAIL_DOMAIN}`, passwordHash })),

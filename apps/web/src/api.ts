@@ -3,7 +3,9 @@ import type {
   ProductStockDto, ReceiveStockRequest, SessionUser, StockRowDto, TransferResultDto, TransferStockRequest,
   CreatePurchaseOrderRequest, CreateSupplierRequest, OrdersFromSuggestionsRequest, PurchaseOrderDto,
   PurchaseOrderSummaryDto, ReceiveGoodsRequest, ReorderSuggestionDto, SupplierDto, UpdatePurchaseOrderRequest,
+  CreateSaleRequest, LiveEvent, SaleDto, SaleSummaryDto, SalesReportDto,
 } from '@pharmaplex/contracts';
+import { useEffect, useRef, useState } from 'react';
 
 const TOKEN_KEY = 'pharmaplex.token';
 
@@ -80,4 +82,59 @@ export const api = {
   receiveGoods: (id: string, body: ReceiveGoodsRequest) => post<PurchaseOrderDto>(`/purchase-orders/${id}/receipts`, body),
   suggestions: (locationId: string) => request<ReorderSuggestionDto[]>(`/reorder-suggestions${qs({ locationId })}`),
   ordersFromSuggestions: (body: OrdersFromSuggestionsRequest) => post<PurchaseOrderSummaryDto[]>('/reorder-suggestions/orders', body),
+
+  createSale: (body: CreateSaleRequest) => post<SaleDto>('/sales', body),
+  sales: (f: { locationId?: string; date?: string } = {}) => request<SaleSummaryDto[]>(`/sales${qs(f)}`),
+  sale: (id: string) => request<SaleDto>(`/sales/${id}`),
+  salesReport: (days: number, locationId?: string) => request<SalesReportDto>(`/reports/sales${qs({ days, locationId })}`),
 };
+
+/**
+ * Listen to the server's live events while the page is open. Uses a streamed
+ * fetch (so the sign-in token goes in a header, not the URL) and reconnects
+ * after a drop. Returns whether the stream is connected.
+ */
+export function useLiveEvents(onEvent: (e: LiveEvent) => void): boolean {
+  const [live, setLive] = useState(false);
+  const handler = useRef(onEvent);
+  handler.current = onEvent;
+
+  useEffect(() => {
+    const stop = new AbortController();
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    const connect = async () => {
+      try {
+        const token = getToken();
+        const res = await fetch('/api/events', {
+          headers: token ? { authorization: `Bearer ${token}` } : {},
+          signal: stop.signal,
+        });
+        if (!res.ok || !res.body) throw new Error(String(res.status));
+        setLive(true);
+        const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+        let buffer = '';
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += value;
+          const parts = buffer.split('\n\n');
+          buffer = parts.pop() ?? '';
+          for (const part of parts) {
+            const data = part.split('\n').find((l) => l.startsWith('data: '));
+            if (data) handler.current(JSON.parse(data.slice(6)) as LiveEvent);
+          }
+        }
+      } catch {
+        /* dropped or refused: try again below */
+      }
+      setLive(false);
+      if (!stop.signal.aborted) retry = setTimeout(connect, 5000);
+    };
+    connect();
+    return () => {
+      stop.abort();
+      clearTimeout(retry);
+    };
+  }, []);
+  return live;
+}

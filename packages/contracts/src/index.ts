@@ -40,6 +40,10 @@ export const dashboardSummarySchema = z.object({
   openOrderCount: z.number().int(),
   /** Cost of what is still to arrive on open orders, in kobo */
   onOrderValueKobo: z.string(),
+  /** Today in Lagos time */
+  todaySalesKobo: z.string(),
+  todaySalesCount: z.number().int(),
+  todayByLocation: z.array(z.object({ locationId: z.string().uuid(), name: z.string(), salesKobo: z.string(), count: z.number().int() })),
 });
 export type DashboardSummary = z.infer<typeof dashboardSummarySchema>;
 
@@ -304,4 +308,81 @@ export interface ReorderSuggestionDto {
   packCostKobo: string;
   supplierId: string | null;
   supplierName: string | null;
+}
+
+// ---- M3: sales ----
+
+export const PAYMENT_METHODS = ['CASH', 'TRANSFER', 'CARD'] as const;
+export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
+
+export const createSaleSchema = z.object({
+  /** Made by the till, so sending the same sale twice stores it once */
+  id: uuid,
+  locationId: uuid,
+  /** When the sale happened at the till; defaults to now */
+  soldAt: z.string().datetime({ offset: true }).optional(),
+  lines: z.array(z.object({
+    productId: uuid,
+    /** Base units (tablets, bottles...) */
+    quantity: z.number().int().positive().max(100_000),
+  })).min(1, 'Add at least one product').max(100).refine(uniqueProducts, 'Each product can appear only once'),
+  payments: z.array(z.object({
+    method: z.enum(PAYMENT_METHODS),
+    amountKobo: kobo,
+    reference: z.string().trim().max(60).optional(),
+  })).min(1, 'Add a payment').max(5),
+});
+export type CreateSaleRequest = z.infer<typeof createSaleSchema>;
+
+export interface SaleSummaryDto {
+  id: string;
+  number: string;
+  source: 'POS' | 'IMPORT';
+  locationId: string;
+  locationName: string;
+  cashierName: string;
+  soldAt: string;
+  itemCount: number;
+  totalKobo: string;
+  methods: PaymentMethod[];
+}
+
+export interface SaleDto extends SaleSummaryDto {
+  subtotalKobo: string;
+  vatKobo: string;
+  changeKobo: string;
+  lines: {
+    productId: string;
+    productName: string;
+    unitName: string;
+    packSize: number;
+    batchId: string | null;
+    batchNumber: string | null;
+    expiryDate: string | null;
+    quantity: number;
+    amountKobo: string;
+    vatKobo: string;
+  }[];
+  payments: { method: PaymentMethod; amountKobo: string; reference: string | null }[];
+}
+
+export interface SalesReportDto {
+  from: string;
+  to: string;
+  locations: { id: string; name: string }[];
+  /** One entry per day, oldest first; salesKobo per location id */
+  days: { date: string; salesKobo: Record<string, string>; count: number }[];
+  totals: { salesKobo: string; costKobo: string; count: number; averageBasketKobo: string };
+  /** The same number of days just before, for comparison */
+  previous: { salesKobo: string; count: number };
+  topProducts: { productId: string; name: string; salesKobo: string; quantity: number; unitName: string; packSize: number }[];
+  paymentMix: { method: PaymentMethod; amountKobo: string }[];
+  byLocation: { locationId: string; name: string; salesKobo: string; costKobo: string; count: number }[];
+}
+
+/** Server-sent event pushed to open dashboards */
+export interface LiveEvent {
+  type: 'sale.created' | 'stock.changed' | 'order.changed';
+  locationId?: string;
+  at: string;
 }

@@ -31,6 +31,19 @@ enum MovementKind {
   SALE
 }
 
+enum PaymentMethod {
+  CASH
+  TRANSFER
+  CARD
+}
+
+/// POS: sold at a till and taken from stock by batch.
+/// IMPORT: past sales brought in from an earlier system, with no batch detail.
+enum SaleSource {
+  POS
+  IMPORT
+}
+
 enum PurchaseOrderStatus {
   DRAFT
   SENT
@@ -60,6 +73,9 @@ model Tenant {
   purchaseOrderLines PurchaseOrderLine[]
   goodsReceipts GoodsReceipt[]
   goodsReceiptLines GoodsReceiptLine[]
+  sales        Sale[]
+  saleLines    SaleLine[]
+  salePayments SalePayment[]
 
   @@map("tenants")
 }
@@ -80,6 +96,7 @@ model Location {
   levels    StockLevel[]
   purchaseOrders PurchaseOrder[]
   goodsReceipts  GoodsReceipt[]
+  sales          Sale[]
 
   @@unique([tenantId, name])
   @@index([tenantId])
@@ -103,6 +120,7 @@ model User {
   movements StockMovement[]
   purchaseOrders PurchaseOrder[]
   goodsReceipts  GoodsReceipt[]
+  sales          Sale[]
 
   @@unique([tenantId, email])
   @@index([tenantId])
@@ -147,6 +165,7 @@ model Product {
   levels    StockLevel[]
   orderLines   PurchaseOrderLine[]
   receiptLines GoodsReceiptLine[]
+  saleLines    SaleLine[]
 
   @@unique([tenantId, sku])
   @@unique([tenantId, barcode])
@@ -168,6 +187,7 @@ model Batch {
   movements StockMovement[]
   levels    StockLevel[]
   receiptLines GoodsReceiptLine[]
+  saleLines    SaleLine[]
 
   @@unique([tenantId, productId, batchNumber])
   @@index([tenantId, expiryDate])
@@ -342,4 +362,79 @@ model GoodsReceiptLine {
   @@index([tenantId])
   @@index([batchId])
   @@map("goods_receipt_lines")
+}
+
+/// A completed sale at one location. The id can be made by the till, so a
+/// sale sent twice (for example after the network drops) is stored once.
+model Sale {
+  id          String     @id @db.Uuid
+  tenantId    String     @map("tenant_id") @db.Uuid
+  /// Receipt number, per tenant: IKJ-000123
+  number      String
+  locationId  String     @map("location_id") @db.Uuid
+  cashierId   String     @map("cashier_id") @db.Uuid
+  source      SaleSource @default(POS)
+  /// Before VAT, in kobo
+  subtotalKobo BigInt    @map("subtotal_kobo")
+  vatKobo      BigInt    @map("vat_kobo")
+  totalKobo    BigInt    @map("total_kobo")
+  /// Cost of the goods sold, in kobo, for gross margin
+  costKobo     BigInt    @map("cost_kobo")
+  /// Cash handed back to the customer
+  changeKobo   BigInt    @default(0) @map("change_kobo")
+  /// When the sale happened at the till (may be before it reached the server)
+  soldAt      DateTime   @map("sold_at") @db.Timestamptz(3)
+  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant   Tenant        @relation(fields: [tenantId], references: [id])
+  location Location      @relation(fields: [locationId], references: [id])
+  cashier  User          @relation(fields: [cashierId], references: [id])
+  lines    SaleLine[]
+  payments SalePayment[]
+
+  @@unique([tenantId, number])
+  @@index([tenantId, soldAt])
+  @@index([tenantId, locationId, soldAt])
+  @@map("sales")
+}
+
+/// One product (and, for till sales, one batch) on a sale.
+model SaleLine {
+  id         String  @id @default(uuid(7)) @db.Uuid
+  tenantId   String  @map("tenant_id") @db.Uuid
+  saleId     String  @map("sale_id") @db.Uuid
+  productId  String  @map("product_id") @db.Uuid
+  /// Null for imported history
+  batchId    String? @map("batch_id") @db.Uuid
+  /// Base units sold
+  quantity   Int
+  /// Before VAT, in kobo
+  amountKobo BigInt  @map("amount_kobo")
+  vatKobo    BigInt  @map("vat_kobo")
+  costKobo   BigInt  @map("cost_kobo")
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id])
+  sale    Sale    @relation(fields: [saleId], references: [id])
+  product Product @relation(fields: [productId], references: [id])
+  batch   Batch?  @relation(fields: [batchId], references: [id])
+
+  @@index([tenantId, productId])
+  @@index([saleId])
+  @@map("sale_lines")
+}
+
+model SalePayment {
+  id         String        @id @default(uuid(7)) @db.Uuid
+  tenantId   String        @map("tenant_id") @db.Uuid
+  saleId     String        @map("sale_id") @db.Uuid
+  method     PaymentMethod
+  amountKobo BigInt        @map("amount_kobo")
+  /// Bank transfer or card reference
+  reference  String?
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+  sale   Sale   @relation(fields: [saleId], references: [id])
+
+  @@index([saleId])
+  @@map("sale_payments")
 }
