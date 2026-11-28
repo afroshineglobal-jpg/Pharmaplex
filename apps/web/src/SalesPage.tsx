@@ -44,7 +44,7 @@ export function SalesPage({ user, initialLocation }: { user: SessionUser; initia
                   <span className="font-medium">{s.number} <span className="font-normal text-slate-500">· {s.locationName}</span></span>
                   <span className="font-semibold">{naira(s.totalKobo)}</span>
                   <span className="text-xs text-slate-500">{formatDateTime(s.soldAt)} · {s.cashierName} · {s.itemCount} {s.itemCount === 1 ? 'line' : 'lines'}{s.source === 'IMPORT' ? ' · imported' : ''}</span>
-                  <span className="flex justify-end gap-1">{s.methods.map((m) => <Badge key={m} tone={METHOD[m][1]}>{METHOD[m][0]}</Badge>)}</span>
+                  <span className="flex justify-end gap-1">{s.madeOffline && <Badge tone="violet">Sold offline</Badge>}{s.methods.map((m) => <Badge key={m} tone={METHOD[m][1]}>{METHOD[m][0]}</Badge>)}</span>
                 </button>
               </li>
             ))}
@@ -69,6 +69,7 @@ export function SalePage({ saleId }: { saleId: string }) {
         subtitle={`${s.locationName} · ${formatDateTime(s.soldAt)} · ${s.cashierName}`}
         actions={<button className={secondaryBtn} onClick={() => window.print()}>Print receipt</button>}
       />
+      {s.madeOffline && <p className="rounded-md bg-violet-50 px-3 py-2 text-sm text-violet-800 print:hidden">Rung up while the till was offline, and sent when it reconnected.</p>}
       {s.source === 'IMPORT' && <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">Imported from the earlier system, so there is no batch detail for this sale.</p>}
       <Card>
         <ul className="divide-y divide-slate-100">

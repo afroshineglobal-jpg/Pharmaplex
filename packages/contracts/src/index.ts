@@ -321,6 +321,10 @@ export const createSaleSchema = z.object({
   locationId: uuid,
   /** When the sale happened at the till; defaults to now */
   soldAt: z.string().datetime({ offset: true }).optional(),
+  /** Rung up while the till was offline and sent when it reconnected */
+  offline: z.boolean().optional(),
+  /** The shift the till was in when the sale was rung up */
+  shiftId: uuid.optional(),
   lines: z.array(z.object({
     productId: uuid,
     /** Base units (tablets, bottles...) */
@@ -338,6 +342,7 @@ export interface SaleSummaryDto {
   id: string;
   number: string;
   shiftId: string | null;
+  madeOffline: boolean;
   source: 'POS' | 'IMPORT';
   locationId: string;
   locationName: string;

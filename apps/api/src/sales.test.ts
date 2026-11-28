@@ -214,6 +214,30 @@ describe('shifts and the till', () => {
   });
 });
 
+describe('sales made offline', () => {
+  it('keeps the till time, the shift and the offline mark, and stores a sale sent twice at once only once', async () => {
+    const f = await fixture();
+    const shiftId = (await call('POST', '/shifts', f.cashier, { locationId: f.branch, openingFloatKobo: '0' })).json().id as string;
+    const soldAt = new Date(Date.now() - 40 * 60_000).toISOString();
+    const body = sale(f, [{ productId: f.coartem, quantity: 6 }], [{ method: 'CASH', amountKobo: '200000' }], { soldAt, offline: true, shiftId });
+    const [a, b] = await Promise.all([call('POST', '/sales', f.cashier, body), call('POST', '/sales', f.cashier, body)]);
+    expect([a.statusCode, b.statusCode]).toEqual([201, 201]);
+    expect(a.json().id).toBe(b.json().id);
+    expect(a.json()).toMatchObject({ madeOffline: true, shiftId, soldAt: new Date(soldAt).toISOString() });
+    const count = await prisma.withTenant(f.tenantId, (tx) => tx.sale.count({ where: { id: body.id } }));
+    expect(count).toBe(1);
+    expect(await onHand(f, f.coartem)).toBe(52);
+    expect((await call('GET', '/shifts/current', f.cashier)).json().salesCount).toBe(1);
+  });
+
+  it('refuses an offline sale when another till sold the stock first', async () => {
+    const f = await fixture();
+    await call('POST', '/sales', f.owner, sale(f, [{ productId: f.vatItem, quantity: 3 }], [{ method: 'CARD', amountKobo: '3225000' }]));
+    const late = await call('POST', '/sales', f.cashier, sale(f, [{ productId: f.vatItem, quantity: 1 }], [{ method: 'CASH', amountKobo: '1075000' }], { offline: true }));
+    expect(late.statusCode).toBe(409);
+  });
+});
+
 describe('demo sales', () => {
   it('loads history once and today through the till', async () => {
     await seedDemo(prisma, 'Demo@2026!');

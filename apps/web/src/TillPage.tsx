@@ -1,7 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { PaymentMethod, SaleDto, SessionUser, ShiftDto, TillProductDto } from '@pharmaplex/contracts';
 import { looseUnitPriceKobo, priceLine } from '@pharmaplex/domain';
-import { api, ApiError } from './api';
+import { api, ApiError, isTemporary } from './api';
+import { pendingUnits, type OutboxEntry } from './offline/outbox';
+import { tillCache, useTillSync } from './offline/till';
 import { formatDateTime, naira, packs } from './format';
 import { useLocations } from './StockPage';
 
@@ -55,8 +57,18 @@ const toNairaInput = (kobo: bigint) => (kobo % 100n === 0n ? (kobo / 100n).toStr
 export function TillPage({ user, onSignOut }: { user: SessionUser; onSignOut: () => void }) {
   const [shift, setShift] = useState<ShiftDto | null | undefined>(undefined);
   const [closedReport, setClosedReport] = useState<ShiftDto | null>(null);
-  const refreshShift = () => api.currentShift().then(setShift).catch(() => setShift(null));
-  useEffect(() => { refreshShift(); }, []);
+  // Bumped whenever waiting sales reach the server, so the shelf counts reload.
+  const [synced, setSynced] = useState(0);
+  const refreshShift = useCallback(
+    () =>
+      api.currentShift()
+        .then((s) => { setShift(s); tillCache.saveShift(user, s); })
+        .catch(async (e) => setShift(isTemporary(e) ? (await tillCache.shift(user)) ?? null : null)),
+    [user],
+  );
+  const onSent = useCallback(() => { refreshShift(); setSynced((n) => n + 1); }, [refreshShift]);
+  const sync = useTillSync(user, onSent);
+  useEffect(() => { refreshShift(); }, [refreshShift]);
 
   return (
     <div className="flex min-h-screen flex-col bg-slate-100">
@@ -66,6 +78,7 @@ export function TillPage({ user, onSignOut }: { user: SessionUser; onSignOut: ()
             <span className="grid h-8 w-8 place-items-center rounded-lg bg-white/15 text-lg font-black ring-1 ring-white/30" aria-hidden>℞</span>
             <span className="text-lg font-bold tracking-tight">PharmaPlex Till</span>
             {shift && <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-sm ring-1 ring-white/25">{shift.locationName}</span>}
+            <ConnectionPill online={sync.online} entries={sync.entries} />
           </div>
           <div className="flex items-center gap-2 text-sm">
             <span className="hidden text-teal-50 sm:inline">{user.fullName}</span>
@@ -81,15 +94,33 @@ export function TillPage({ user, onSignOut }: { user: SessionUser; onSignOut: ()
       ) : closedReport ? (
         <ShiftReport report={closedReport} onDone={() => { setClosedReport(null); refreshShift(); }} />
       ) : shift === null ? (
-        <OpenShift user={user} onOpened={setShift} />
+        <OpenShift user={user} online={sync.online} onOpened={(s) => { setShift(s); tillCache.saveShift(user, s); }} />
       ) : (
-        <Till user={user} shift={shift} onSaleDone={refreshShift} onClosed={setClosedReport} />
+        <Till user={user} shift={shift} sync={sync} synced={synced} onSaleDone={refreshShift} onClosed={(s) => { tillCache.saveShift(user, null); setClosedReport(s); }} />
       )}
     </div>
   );
 }
 
-function OpenShift({ user, onOpened }: { user: SessionUser; onOpened: (s: ShiftDto) => void }) {
+type TillSync = ReturnType<typeof useTillSync>;
+
+function ConnectionPill({ online, entries }: { online: boolean; entries: OutboxEntry[] }) {
+  const waiting = entries.filter((e) => e.status === 'pending').length;
+  const failed = entries.length - waiting;
+  const [tone, label] = !online
+    ? ['bg-rose-500 ring-rose-300', waiting ? `Offline · ${waiting} waiting to send` : 'Offline · still selling']
+    : waiting
+      ? ['bg-amber-500 ring-amber-300', `Sending ${waiting}…`]
+      : ['bg-emerald-500/80 ring-emerald-300', 'Online'];
+  return (
+    <span role="status" className={`flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-sm font-medium text-white ring-1 ${tone}`}>
+      <span className={`h-2 w-2 rounded-full bg-white ${online ? '' : 'animate-pulse'}`} />
+      {label}{failed > 0 && ` · ${failed} ${failed === 1 ? 'needs' : 'need'} attention`}
+    </span>
+  );
+}
+
+function OpenShift({ user, online, onOpened }: { user: SessionUser; online: boolean; onOpened: (s: ShiftDto) => void }) {
   const branches = useLocations().filter((l) => l.kind === 'BRANCH');
   const [locationId, setLocationId] = useState(user.locationId ?? '');
   const [float, setFloat] = useState('20000');
@@ -134,6 +165,7 @@ function OpenShift({ user, onOpened }: { user: SessionUser; onOpened: (s: ShiftD
               <input className="w-full rounded-lg px-2 py-2.5 text-lg outline-none" inputMode="decimal" value={float} onChange={(e) => setFloat(e.target.value)} />
             </div>
           </label>
+          {!online && <p className="rounded-md bg-rose-50 px-3 py-2 text-sm text-rose-700">You're offline. A shift needs the internet to open; once it is open, the till keeps selling without it.</p>}
           {error && <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
           <button disabled={busy || !locationId} onClick={open} className="w-full rounded-lg bg-gradient-to-r from-teal-700 to-emerald-600 py-3 text-base font-semibold text-white shadow hover:brightness-110 disabled:opacity-60">
             {busy ? 'Opening…' : 'Open shift'}
@@ -144,18 +176,36 @@ function OpenShift({ user, onOpened }: { user: SessionUser; onOpened: (s: ShiftD
   );
 }
 
-function Till({ user, shift, onSaleDone, onClosed }: { user: SessionUser; shift: ShiftDto; onSaleDone: () => void; onClosed: (s: ShiftDto) => void }) {
-  const [products, setProducts] = useState<TillProductDto[] | null>(null);
+function Till({ user, shift, sync, synced, onSaleDone, onClosed }: {
+  user: SessionUser; shift: ShiftDto; sync: TillSync; synced: number; onSaleDone: () => void; onClosed: (s: ShiftDto) => void;
+}) {
+  const [serverProducts, setServerProducts] = useState<TillProductDto[] | null>(null);
   const [search, setSearch] = useState('');
   const [cart, setCart] = useState<CartLine[]>([]);
   const [notice, setNotice] = useState('');
   const [paying, setPaying] = useState(false);
-  const [receipt, setReceipt] = useState<SaleDto | null>(null);
+  const [receipt, setReceipt] = useState<{ sale: SaleDto; pending: boolean } | null>(null);
   const [closing, setClosing] = useState(false);
+  const [reviewing, setReviewing] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
 
-  const loadProducts = () => api.tillProducts(shift.locationId).then(setProducts).catch(() => setProducts([]));
-  useEffect(() => { loadProducts(); }, [shift.locationId]);
+  // The product list comes from the server when it can, else from the copy kept on this device.
+  const loadProducts = () =>
+    api.tillProducts(shift.locationId)
+      .then((rows) => { setServerProducts(rows); tillCache.saveProducts(user, shift.locationId, rows); })
+      .catch(async (e) => {
+        if (isTemporary(e)) sync.setOnline(false);
+        setServerProducts((await tillCache.products(user, shift.locationId)) ?? []);
+      });
+  useEffect(() => { loadProducts(); }, [shift.locationId, synced]);
+
+  // What is on the shelf: the server's count less the sales still waiting on this device.
+  const products = useMemo(() => {
+    if (!serverProducts) return null;
+    const waiting = pendingUnits(sync.entries, shift.locationId);
+    return serverProducts.map((p) => ({ ...p, onHand: Math.max(0, p.onHand - (waiting.get(p.productId) ?? 0)) }));
+  }, [serverProducts, sync.entries, shift.locationId]);
+  const onHandOf = (productId: string) => products?.find((p) => p.productId === productId)?.onHand ?? 0;
 
   const shown = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -191,24 +241,23 @@ function Till({ user, shift, onSaleDone, onClosed }: { user: SessionUser; shift:
 
   const update = (i: number, change: Partial<CartLine>) => setCart((c) => c.map((l, j) => (j === i ? { ...l, ...change } : l)).filter((l) => l.count > 0));
 
-  const priced = cart.map((l) => ({ line: l, price: priceOf(l), over: units(l) > l.product.onHand }));
+  const priced = cart.map((l) => ({ line: l, price: priceOf(l), over: units(l) > onHandOf(l.product.productId) }));
   const subtotal = priced.reduce((t, x) => t + x.price.amountKobo, 0n);
   const vat = priced.reduce((t, x) => t + x.price.vatKobo, 0n);
   const total = subtotal + vat;
   const blocked = priced.some((x) => x.over);
 
-  const completed = (sale: SaleDto) => {
+  const completed = (sale: SaleDto, pending: boolean) => {
     setPaying(false);
     setCart([]);
-    setReceipt(sale);
-    loadProducts();
-    onSaleDone();
+    setReceipt({ sale, pending });
+    if (!pending) { loadProducts(); onSaleDone(); }
   };
 
   return (
     <div className="grid flex-1 gap-4 p-4 lg:grid-cols-[1fr_400px] print:hidden">
       <section className="flex min-w-0 flex-col gap-3">
-        <ShiftBar shift={shift} onClose={() => setClosing(true)} />
+        <ShiftBar shift={shift} sync={sync} onClose={() => setClosing(true)} onReview={() => setReviewing(true)} />
         <div className="relative">
           <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" aria-hidden>⌕</span>
           <input
@@ -281,7 +330,7 @@ function Till({ user, shift, onSaleDone, onClosed }: { user: SessionUser; shift:
               </div>
               <div className={`mt-1 text-xs ${over ? 'text-red-600' : 'text-slate-500'}`}>
                 {over
-                  ? `Only ${packs(l.product.onHand, l.product.packSize, l.product.unitName)} here`
+                  ? `Only ${packs(onHandOf(l.product.productId), l.product.packSize, l.product.unitName)} here`
                   : l.mode === 'unit'
                     ? `${naira(looseUnitPriceKobo(BigInt(l.product.packPriceKobo), l.product.packSize))} each`
                     : `${naira(l.product.packPriceKobo)} ${l.product.packSize > 1 ? 'a pack' : 'each'}`}
@@ -316,14 +365,19 @@ function Till({ user, shift, onSaleDone, onClosed }: { user: SessionUser; shift:
           <button disabled={blocked} onClick={() => setPaying(true)} className="rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 px-5 py-3 font-bold text-white shadow disabled:opacity-50">Take payment</button>
         </div>
       )}
-      {paying && <PayDialog locationId={shift.locationId} cart={cart} total={total} onCancel={() => setPaying(false)} onDone={completed} />}
-      {receipt && <Receipt sale={receipt} tenantName={user.tenant.name} onNext={() => { setReceipt(null); searchRef.current?.focus(); }} />}
+      {paying && <PayDialog shift={shift} sync={sync} cart={cart} subtotal={subtotal} vat={vat} onCancel={() => setPaying(false)} onDone={completed} />}
+      {receipt && <Receipt sale={receipt.sale} pending={receipt.pending} tenantName={user.tenant.name} onNext={() => { setReceipt(null); searchRef.current?.focus(); }} />}
+      {reviewing && <NeedsAttention sync={sync} products={serverProducts ?? []} onClose={() => setReviewing(false)} />}
       {closing && <CloseShift shift={shift} onCancel={() => setClosing(false)} onClosed={(s) => { setClosing(false); onClosed(s); }} />}
     </div>
   );
 }
 
-function ShiftBar({ shift, onClose }: { shift: ShiftDto; onClose: () => void }) {
+function ShiftBar({ shift, sync, onClose, onReview }: { shift: ShiftDto; sync: TillSync; onClose: () => void; onReview: () => void }) {
+  const waiting = sync.entries.filter((e) => e.status === 'pending');
+  const failed = sync.entries.length - waiting.length;
+  const waitingKobo = waiting.reduce((t, e) => t + BigInt(e.totalKobo), 0n);
+  const canClose = sync.online && sync.entries.length === 0;
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-white px-4 py-2.5 shadow-sm ring-1 ring-slate-200">
       <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm">
@@ -331,9 +385,62 @@ function ShiftBar({ shift, onClose }: { shift: ShiftDto; onClose: () => void }) 
         <span className="text-slate-500">since {formatDateTime(shift.openedAt)}</span>
         <span><b>{shift.salesCount}</b> <span className="text-slate-500">sales</span></span>
         <span><b>{naira(shift.salesKobo)}</b> <span className="text-slate-500">taken</span></span>
+        {waiting.length > 0 && (
+          <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-amber-800 ring-1 ring-amber-200">
+            +{waiting.length} on this device ({naira(waitingKobo)}) waiting to send
+          </span>
+        )}
+        {failed > 0 && (
+          <button onClick={onReview} className="rounded-full bg-rose-50 px-2.5 py-0.5 font-medium text-rose-700 ring-1 ring-rose-200 hover:bg-rose-100">
+            {failed} {failed === 1 ? 'sale needs' : 'sales need'} attention
+          </button>
+        )}
       </div>
-      <button onClick={onClose} className="rounded-lg px-3 py-1.5 text-sm font-medium text-slate-700 ring-1 ring-slate-300 hover:bg-slate-50">Close shift</button>
+      <button
+        onClick={onClose}
+        disabled={!canClose}
+        title={canClose ? undefined : 'Send every sale on this device first: the till needs the internet to close a shift'}
+        className="rounded-lg px-3 py-1.5 text-sm font-medium text-slate-700 ring-1 ring-slate-300 hover:bg-slate-50 disabled:opacity-50"
+      >
+        Close shift
+      </button>
     </div>
+  );
+}
+
+/** Sales the server refused when they were sent (usually stock another till sold first). */
+function NeedsAttention({ sync, products, onClose }: { sync: TillSync; products: TillProductDto[]; onClose: () => void }) {
+  const failed = sync.entries.filter((e) => e.status === 'failed');
+  const [confirm, setConfirm] = useState<string | null>(null);
+  const name = (id: string) => products.find((p) => p.productId === id)?.name ?? 'A product';
+  useEffect(() => { if (failed.length === 0) onClose(); }, [failed.length]);
+  return (
+    <Modal title="Sales that need attention" onClose={onClose}>
+      <div className="space-y-3 p-5">
+        <p className="text-sm text-slate-600">
+          These were sold while the till was offline, but the server could not record them. Fix the cause (for example, receive or count
+          the stock), then send again. Discard only a sale that did not really happen.
+        </p>
+        {failed.map((e) => (
+          <div key={e.request.id} className="rounded-xl p-3 ring-1 ring-rose-200">
+            <div className="flex justify-between text-sm">
+              <span className="font-medium">{formatDateTime(e.request.soldAt ?? e.queuedAt)}</span>
+              <span className="font-semibold">{naira(e.totalKobo)}</span>
+            </div>
+            <div className="text-xs text-slate-500">{e.request.lines.map((l) => `${name(l.productId)} × ${l.quantity}`).join(', ')}</div>
+            <p className="mt-1 text-sm text-rose-700">{e.error}</p>
+            <div className="mt-2 flex gap-2">
+              <button onClick={() => sync.box.retry(e.request.id).then(() => sync.syncNow())} className="rounded-lg bg-teal-700 px-3 py-1.5 text-sm font-semibold text-white">Send again</button>
+              {confirm === e.request.id ? (
+                <button onClick={() => sync.box.discard(e.request.id)} className="rounded-lg bg-rose-600 px-3 py-1.5 text-sm font-semibold text-white">Yes, discard it</button>
+              ) : (
+                <button onClick={() => setConfirm(e.request.id)} className="rounded-lg px-3 py-1.5 text-sm text-rose-700 ring-1 ring-rose-200">Discard</button>
+              )}
+            </div>
+          </div>
+        ))}
+      </div>
+    </Modal>
   );
 }
 
@@ -353,9 +460,34 @@ function Modal({ title, children, onClose }: { title: string; children: React.Re
 
 type PayMode = PaymentMethod | 'SPLIT';
 
-function PayDialog({ locationId, cart, total, onCancel, onDone }: {
-  locationId: string; cart: CartLine[]; total: bigint; onCancel: () => void; onDone: (s: SaleDto) => void;
+/** The receipt for a sale kept on the device: the server gives the receipt number and batches when it arrives. */
+function localSale(
+  shift: ShiftDto, cart: CartLine[], subtotal: bigint, vat: bigint,
+  r: { id: string; soldAt: string; payments: { method: PaymentMethod; amountKobo: string; reference?: string }[] },
+): SaleDto {
+  const total = subtotal + vat;
+  const paid = r.payments.reduce((t, p) => t + BigInt(p.amountKobo), 0n);
+  return {
+    id: r.id, number: `OFFLINE-${r.id.slice(0, 8).toUpperCase()}`, shiftId: shift.id, madeOffline: true, source: 'POS',
+    locationId: shift.locationId, locationName: shift.locationName, cashierName: shift.cashierName, soldAt: r.soldAt,
+    itemCount: cart.length, totalKobo: total.toString(), methods: [...new Set(r.payments.map((p) => p.method))],
+    subtotalKobo: subtotal.toString(), vatKobo: vat.toString(), changeKobo: (paid - total).toString(),
+    lines: cart.map((l) => {
+      const price = priceOf(l);
+      return {
+        productId: l.product.productId, productName: l.product.name, unitName: l.product.unitName, packSize: l.product.packSize,
+        batchId: null, batchNumber: null, expiryDate: null, quantity: units(l),
+        amountKobo: price.amountKobo.toString(), vatKobo: price.vatKobo.toString(),
+      };
+    }),
+    payments: r.payments.map((p) => ({ method: p.method, amountKobo: p.amountKobo, reference: p.reference ?? null })),
+  };
+}
+
+function PayDialog({ shift, sync, cart, subtotal, vat, onCancel, onDone }: {
+  shift: ShiftDto; sync: TillSync; cart: CartLine[]; subtotal: bigint; vat: bigint; onCancel: () => void; onDone: (s: SaleDto, pending: boolean) => void;
 }) {
+  const total = subtotal + vat;
   const [mode, setMode] = useState<PayMode>('CASH');
   const [tendered, setTendered] = useState(toNairaInput(total));
   const [reference, setReference] = useState('');
@@ -365,6 +497,7 @@ function PayDialog({ locationId, cart, total, onCancel, onDone }: {
   const [busy, setBusy] = useState(false);
   // One id per sale: pressing Complete again after a network failure can't charge twice.
   const saleId = useRef(crypto.randomUUID());
+  const soldAt = useRef<string | null>(null);
 
   const notes = [...new Set([total, ...[100000n, 200000n, 500000n, 1000000n].map((n) => ((total + n - 1n) / n) * n)])].slice(0, 4);
   const tenderedKobo = parseNaira(tendered);
@@ -390,13 +523,22 @@ function PayDialog({ locationId, cart, total, onCancel, onDone }: {
     if (problem) return setError(problem);
     setBusy(true);
     setError('');
+    soldAt.current ??= new Date().toISOString();
+    const request = {
+      id: saleId.current, locationId: shift.locationId, shiftId: shift.id, soldAt: soldAt.current,
+      lines: cart.map((l) => ({ productId: l.product.productId, quantity: units(l) })),
+      payments,
+    };
     try {
-      onDone(await api.createSale({
-        id: saleId.current, locationId,
-        lines: cart.map((l) => ({ productId: l.product.productId, quantity: units(l) })),
-        payments,
-      }));
+      onDone(await api.createSale(request), false);
     } catch (e) {
+      if (isTemporary(e)) {
+        // No connection: keep the sale on this device and send it when the till is back online.
+        sync.setOnline(false);
+        await sync.box.add({ ...request, offline: true }, total.toString());
+        onDone(localSale(shift, cart, subtotal, vat, request), true);
+        return;
+      }
       setError(e instanceof ApiError || e instanceof Error ? e.message : 'The sale did not go through');
       setBusy(false);
     }
@@ -472,15 +614,20 @@ function PayDialog({ locationId, cart, total, onCancel, onDone }: {
 }
 
 /** 80 mm thermal receipt. Printing shows only the receipt, sized for the roll. */
-function Receipt({ sale, tenantName, onNext }: { sale: SaleDto; tenantName: string; onNext: () => void }) {
+function Receipt({ sale, pending, tenantName, onNext }: { sale: SaleDto; pending: boolean; tenantName: string; onNext: () => void }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Enter') onNext(); };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onNext]);
   return (
-    <Modal title="Sale complete" onClose={onNext}>
+    <Modal title={pending ? 'Sale saved on this device' : 'Sale complete'} onClose={onNext}>
       <style>{'@media print { @page { size: 80mm auto; margin: 3mm; } body * { visibility: hidden; } .receipt-80, .receipt-80 * { visibility: visible; } .receipt-80 { position: absolute; left: 0; top: 0; width: 74mm; } }'}</style>
+      {pending && (
+        <p className="mx-5 mt-4 rounded-xl bg-sky-50 px-4 py-3 text-sm text-sky-900 ring-1 ring-sky-200 print:hidden">
+          The till is offline, so this sale is kept here and sent as soon as the connection returns. The stock is already taken off this till's count.
+        </p>
+      )}
       {BigInt(sale.changeKobo) > 0n && (
         <div className="mx-5 mt-4 flex items-center justify-between rounded-xl bg-amber-50 px-4 py-3 ring-1 ring-amber-200 print:hidden">
           <span className="font-medium text-amber-900">Give change</span>
@@ -492,7 +639,8 @@ function Receipt({ sale, tenantName, onNext }: { sale: SaleDto; tenantName: stri
           <div className="text-[14px] font-bold">{tenantName}</div>
           <div>{sale.locationName}</div>
           <div>{formatDateTime(sale.soldAt)}</div>
-          <div>Receipt {sale.number} · {sale.cashierName}</div>
+          <div>{pending ? `Ref ${sale.number}` : `Receipt ${sale.number}`} · {sale.cashierName}</div>
+          {pending && <div>(offline sale)</div>}
         </div>
         <div className="my-2 border-t border-dashed border-black" />
         {sale.lines.map((l, i) => (

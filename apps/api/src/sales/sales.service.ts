@@ -23,9 +23,15 @@ export const receiptPrefix = (locationName: string) =>
 /** Start of a Lagos calendar day as an instant. */
 const lagosMidnight = (isoDate: string) => new Date(`${isoDate}T00:00:00+01:00`);
 
+function isDuplicateKey(err: unknown): boolean {
+  if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') return true;
+  const e = err as { code?: string; cause?: { code?: string } };
+  return e?.code === '23505' || e?.cause?.code === '23505';
+}
+
 function toDto(s: SaleWithAll): SaleDto {
   return {
-    id: s.id, number: s.number, shiftId: s.shiftId, source: s.source, locationId: s.locationId, locationName: s.location.name,
+    id: s.id, number: s.number, shiftId: s.shiftId, madeOffline: s.madeOffline, source: s.source, locationId: s.locationId, locationName: s.location.name,
     cashierName: s.cashier.fullName, soldAt: s.soldAt.toISOString(), itemCount: s.lines.length,
     totalKobo: s.totalKobo.toString(), methods: [...new Set(s.payments.map((p) => p.method))],
     subtotalKobo: s.subtotalKobo.toString(), vatKobo: s.vatKobo.toString(), changeKobo: s.changeKobo.toString(),
@@ -60,7 +66,24 @@ export class SalesService {
       throw new ForbiddenException('You can only sell at your own location');
     }
     const today = lagosToday();
-    const result = await this.prisma.withTenant(auth.tenantId, async (tx) => {
+    let result;
+    try {
+      result = await this.saveSale(auth, input, today);
+    } catch (err) {
+      // The same sale sent twice at once (a till retrying while the first try is still running):
+      // the second insert loses the race on the id, so answer with the sale the first one stored.
+      if (isDuplicateKey(err)) {
+        const stored = await this.prisma.withTenant(auth.tenantId, (tx) => tx.sale.findUnique({ where: { id: input.id }, include: saleInclude }));
+        if (stored) return toDto(stored);
+      }
+      throw err;
+    }
+    if (result.created) this.events.publish(auth.tenantId, { type: 'sale.created', locationId: input.locationId });
+    return toDto(result.sale);
+  }
+
+  private saveSale(auth: AuthContext, input: CreateSaleRequest, today: string) {
+    return this.prisma.withTenant(auth.tenantId, async (tx) => {
       const existing = await tx.sale.findUnique({ where: { id: input.id }, include: saleInclude });
       if (existing) return { sale: existing, created: false };
 
@@ -91,14 +114,18 @@ export class SalesService {
       const cash = input.payments.filter((p) => p.method === 'CASH').reduce((t, p) => t + BigInt(p.amountKobo), 0n);
       if (change > cash) throw new BadRequestException('Only cash can be overpaid and given back as change');
 
-      // The sale belongs to the cashier's open shift at this branch, if there is one.
-      const shift = await tx.shift.findFirst({ where: { cashierId: auth.userId, locationId: location.id, closedAt: null } });
+      // The sale belongs to the shift the till says it was in, if that is still this cashier's open shift
+      // here; otherwise to the cashier's open shift at this branch, if there is one.
+      const openHere = { cashierId: auth.userId, locationId: location.id, closedAt: null };
+      const shift = (input.shiftId ? await tx.shift.findFirst({ where: { id: input.shiftId, ...openHere } }) : null)
+        ?? await tx.shift.findFirst({ where: openHere });
       const sale = await tx.sale.create({
         data: {
           shiftId: shift?.id ?? null,
           id: input.id, tenantId: auth.tenantId, number: await this.nextNumber(tx, auth.tenantId, receiptPrefix(location.name)),
           locationId: location.id, cashierId: auth.userId, source: 'POS', subtotalKobo: subtotal, vatKobo: vat,
           totalKobo: total, costKobo: cost, changeKobo: change, soldAt: input.soldAt ? new Date(input.soldAt) : new Date(),
+          madeOffline: input.offline ?? false,
         },
       });
 
@@ -116,7 +143,9 @@ export class SalesService {
           );
         } catch (err) {
           if (err instanceof InsufficientStockError) {
-            throw new ConflictException(`Only ${err.available} ${product.unitName}s of ${product.name} are in stock here`);
+            throw new ConflictException(err.available > 0
+              ? `Only ${err.available} ${product.unitName}s of ${product.name} are in stock here`
+              : `${product.name} is out of stock here`);
           }
           throw err;
         }
@@ -143,8 +172,6 @@ export class SalesService {
       });
       return { sale: await tx.sale.findUniqueOrThrow({ where: { id: sale.id }, include: saleInclude }), created: true };
     });
-    if (result.created) this.events.publish(auth.tenantId, { type: 'sale.created', locationId: input.locationId });
-    return toDto(result.sale);
   }
 
   list(auth: AuthContext, f: { locationId?: string; date?: string }): Promise<SaleSummaryDto[]> {
