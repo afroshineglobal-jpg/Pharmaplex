@@ -113,3 +113,12 @@ export function PageTitle({ title, subtitle, actions }: { title: string; subtitl
     </div>
   );
 }
+
+/** Where a product is kept: rack and shelf, such as A-2. */
+export function ShelfChip({ code }: { code: string }) {
+  return (
+    <span className="inline-flex items-center gap-0.5 whitespace-nowrap rounded-md bg-indigo-50 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-indigo-700 ring-1 ring-indigo-200" title={`Kept on shelf ${code}`}>
+      <span aria-hidden>📍</span>{code}
+    </span>
+  );
+}

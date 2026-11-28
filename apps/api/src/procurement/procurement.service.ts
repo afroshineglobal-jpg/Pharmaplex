@@ -135,6 +135,11 @@ export class ProcurementService {
         expiryDate: toIsoDate(l.batch.expiryDate), packs: l.packs,
       })),
     }));
+    // Where each product is put away at the receiving location.
+    const placements = await tx.productPlacement.findMany({
+      where: { locationId: o.locationId, productId: { in: o.lines.map((l) => l.productId) } }, include: { shelf: true },
+    });
+    const shelfOf = new Map(placements.map((p) => [p.productId, p.shelf.code]));
     return {
       ...summary(o),
       note: o.note,
@@ -145,6 +150,7 @@ export class ProcurementService {
         id: l.id, productId: l.productId, sku: l.product.sku, name: l.product.name, packSize: l.product.packSize,
         unitName: l.product.unitName, orderedPacks: l.orderedPacks, receivedPacks: l.receivedPacks,
         packCostKobo: l.packCostKobo.toString(), lineTotalKobo: (l.packCostKobo * BigInt(l.orderedPacks)).toString(),
+        shelfCode: shelfOf.get(l.productId) ?? null,
       })),
       receipts,
     };

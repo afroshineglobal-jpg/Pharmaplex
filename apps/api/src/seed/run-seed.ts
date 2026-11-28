@@ -4,6 +4,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { DEMO_EMAIL_DOMAIN, DEMO_TENANT_SLUG, seedDemo } from './seed-demo';
 import { seedDemoProcurement } from './seed-procurement';
 import { seedDemoSales } from './seed-sales';
+import { seedDemoShelves } from './seed-shelves';
 import { seedDemoStock } from './seed-stock';
 
 async function main() {
@@ -21,6 +22,7 @@ async function main() {
     if (stock === 'created') console.log('Demo opening stock loaded.');
     const procurement = await seedDemoProcurement(prisma);
     if (procurement === 'created') console.log('Demo suppliers and purchase orders loaded.');
+    if ((await seedDemoShelves(prisma)) === 'created') console.log('Demo racks and shelves loaded.');
     const sales = await seedDemoSales(prisma);
     if (sales === 'created') console.log('Demo sales history loaded.');
   } finally {

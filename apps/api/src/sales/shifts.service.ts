@@ -96,17 +96,19 @@ export class ShiftsService {
       const rows = await tx.$queryRaw<{
         id: string; sku: string; name: string; generic_name: string; barcode: string | null; category: string; unit_name: string;
         pack_size: number; pack_price_kobo: bigint; pack_cost_kobo: bigint; sell_loose_units: boolean; vat_exempt: boolean;
-        prescription_only: boolean; on_hand: bigint;
+        prescription_only: boolean; on_hand: bigint; shelf_code: string | null;
       }[]>`
         SELECT p.id, p.sku, p.name, p.generic_name, p.barcode, p.category, p.unit_name, p.pack_size, p.pack_price_kobo,
                p.pack_cost_kobo, p.sell_loose_units, p.vat_exempt, p.prescription_only,
                COALESCE((SELECT SUM(l.quantity) FROM stock_levels l JOIN batches b ON b.id = l.batch_id
-                         WHERE l.product_id = p.id AND l.location_id = ${locationId}::uuid AND b.expiry_date > ${today}::date), 0) AS on_hand
+                         WHERE l.product_id = p.id AND l.location_id = ${locationId}::uuid AND b.expiry_date > ${today}::date), 0) AS on_hand,
+               (SELECT s.code FROM product_placements pp JOIN shelves s ON s.id = pp.shelf_id
+                 WHERE pp.product_id = p.id AND pp.location_id = ${locationId}::uuid) AS shelf_code
         FROM products p WHERE p.active ORDER BY p.name`;
       return rows.map((r) => ({
         productId: r.id, sku: r.sku, name: r.name, genericName: r.generic_name, barcode: r.barcode, category: r.category,
         unitName: r.unit_name, packSize: r.pack_size, packPriceKobo: r.pack_price_kobo.toString(), packCostKobo: r.pack_cost_kobo.toString(),
-        sellLooseUnits: r.sell_loose_units, vatExempt: r.vat_exempt, prescriptionOnly: r.prescription_only, onHand: Number(r.on_hand),
+        sellLooseUnits: r.sell_loose_units, vatExempt: r.vat_exempt, prescriptionOnly: r.prescription_only, onHand: Number(r.on_hand), shelfCode: r.shelf_code,
       }));
     });
   }

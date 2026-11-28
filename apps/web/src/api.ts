@@ -4,7 +4,7 @@ import type {
   CreatePurchaseOrderRequest, CreateSupplierRequest, OrdersFromSuggestionsRequest, PurchaseOrderDto,
   PurchaseOrderSummaryDto, ReceiveGoodsRequest, ReorderSuggestionDto, SupplierDto, UpdatePurchaseOrderRequest,
   CloseShiftRequest, OpenShiftRequest, ShiftDto, TillProductDto,
-  InvestorOverviewDto,
+  InvestorOverviewDto, CreateShelfRequest, SetPlacementRequest, ShelfDetailDto, ShelfDto,
   CreateSaleRequest, LiveEvent, SaleDto, SaleSummaryDto, SalesReportDto,
 } from '@pharmaplex/contracts';
 import { useEffect, useRef, useState } from 'react';
@@ -110,6 +110,11 @@ export const api = {
   shift: (id: string) => request<ShiftDto>(`/shifts/${id}`),
   openShift: (body: OpenShiftRequest) => post<ShiftDto>('/shifts', body),
   closeShift: (id: string, body: CloseShiftRequest) => post<ShiftDto>(`/shifts/${id}/close`, body),
+  shelves: (locationId: string) => request<ShelfDto[]>(`/shelves${qs({ locationId })}`),
+  shelf: (id: string) => request<ShelfDetailDto>(`/shelves/${id}`),
+  createShelf: (body: CreateShelfRequest) => post<ShelfDto>('/shelves', body),
+  setPlacement: (productId: string, body: SetPlacementRequest) =>
+    request<{ shelfCode: string | null }>(`/products/${productId}/placement`, { method: 'PUT', body: JSON.stringify(body) }),
   investorOverview: () => request<InvestorOverviewDto>('/investor/overview'),
   resetDemo: () => post<{ ok: true }>('/demo/reset', { confirm: 'RESET' }),
   salesReport: (days: number, locationId?: string) => request<SalesReportDto>(`/reports/sales${qs({ days, locationId })}`),

@@ -107,6 +107,8 @@ export interface StockRowDto {
   onHand: number;
   nearestExpiry: string | null;
   batchCount: number;
+  /** Home shelf at the location asked for (null for all locations, or when not set) */
+  shelfCode: string | null;
 }
 
 export interface BatchStockDto {
@@ -121,6 +123,8 @@ export interface BatchStockDto {
 export interface ProductStockDto {
   product: StockRowDto;
   batches: BatchStockDto[];
+  /** Where the product is kept, per location that has a home shelf for it */
+  placements: { locationId: string; shelfId: string; shelfCode: string; rack: string }[];
 }
 
 export interface MovementDto {
@@ -271,6 +275,8 @@ export interface PurchaseOrderLineDto {
   receivedPacks: number;
   packCostKobo: string;
   lineTotalKobo: string;
+  /** Home shelf at the order's location, to put the goods away */
+  shelfCode: string | null;
 }
 
 export interface GoodsReceiptDto {
@@ -438,6 +444,8 @@ export interface TillProductDto {
   prescriptionOnly: boolean;
   /** Unexpired base units on hand here */
   onHand: number;
+  /** Where it is kept here: "A-2" */
+  shelfCode: string | null;
 }
 
 // ---- M6: investor overview ----
@@ -481,4 +489,34 @@ export interface InvestorOverviewDto {
     coverDays: number | null;
     turnsPerYear: number | null;
   };
+}
+
+// ---- Racks and shelves ----
+
+const shelfCode = z.string().trim().min(1, 'Give the shelf a code, such as A-2').max(20).regex(/^[A-Za-z0-9][A-Za-z0-9 ._/-]*$/, 'Use letters, numbers, dashes and dots');
+export const createShelfSchema = z.object({
+  locationId: uuid,
+  code: shelfCode,
+  rack: z.string().trim().min(1, 'Name the rack or area, such as Rack A').max(40),
+  label: z.string().trim().max(60).optional(),
+});
+export type CreateShelfRequest = z.infer<typeof createShelfSchema>;
+
+export const setPlacementSchema = z.object({ locationId: uuid, shelfId: uuid.nullable() });
+export type SetPlacementRequest = z.infer<typeof setPlacementSchema>;
+
+export interface ShelfDto {
+  id: string;
+  locationId: string;
+  code: string;
+  rack: string;
+  label: string | null;
+  productCount: number;
+  /** Products kept here with nothing on hand at this location */
+  emptyCount: number;
+}
+
+export interface ShelfDetailDto extends ShelfDto {
+  locationName: string;
+  products: { productId: string; name: string; sku: string; barcode: string | null; category: string; unitName: string; packSize: number; packPriceKobo: string; onHand: number }[];
 }
