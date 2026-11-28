@@ -7,13 +7,13 @@
     "dev": "vite",
     "build": "tsc -p tsconfig.json --noEmit && vite build",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "echo \"web: no tests yet\""
+    "test": "vitest run"
   },
   "dependencies": {
     "@pharmaplex/contracts": "workspace:*",
+    "@pharmaplex/domain": "workspace:*",
     "react": "19.1.10",
-    "react-dom": "19.1.10",
-    "@pharmaplex/domain": "workspace:*"
+    "react-dom": "19.1.10"
   },
   "devDependencies": {
     "@tailwindcss/vite": "4.3.5",
@@ -22,6 +22,7 @@
     "@vitejs/plugin-react": "5.2.0",
     "tailwindcss": "4.3.5",
     "typescript": "~5.9.3",
-    "vite": "7.3.8"
+    "vite": "7.3.8",
+    "vitest": "3.2.7"
   }
 }

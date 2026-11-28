@@ -389,6 +389,9 @@ model Sale {
   soldAt      DateTime   @map("sold_at") @db.Timestamptz(3)
   /// The cashier's shift the sale was made in
   shiftId     String?    @map("shift_id") @db.Uuid
+  /// Rung up while the till had no connection, and sent later
+  madeOffline Boolean    @default(false) @map("made_offline")
+  /// When the server stored it
   createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
 
   tenant   Tenant        @relation(fields: [tenantId], references: [id])

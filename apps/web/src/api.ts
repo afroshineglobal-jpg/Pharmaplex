@@ -33,16 +33,32 @@ export class ApiError extends Error {
   }
 }
 
+/** The server could not be reached: no connection, or the request never got an answer. */
+export class NetworkError extends Error {
+  constructor() {
+    super('No connection to the server');
+  }
+}
+
+/** True for errors worth trying again later: no connection, or the server is down or busy. */
+export const isTemporary = (e: unknown) =>
+  e instanceof NetworkError || (e instanceof ApiError && (e.status >= 500 || e.status === 408 || e.status === 429 || e.status === 401));
+
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const token = getToken();
-  const res = await fetch(`/api${path}`, {
-    ...init,
-    headers: {
-      'content-type': 'application/json',
-      ...(token ? { authorization: `Bearer ${token}` } : {}),
-      ...init.headers,
-    },
-  });
+  let res: Response;
+  try {
+    res = await fetch(`/api${path}`, {
+      ...init,
+      headers: {
+        'content-type': 'application/json',
+        ...(token ? { authorization: `Bearer ${token}` } : {}),
+        ...init.headers,
+      },
+    });
+  } catch {
+    throw new NetworkError();
+  }
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
     const issue = Array.isArray(body.issues) && body.issues[0]?.message;

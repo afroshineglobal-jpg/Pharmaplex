@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { SessionUser } from '@pharmaplex/contracts';
-import { api, getToken, setToken } from './api';
+import { api, getToken, NetworkError, setToken } from './api';
+import { cachedUser, rememberUser } from './offline/session';
 import { BatchPage } from './BatchPage';
 import { DashboardPage } from './DashboardPage';
 import { ExpiringPage } from './ExpiringPage';
@@ -24,13 +25,22 @@ export function App() {
 
   useEffect(() => {
     if (!checking) return;
-    api.me().then(setUser).catch(() => setToken(null)).finally(() => setChecking(false));
+    api.me()
+      .then(setUser)
+      .catch((e) => {
+        // No connection: carry on as the person who signed in on this tab, so the till still opens.
+        const saved = e instanceof NetworkError ? cachedUser() : null;
+        if (saved) setUser(saved);
+        else setToken(null);
+      })
+      .finally(() => setChecking(false));
   }, [checking]);
+  useEffect(() => { if (user) rememberUser(user); }, [user]);
 
   if (checking) return <div className="p-6 text-sm text-slate-500">Loading…</div>;
   if (!user) return <LoginPage onSignedIn={setUser} />;
 
-  const signOut = () => { setToken(null); setUser(null); };
+  const signOut = () => { setToken(null); rememberUser(null); setUser(null); };
   const [section = user.role === 'CASHIER' ? 'till' : '', id] = parts;
   // The till is full screen; cashiers start there.
   if (section === 'till') return <TillPage user={user} onSignOut={signOut} />;
