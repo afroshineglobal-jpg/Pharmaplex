@@ -1,4 +1,7 @@
-import type { DashboardSummary, LoginRequest, LoginResponse, SessionUser } from '@pharmaplex/contracts';
+import type {
+  AdjustStockRequest, BatchHistoryDto, DashboardSummary, ExpiringBatchDto, LocationDto, LoginRequest, LoginResponse,
+  ProductStockDto, ReceiveStockRequest, SessionUser, StockRowDto, TransferResultDto, TransferStockRequest,
+} from '@pharmaplex/contracts';
 
 const TOKEN_KEY = 'pharmaplex.token';
 
@@ -37,13 +40,28 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   });
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
-    throw new ApiError(res.status, typeof body.message === 'string' ? body.message : `Request failed (${res.status})`);
+    const issue = Array.isArray(body.issues) && body.issues[0]?.message;
+    throw new ApiError(res.status, issue || (typeof body.message === 'string' ? body.message : `Request failed (${res.status})`));
   }
   return res.json() as Promise<T>;
 }
 
+const post = <T>(path: string, body: unknown) => request<T>(path, { method: 'POST', body: JSON.stringify(body) });
+const qs = (params: Record<string, string | number | undefined>) => {
+  const entries = Object.entries(params).filter(([, v]) => v !== undefined && v !== '') as [string, string][];
+  return entries.length ? `?${new URLSearchParams(entries)}` : '';
+};
+
 export const api = {
-  login: (body: LoginRequest) => request<LoginResponse>('/auth/login', { method: 'POST', body: JSON.stringify(body) }),
+  login: (body: LoginRequest) => post<LoginResponse>('/auth/login', body),
   me: () => request<SessionUser>('/auth/me'),
   dashboard: () => request<DashboardSummary>('/dashboard/summary'),
+  locations: () => request<LocationDto[]>('/locations'),
+  stock: (locationId?: string, search?: string) => request<StockRowDto[]>(`/stock${qs({ locationId, search })}`),
+  productStock: (productId: string) => request<ProductStockDto>(`/stock/products/${productId}`),
+  batchHistory: (batchId: string) => request<BatchHistoryDto>(`/stock/batches/${batchId}/history`),
+  expiring: (days: number, locationId?: string) => request<ExpiringBatchDto[]>(`/stock/expiring${qs({ days, locationId })}`),
+  receive: (body: ReceiveStockRequest) => post<{ batchId: string }>('/stock/receipts', body),
+  adjust: (body: AdjustStockRequest) => post<{ ok: true }>('/stock/adjustments', body),
+  transfer: (body: TransferStockRequest) => post<TransferResultDto>('/stock/transfers', body),
 };

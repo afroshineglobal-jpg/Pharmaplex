@@ -5,8 +5,10 @@ WORKDIR /repo
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
 COPY apps/web/package.json apps/web/
 COPY packages/contracts/package.json packages/contracts/
+COPY packages/domain/package.json packages/domain/
 RUN pnpm install --frozen-lockfile --filter "@pharmaplex/web..."
 COPY packages/contracts packages/contracts
+COPY packages/domain packages/domain
 COPY apps/web apps/web
 RUN pnpm --filter @pharmaplex/web build
 
