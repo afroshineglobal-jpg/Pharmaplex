@@ -49,6 +49,7 @@ function toStockRow(r: StockRowRaw): StockRowDto {
     onHand: Number(r.on_hand),
     nearestExpiry: r.nearest_expiry ? toIsoDate(r.nearest_expiry) : null,
     batchCount: Number(r.batch_count),
+    shelfCode: null,
   };
 }
 
@@ -95,8 +96,13 @@ export class StockService {
 
   stock(auth: AuthContext, locationId?: string, search?: string): Promise<StockRowDto[]> {
     return this.prisma.withTenant(auth.tenantId, async (tx) =>
-      (await this.stockRows(tx, { locationId, search, today: lagosToday() })).map(toStockRow),
-    );
+    {
+      const rows = (await this.stockRows(tx, { locationId, search, today: lagosToday() })).map(toStockRow);
+      if (!locationId) return rows;
+      const placements = await tx.productPlacement.findMany({ where: { locationId }, include: { shelf: true } });
+      const code = new Map(placements.map((p) => [p.productId, p.shelf.code]));
+      return rows.map((r) => ({ ...r, shelfCode: code.get(r.productId) ?? null }));
+    });
   }
 
   productStock(auth: AuthContext, productId: string): Promise<ProductStockDto> {
@@ -108,7 +114,9 @@ export class StockService {
         include: { batch: true, location: true },
         orderBy: [{ batch: { expiryDate: 'asc' } }, { location: { name: 'asc' } }],
       });
+      const placements = await tx.productPlacement.findMany({ where: { productId }, include: { shelf: true } });
       return {
+        placements: placements.map((p) => ({ locationId: p.locationId, shelfId: p.shelfId, shelfCode: p.shelf.code, rack: p.shelf.rack })),
         product: toStockRow(row),
         batches: levels.map((l) => ({
           batchId: l.batchId,

@@ -2,12 +2,14 @@ import type { PrismaService } from '../prisma/prisma.service';
 import { DEMO_TENANT_SLUG, seedDemo } from './seed-demo';
 import { seedDemoProcurement } from './seed-procurement';
 import { seedDemoSales } from './seed-sales';
+import { seedDemoShelves } from './seed-shelves';
 import { seedDemoStock } from './seed-stock';
 
 /** Children before parents, so nothing points at a deleted row. */
 const TABLES = [
   'sale_payments', 'sale_lines', 'sales', 'shifts',
   'goods_receipt_lines', 'goods_receipts', 'purchase_order_lines', 'purchase_orders',
+  'product_placements', 'shelves',
   'stock_movements', 'stock_levels', 'batches', 'products', 'suppliers', 'users', 'locations',
 ] as const;
 
@@ -29,5 +31,6 @@ export async function resetDemo(prisma: PrismaService, password: string): Promis
   await seedDemo(prisma, password);
   await seedDemoStock(prisma);
   await seedDemoProcurement(prisma);
+  await seedDemoShelves(prisma);
   await seedDemoSales(prisma);
 }

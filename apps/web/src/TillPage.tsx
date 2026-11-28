@@ -7,6 +7,7 @@ import { tillCache, useTillSync } from './offline/till';
 import { formatDateTime, naira, packs } from './format';
 import { useLocations } from './StockPage';
 import { toneFor } from './categories';
+import { ShelfChip } from './ui';
 
 const ROLE_CAN_SELL = ['OWNER', 'PHARMACIST', 'CASHIER'];
 
@@ -265,7 +266,7 @@ function Till({ user, shift, sync, synced, onSaleDone, onClosed }: {
                   <span className={`h-1.5 w-full bg-gradient-to-r ${toneFor(p.category)}`} />
                   <span className="flex flex-1 flex-col gap-1 p-3">
                     <span className="line-clamp-2 text-sm font-semibold leading-snug">{p.name}</span>
-                    <span className="text-xs text-slate-500">{p.category}{p.prescriptionOnly ? ' · Rx' : ''}</span>
+                    <span className="flex flex-wrap items-center gap-1 text-xs text-slate-500">{p.category}{p.prescriptionOnly ? ' · Rx' : ''}{p.shelfCode && <ShelfChip code={p.shelfCode} />}</span>
                     <span className="mt-auto pt-1">
                       <span className="block text-base font-bold text-teal-800">{naira(p.packPriceKobo)}{p.packSize > 1 && <span className="text-xs font-normal text-slate-500"> /pack</span>}</span>
                       <span className={`block text-xs ${p.onHand <= 0 ? 'text-red-600' : 'text-slate-500'}`}>{p.onHand <= 0 ? 'Out of stock' : `${packs(p.onHand, p.packSize, p.unitName)} here`}</span>
@@ -288,7 +289,7 @@ function Till({ user, shift, sync, synced, onSaleDone, onClosed }: {
           {priced.map(({ line: l, price, over }, i) => (
             <li key={l.product.productId} className="px-4 py-3">
               <div className="flex justify-between gap-2">
-                <span className="text-sm font-medium">{l.product.name}</span>
+                <span className="text-sm font-medium">{l.product.name} {l.product.shelfCode && <ShelfChip code={l.product.shelfCode} />}</span>
                 <span className="text-sm font-semibold">{naira(price.amountKobo + price.vatKobo)}</span>
               </div>
               <div className="mt-2 flex items-center justify-between gap-2">

@@ -14,6 +14,7 @@ import { OrdersPage } from './OrdersPage';
 import { ProductPage } from './ProductPage';
 import { ReorderPage } from './ReorderPage';
 import { SalePage, SalesPage } from './SalesPage';
+import { ShelfPage, ShelvesPage } from './ShelvesPage';
 import { useRoute } from './router';
 import { StockPage } from './StockPage';
 import { SuppliersPage } from './SuppliersPage';
@@ -58,6 +59,8 @@ export function App() {
   else if (section === 'reorder') page = <ReorderPage user={user} />;
   else if (section === 'suppliers') page = <SuppliersPage user={user} />;
   else if (section === 'investor') page = <InvestorPage />;
+  else if (section === 'shelves' && id) page = <ShelfPage key={id} shelfId={id} />;
+  else if (section === 'shelves') page = <ShelvesPage key={query.get('location') ?? ''} user={user} initialLocation={query.get('location')} />;
   else page = <DashboardPage />;
 
   return (

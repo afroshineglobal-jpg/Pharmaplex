@@ -64,21 +64,23 @@ model Tenant {
   currency  String   @default("NGN") @db.Char(3)
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  locations Location[]
-  users     User[]
-  products  Product[]
-  batches   Batch[]
-  movements StockMovement[]
-  levels    StockLevel[]
-  suppliers Supplier[]
-  purchaseOrders PurchaseOrder[]
+  locations          Location[]
+  users              User[]
+  products           Product[]
+  batches            Batch[]
+  movements          StockMovement[]
+  levels             StockLevel[]
+  suppliers          Supplier[]
+  purchaseOrders     PurchaseOrder[]
   purchaseOrderLines PurchaseOrderLine[]
-  goodsReceipts GoodsReceipt[]
-  goodsReceiptLines GoodsReceiptLine[]
-  sales        Sale[]
-  saleLines    SaleLine[]
-  salePayments SalePayment[]
-  shifts       Shift[]
+  goodsReceipts      GoodsReceipt[]
+  goodsReceiptLines  GoodsReceiptLine[]
+  sales              Sale[]
+  saleLines          SaleLine[]
+  salePayments       SalePayment[]
+  shifts             Shift[]
+  shelves            Shelf[]
+  placements         ProductPlacement[]
 
   @@map("tenants")
 }
@@ -93,14 +95,16 @@ model Location {
   address   String?
   createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  tenant    Tenant          @relation(fields: [tenantId], references: [id])
-  users     User[]
-  movements StockMovement[]
-  levels    StockLevel[]
+  tenant         Tenant             @relation(fields: [tenantId], references: [id])
+  users          User[]
+  movements      StockMovement[]
+  levels         StockLevel[]
   purchaseOrders PurchaseOrder[]
   goodsReceipts  GoodsReceipt[]
   sales          Sale[]
   shifts         Shift[]
+  shelves        Shelf[]
+  placements     ProductPlacement[]
 
   @@unique([tenantId, name])
   @@index([tenantId])
@@ -119,9 +123,9 @@ model User {
   active       Boolean  @default(true)
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  tenant    Tenant          @relation(fields: [tenantId], references: [id])
-  location  Location?       @relation(fields: [locationId], references: [id])
-  movements StockMovement[]
+  tenant         Tenant          @relation(fields: [tenantId], references: [id])
+  location       Location?       @relation(fields: [locationId], references: [id])
+  movements      StockMovement[]
   purchaseOrders PurchaseOrder[]
   goodsReceipts  GoodsReceipt[]
   sales          Sale[]
@@ -135,42 +139,43 @@ model User {
 /// A sellable product. Stock is counted in base units (tablet, ml, sachet);
 /// packSize says how many base units are in one pack.
 model Product {
-  id                 String   @id @default(uuid(7)) @db.Uuid
-  tenantId           String   @map("tenant_id") @db.Uuid
-  sku                String
-  name               String
-  genericName        String   @map("generic_name")
-  strength           String?
-  dosageForm         String   @map("dosage_form")
-  category           String
-  manufacturer       String?
-  nafdacNumber       String?  @map("nafdac_number")
-  barcode            String?
-  unitName           String   @map("unit_name")
-  packSize           Int      @map("pack_size")
+  id               String   @id @default(uuid(7)) @db.Uuid
+  tenantId         String   @map("tenant_id") @db.Uuid
+  sku              String
+  name             String
+  genericName      String   @map("generic_name")
+  strength         String?
+  dosageForm       String   @map("dosage_form")
+  category         String
+  manufacturer     String?
+  nafdacNumber     String?  @map("nafdac_number")
+  barcode          String?
+  unitName         String   @map("unit_name")
+  packSize         Int      @map("pack_size")
   /// Selling price of one pack, in kobo
-  packPriceKobo      BigInt   @map("pack_price_kobo")
+  packPriceKobo    BigInt   @map("pack_price_kobo")
   /// Cost of one pack from the usual supplier, in kobo
-  packCostKobo       BigInt   @map("pack_cost_kobo")
-  sellLooseUnits     Boolean  @default(false) @map("sell_loose_units")
-  vatExempt          Boolean  @default(true) @map("vat_exempt")
-  prescriptionOnly   Boolean  @default(false) @map("prescription_only")
-  active             Boolean  @default(true)
-  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  packCostKobo     BigInt   @map("pack_cost_kobo")
+  sellLooseUnits   Boolean  @default(false) @map("sell_loose_units")
+  vatExempt        Boolean  @default(true) @map("vat_exempt")
+  prescriptionOnly Boolean  @default(false) @map("prescription_only")
+  active           Boolean  @default(true)
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   /// Below this many base units at a location, the product counts as low stock
-  reorderLevel       Int      @default(0) @map("reorder_level")
+  reorderLevel        Int     @default(0) @map("reorder_level")
   /// The supplier this product is usually bought from
   preferredSupplierId String? @map("preferred_supplier_id") @db.Uuid
 
-  tenant    Tenant          @relation(fields: [tenantId], references: [id])
-  preferredSupplier Supplier? @relation(fields: [preferredSupplierId], references: [id])
-  batches   Batch[]
-  movements StockMovement[]
-  levels    StockLevel[]
-  orderLines   PurchaseOrderLine[]
-  receiptLines GoodsReceiptLine[]
-  saleLines    SaleLine[]
+  tenant            Tenant              @relation(fields: [tenantId], references: [id])
+  preferredSupplier Supplier?           @relation(fields: [preferredSupplierId], references: [id])
+  batches           Batch[]
+  movements         StockMovement[]
+  levels            StockLevel[]
+  orderLines        PurchaseOrderLine[]
+  receiptLines      GoodsReceiptLine[]
+  saleLines         SaleLine[]
+  placements        ProductPlacement[]
 
   @@unique([tenantId, sku])
   @@unique([tenantId, barcode])
@@ -187,10 +192,10 @@ model Batch {
   expiryDate  DateTime @map("expiry_date") @db.Date
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  tenant    Tenant          @relation(fields: [tenantId], references: [id])
-  product   Product         @relation(fields: [productId], references: [id])
-  movements StockMovement[]
-  levels    StockLevel[]
+  tenant       Tenant             @relation(fields: [tenantId], references: [id])
+  product      Product            @relation(fields: [productId], references: [id])
+  movements    StockMovement[]
+  levels       StockLevel[]
   receiptLines GoodsReceiptLine[]
   saleLines    SaleLine[]
 
@@ -251,20 +256,20 @@ model StockLevel {
 
 /// A company the tenant buys stock from.
 model Supplier {
-  id                String   @id @default(uuid(7)) @db.Uuid
-  tenantId          String   @map("tenant_id") @db.Uuid
-  name              String
-  contactName       String?  @map("contact_name")
-  phone             String?
-  email             String?
-  address           String?
-  city              String
+  id               String   @id @default(uuid(7)) @db.Uuid
+  tenantId         String   @map("tenant_id") @db.Uuid
+  name             String
+  contactName      String?  @map("contact_name")
+  phone            String?
+  email            String?
+  address          String?
+  city             String
   /// Days the supplier gives us to pay
-  paymentTermsDays  Int      @default(30) @map("payment_terms_days")
+  paymentTermsDays Int      @default(30) @map("payment_terms_days")
   /// Usual days from order to delivery
-  leadTimeDays      Int      @default(3) @map("lead_time_days")
-  active            Boolean  @default(true)
-  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  leadTimeDays     Int      @default(3) @map("lead_time_days")
+  active           Boolean  @default(true)
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   tenant   Tenant          @relation(fields: [tenantId], references: [id])
   products Product[]
@@ -372,29 +377,29 @@ model GoodsReceiptLine {
 /// A completed sale at one location. The id can be made by the till, so a
 /// sale sent twice (for example after the network drops) is stored once.
 model Sale {
-  id          String     @id @db.Uuid
-  tenantId    String     @map("tenant_id") @db.Uuid
+  id           String     @id @db.Uuid
+  tenantId     String     @map("tenant_id") @db.Uuid
   /// Receipt number, per tenant: IKJ-000123
-  number      String
-  locationId  String     @map("location_id") @db.Uuid
-  cashierId   String     @map("cashier_id") @db.Uuid
-  source      SaleSource @default(POS)
+  number       String
+  locationId   String     @map("location_id") @db.Uuid
+  cashierId    String     @map("cashier_id") @db.Uuid
+  source       SaleSource @default(POS)
   /// Before VAT, in kobo
-  subtotalKobo BigInt    @map("subtotal_kobo")
-  vatKobo      BigInt    @map("vat_kobo")
-  totalKobo    BigInt    @map("total_kobo")
+  subtotalKobo BigInt     @map("subtotal_kobo")
+  vatKobo      BigInt     @map("vat_kobo")
+  totalKobo    BigInt     @map("total_kobo")
   /// Cost of the goods sold, in kobo, for gross margin
-  costKobo     BigInt    @map("cost_kobo")
+  costKobo     BigInt     @map("cost_kobo")
   /// Cash handed back to the customer
-  changeKobo   BigInt    @default(0) @map("change_kobo")
+  changeKobo   BigInt     @default(0) @map("change_kobo")
   /// When the sale happened at the till (may be before it reached the server)
-  soldAt      DateTime   @map("sold_at") @db.Timestamptz(3)
+  soldAt       DateTime   @map("sold_at") @db.Timestamptz(3)
   /// The cashier's shift the sale was made in
-  shiftId     String?    @map("shift_id") @db.Uuid
+  shiftId      String?    @map("shift_id") @db.Uuid
   /// Rung up while the till had no connection, and sent later
-  madeOffline Boolean    @default(false) @map("made_offline")
+  madeOffline  Boolean    @default(false) @map("made_offline")
   /// When the server stored it
-  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
 
   tenant   Tenant        @relation(fields: [tenantId], references: [id])
   location Location      @relation(fields: [locationId], references: [id])
@@ -452,17 +457,17 @@ model SalePayment {
 
 /// A cashier's turn at a till: opened with a cash float, closed with a cash count.
 model Shift {
-  id                String    @id @default(uuid(7)) @db.Uuid
-  tenantId          String    @map("tenant_id") @db.Uuid
-  locationId        String    @map("location_id") @db.Uuid
-  cashierId         String    @map("cashier_id") @db.Uuid
-  openedAt          DateTime  @default(now()) @map("opened_at") @db.Timestamptz(3)
-  openingFloatKobo  BigInt    @map("opening_float_kobo")
-  closedAt          DateTime? @map("closed_at") @db.Timestamptz(3)
+  id               String    @id @default(uuid(7)) @db.Uuid
+  tenantId         String    @map("tenant_id") @db.Uuid
+  locationId       String    @map("location_id") @db.Uuid
+  cashierId        String    @map("cashier_id") @db.Uuid
+  openedAt         DateTime  @default(now()) @map("opened_at") @db.Timestamptz(3)
+  openingFloatKobo BigInt    @map("opening_float_kobo")
+  closedAt         DateTime? @map("closed_at") @db.Timestamptz(3)
   /// Float plus cash taken, less change given, worked out at close
-  expectedCashKobo  BigInt?   @map("expected_cash_kobo")
-  countedCashKobo   BigInt?   @map("counted_cash_kobo")
-  note              String?
+  expectedCashKobo BigInt?   @map("expected_cash_kobo")
+  countedCashKobo  BigInt?   @map("counted_cash_kobo")
+  note             String?
 
   tenant   Tenant   @relation(fields: [tenantId], references: [id])
   location Location @relation(fields: [locationId], references: [id])
@@ -471,4 +476,44 @@ model Shift {
 
   @@index([tenantId, locationId, openedAt])
   @@map("shifts")
+}
+
+/// A place inside a location where stock sits: a rack and shelf such as "A-2", or a bay or fridge.
+model Shelf {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  tenantId   String   @map("tenant_id") @db.Uuid
+  locationId String   @map("location_id") @db.Uuid
+  /// Short code printed on the label: A-2
+  code       String
+  /// The rack or area it belongs to: "Rack A", "Fridge"
+  rack       String
+  /// What is kept there, for people: "Antimalarials"
+  label      String?
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant     Tenant             @relation(fields: [tenantId], references: [id])
+  location   Location           @relation(fields: [locationId], references: [id])
+  placements ProductPlacement[]
+
+  @@unique([tenantId, locationId, code])
+  @@index([tenantId, locationId])
+  @@map("shelves")
+}
+
+/// Where a product is kept at one location: its home shelf.
+model ProductPlacement {
+  tenantId   String   @map("tenant_id") @db.Uuid
+  productId  String   @map("product_id") @db.Uuid
+  locationId String   @map("location_id") @db.Uuid
+  shelfId    String   @map("shelf_id") @db.Uuid
+  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id])
+  product  Product  @relation(fields: [productId], references: [id])
+  location Location @relation(fields: [locationId], references: [id])
+  shelf    Shelf    @relation(fields: [shelfId], references: [id])
+
+  @@id([productId, locationId])
+  @@index([tenantId, shelfId])
+  @@map("product_placements")
 }

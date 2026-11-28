@@ -3,6 +3,7 @@ import type { PurchaseOrderDto, SessionUser } from '@pharmaplex/contracts';
 import { api, ApiError } from './api';
 import { formatDate, formatDateTime, naira, packOf } from './format';
 import { Card, ErrorText, field, Loading, PageTitle, primaryBtn, Progress, secondaryBtn, StatusBadge } from './ui';
+import { ShelfChip } from './ui';
 
 interface ReceiveRow {
   key: number;
@@ -123,7 +124,7 @@ export function OrderPage({ user, orderId }: { user: SessionUser; orderId: strin
                 <tr key={l.id}>
                   <td className="px-4 py-2">
                     <a href={`#/stock/${l.productId}`} className="font-medium hover:text-teal-700">{l.name}</a>
-                    <div className="text-xs text-slate-500">{l.sku} · {packOf(l.packSize, l.unitName)}</div>
+                    <div className="text-xs text-slate-500">{l.sku} · {packOf(l.packSize, l.unitName)}{l.shelfCode && <> · <ShelfChip code={l.shelfCode} /></>}</div>
                   </td>
                   <td className="px-4 py-2 text-right">{l.orderedPacks} packs</td>
                   <td className={`px-4 py-2 text-right ${l.receivedPacks >= l.orderedPacks ? 'text-emerald-700' : l.receivedPacks > 0 ? 'text-amber-700' : 'text-slate-400'}`}>
@@ -232,7 +233,7 @@ function ReceiveForm({ order, onCancel, onDone }: { order: PurchaseOrderDto; onC
                 <div className="text-sm">
                   {first ? (
                     <>
-                      <div className="font-medium">{line.name}</div>
+                      <div className="font-medium">{line.name} {line.shelfCode && <span className="ml-1 align-middle text-xs font-normal">put away on <ShelfChip code={line.shelfCode} /></span>}</div>
                       <div className="text-xs text-slate-500">
                         {line.orderedPacks - line.receivedPacks} of {line.orderedPacks} packs to come ·{' '}
                         <button type="button" className="text-teal-700 hover:underline" onClick={() => addBatch(r.lineId)}>Another batch</button>

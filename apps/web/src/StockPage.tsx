@@ -4,6 +4,7 @@ import { api } from './api';
 import { packs } from './format';
 import { go } from './router';
 import { toneFor } from './categories';
+import { ShelfChip } from './ui';
 import { Badge, Card, ExpiryBadge, field, Loading, PageTitle } from './ui';
 
 export function useLocations() {
@@ -96,7 +97,7 @@ export function StockPage({ user, initialLocation }: { user: SessionUser; initia
                     <span className={`h-9 w-1.5 shrink-0 rounded-full bg-gradient-to-b ${toneFor(r.category)}`} aria-hidden />
                     <div>
                       <div className="font-medium">{r.name}</div>
-                      <div className="text-xs text-slate-500">{r.genericName} · {r.category} · {r.sku}</div>
+                      <div className="text-xs text-slate-500">{r.genericName} · {r.category} · {r.sku}{r.shelfCode && <> · <ShelfChip code={r.shelfCode} /></>}</div>
                     </div>
                   </div>
                   <div className="flex flex-wrap items-center gap-2 sm:justify-end">

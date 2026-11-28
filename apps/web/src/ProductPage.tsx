@@ -3,6 +3,7 @@ import type { LocationDto, ProductStockDto, SessionUser, TransferResultDto } fro
 import { api, ApiError } from './api';
 import { formatDate, naira, packOf, packs } from './format';
 import { go } from './router';
+import { ProductPlacements } from './ShelvesPage';
 import { useLocations } from './StockPage';
 import { Card, ErrorText, ExpiryBadge, field, Loading, primaryBtn, secondaryBtn } from './ui';
 
@@ -46,6 +47,8 @@ export function ProductPage({ user, productId }: { user: SessionUser; productId:
       </div>
 
       {notice && <p className="rounded-md bg-emerald-50 px-3 py-2 text-sm text-emerald-800" role="status">{notice}</p>}
+
+      <ProductPlacements user={user} productId={productId} placements={data.placements} onChanged={load} />
 
       <section className="grid gap-3 sm:grid-cols-3">
         {totals.map(({ location, qty }) => (

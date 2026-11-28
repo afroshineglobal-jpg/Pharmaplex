@@ -10,6 +10,7 @@ const NAV = [
   ['', 'Dashboard'],
   ['sales', 'Sales'],
   ['stock', 'Stock'],
+  ['shelves', 'Shelves'],
   ['expiring', 'Expiring soon'],
   ['orders', 'Purchase orders'],
   ['reorder', 'Reorder'],
@@ -20,7 +21,7 @@ const INVESTOR_NAV = ['investor', 'Investor overview'] as const;
 /** What each role sees in the menu. The investor seat only looks. */
 const navFor = (role: SessionUser['role']) =>
   role === 'INVESTOR'
-    ? [INVESTOR_NAV, ...NAV.filter(([p]) => ['', 'sales', 'stock', 'expiring'].includes(p))]
+    ? [INVESTOR_NAV, ...NAV.filter(([p]) => ['', 'sales', 'stock', 'shelves', 'expiring'].includes(p))]
     : role === 'OWNER' ? [...NAV, INVESTOR_NAV] : NAV;
 
 export function Layout({ user, section, onSignOut, children }: { user: SessionUser; section: string; onSignOut: () => void; children: ReactNode }) {
