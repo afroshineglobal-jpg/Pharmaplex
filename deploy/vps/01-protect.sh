@@ -50,6 +50,8 @@ cat > /etc/fail2ban/jail.d/sshd-pharmaplex.local <<'JAIL'
 [sshd]
 enabled  = true
 backend  = systemd
+# Ubuntu 24.04 names the unit ssh.service, not sshd.service
+journalmatch = _SYSTEMD_UNIT=ssh.service + _COMM=sshd
 maxretry = 5
 findtime = 10m
 bantime  = 1h
