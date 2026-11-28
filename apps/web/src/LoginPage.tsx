@@ -8,6 +8,7 @@ const DEMO_ACCOUNTS = [
   ['Storekeeper', 'store@demo.pharmaplex.ng'],
   ['Cashier, Ikeja', 'cashier@demo.pharmaplex.ng'],
   ['Cashier, Lekki', 'cashier.lekki@demo.pharmaplex.ng'],
+  ['Investor (read only)', 'investor@demo.pharmaplex.ng'],
 ] as const;
 
 export function LoginPage({ onSignedIn }: { onSignedIn: (user: SessionUser) => void }) {

@@ -16,6 +16,8 @@ enum Role {
   PHARMACIST
   STOREKEEPER
   CASHIER
+  /// Read-only seat for investors and board members
+  INVESTOR
 }
 
 enum LocationKind {

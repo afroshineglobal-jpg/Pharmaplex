@@ -30,6 +30,10 @@ export class AuthGuard implements CanActivate {
     }
     req.auth = { userId: claims.sub, tenantId: claims.tid, role: claims.role, locationId: claims.loc };
 
+    // The investor seat is read-only everywhere, whatever a route allows.
+    const method = (req as { method?: string }).method ?? 'GET';
+    if (claims.role === 'INVESTOR' && method !== 'GET' && method !== 'HEAD') throw new ForbiddenException('The investor view is read-only');
+
     const roles = this.reflector.getAllAndOverride<Role[] | undefined>(ROLES_KEY, targets);
     if (roles && !roles.includes(claims.role)) throw new ForbiddenException();
     return true;

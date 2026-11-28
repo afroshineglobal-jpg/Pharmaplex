@@ -1,0 +1,33 @@
+import type { PrismaService } from '../prisma/prisma.service';
+import { DEMO_TENANT_SLUG, seedDemo } from './seed-demo';
+import { seedDemoProcurement } from './seed-procurement';
+import { seedDemoSales } from './seed-sales';
+import { seedDemoStock } from './seed-stock';
+
+/** Children before parents, so nothing points at a deleted row. */
+const TABLES = [
+  'sale_payments', 'sale_lines', 'sales', 'shifts',
+  'goods_receipt_lines', 'goods_receipts', 'purchase_order_lines', 'purchase_orders',
+  'stock_movements', 'stock_levels', 'batches', 'products', 'suppliers', 'users', 'locations',
+] as const;
+
+/**
+ * Wipes the demo company and loads it again from scratch: catalogue, opening
+ * stock, suppliers and orders, 90 days of sales. Only ever touches the demo
+ * tenant. Runs as the database owner, because the app role may not delete
+ * ledger rows.
+ */
+export async function resetDemo(prisma: PrismaService, password: string): Promise<void> {
+  await prisma.$transaction(async (tx) => {
+    // One reset at a time.
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('pharmaplex.reset-demo'))`;
+    const tenant = await tx.tenant.findUnique({ where: { slug: DEMO_TENANT_SLUG } });
+    if (!tenant) return;
+    for (const table of TABLES) await tx.$executeRawUnsafe(`DELETE FROM ${table} WHERE tenant_id = $1::uuid`, tenant.id);
+    await tx.tenant.delete({ where: { id: tenant.id } });
+  }, { timeout: 60_000 });
+  await seedDemo(prisma, password);
+  await seedDemoStock(prisma);
+  await seedDemoProcurement(prisma);
+  await seedDemoSales(prisma);
+}

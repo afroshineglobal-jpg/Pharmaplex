@@ -63,7 +63,9 @@ function TableToggle({ children }: { children: ReactNode }) {
 }
 
 /** Daily sales, one column per day, stacked by branch. */
-export function DailySalesChart({ report }: { report: SalesReportDto }) {
+/** Stacked sales columns by branch, per day (or per week, with period="week"). */
+export function DailySalesChart({ report, period = 'day' }: { report: Pick<SalesReportDto, 'locations' | 'days'>; period?: 'day' | 'week' }) {
+  const label = period === 'week' ? 'Sales per week by branch' : 'Sales per day by branch';
   const [ref, width] = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
   const height = 220, left = 52, right = 8, top = 8, bottom = 24;
@@ -82,7 +84,7 @@ export function DailySalesChart({ report }: { report: SalesReportDto }) {
       <Legend items={locs.map((l, i) => ({ label: l.name, color: SERIES[i % SERIES.length]! }))} />
       <div ref={ref} className="relative mt-2" onPointerLeave={() => setHover(null)}>
         {width > 0 && (
-          <svg width={width} height={height} role="img" aria-label="Sales per day by branch">
+          <svg width={width} height={height} role="img" aria-label={label}>
             {[0, 0.25, 0.5, 0.75, 1].map((f) => (
               <g key={f}>
                 <line x1={left} x2={width - right} y1={y(max * f)} y2={y(max * f)} stroke={GRID} strokeWidth={1} />
@@ -117,7 +119,7 @@ export function DailySalesChart({ report }: { report: SalesReportDto }) {
             className="pointer-events-none absolute top-0 z-10 min-w-40 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs shadow-lg"
             style={{ left: Math.min(Math.max(left + hover * band + band / 2 - 80, 0), Math.max(width - 170, 0)) }}
           >
-            <div className="text-slate-500">{formatDate(h.date)} · {h.count} sales</div>
+            <div className="text-slate-500">{period === 'week' ? `Week to ${formatDate(h.date)}` : `${formatDate(h.date)} · ${h.count} sales`}</div>
             <div className="text-sm font-semibold text-slate-900">{naira(String(totals[hover]))}</div>
             {locs.map((l, i) => (
               <div key={l.id} className="mt-0.5 flex items-center justify-between gap-3">
@@ -132,7 +134,7 @@ export function DailySalesChart({ report }: { report: SalesReportDto }) {
       </div>
       <TableToggle>
         <table className="w-full text-xs">
-          <thead className="text-left text-slate-500"><tr><th className="py-1">Day</th>{locs.map((l) => <th key={l.id} className="py-1 text-right">{l.name}</th>)}<th className="py-1 text-right">Total</th></tr></thead>
+          <thead className="text-left text-slate-500"><tr><th className="py-1">{period === 'week' ? 'Week to' : 'Day'}</th>{locs.map((l) => <th key={l.id} className="py-1 text-right">{l.name}</th>)}<th className="py-1 text-right">Total</th></tr></thead>
           <tbody className="tabular-nums">
             {[...report.days].reverse().map((d, i) => (
               <tr key={d.date} className="border-t border-slate-100">

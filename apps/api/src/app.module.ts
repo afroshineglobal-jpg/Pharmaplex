@@ -1,4 +1,6 @@
 import { DynamicModule, Module } from '@nestjs/common';
+import { InvestorController } from './investor/investor.controller';
+import { DemoController } from './demo/demo.controller';
 import { AuthModule } from './auth/auth.module';
 import { APP_CONFIG, AppConfig } from './config';
 import { DashboardController } from './dashboard/dashboard.controller';
@@ -21,7 +23,7 @@ export class AppModule {
       module: AppModule,
       global: true,
       imports: [PrismaModule, AuthModule],
-      controllers: [DashboardController, HealthController, StockController, ProcurementController, SalesController, EventsController],
+      controllers: [DashboardController, HealthController, StockController, ProcurementController, SalesController, EventsController, InvestorController, DemoController],
       providers: [{ provide: APP_CONFIG, useValue: config }, StockService, ProcurementService, SalesService, ShiftsService, EventsService],
       exports: [APP_CONFIG],
     };

@@ -6,6 +6,9 @@ export interface AppConfig {
   jwtTtlSeconds: number;
   corsOrigin: string | null;
   production: boolean;
+  /** Demo company loaded and resettable (SEED_DEMO is not "false") */
+  demoEnabled: boolean;
+  demoPassword: string;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
@@ -22,6 +25,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     jwtTtlSeconds: Number(env.JWT_TTL_SECONDS ?? 12 * 60 * 60),
     corsOrigin: env.CORS_ORIGIN || null,
     production,
+    demoEnabled: env.SEED_DEMO !== 'false',
+    demoPassword: env.DEMO_PASSWORD ?? 'Demo@2026!',
   };
 }
 

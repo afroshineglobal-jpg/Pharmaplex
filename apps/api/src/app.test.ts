@@ -83,7 +83,7 @@ describe('sign-in and dashboard', () => {
       method: 'GET', url: '/api/dashboard/summary', headers: { authorization: `Bearer ${accessToken}` },
     });
     expect(summary.statusCode).toBe(200);
-    expect(summary.json()).toMatchObject({ tenantName: 'Demo Pharmacy Ltd', productCount: DEMO_PRODUCTS.length, userCount: 5 });
+    expect(summary.json()).toMatchObject({ tenantName: 'Demo Pharmacy Ltd', productCount: DEMO_PRODUCTS.length, userCount: 6 });
     expect(summary.json().locations).toHaveLength(3);
   });
 

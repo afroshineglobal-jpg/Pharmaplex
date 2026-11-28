@@ -3,7 +3,8 @@ import type { LocationDto, SessionUser, StockRowDto } from '@pharmaplex/contract
 import { api } from './api';
 import { packs } from './format';
 import { go } from './router';
-import { Badge, Card, ExpiryBadge, field, Loading } from './ui';
+import { toneFor } from './categories';
+import { Badge, Card, ExpiryBadge, field, Loading, PageTitle } from './ui';
 
 export function useLocations() {
   const [locations, setLocations] = useState<LocationDto[]>([]);
@@ -23,7 +24,7 @@ export function StockPage({ user, initialLocation }: { user: SessionUser; initia
   const locations = useLocations();
   const [locationId, setLocationId] = useState<string>(initialLocation ?? user.locationId ?? '');
   const [search, setSearch] = useState('');
-  const [filter, setFilter] = useState<'all' | 'low'>('all');
+  const [filter, setFilter] = useState<'all' | 'low' | 'out'>('all');
   const [rows, setRows] = useState<StockRowDto[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -36,11 +37,32 @@ export function StockPage({ user, initialLocation }: { user: SessionUser; initia
   }, [locationId, search]);
 
   const perLocation = locationId !== '';
-  const shown = (rows ?? []).filter((r) => filter === 'all' || r.onHand === 0 || (perLocation && r.onHand < r.reorderLevel));
+  const isOut = (r: StockRowDto) => r.onHand === 0;
+  const isLow = (r: StockRowDto) => !isOut(r) && perLocation && r.reorderLevel > 0 && r.onHand < r.reorderLevel;
+  const shown = (rows ?? []).filter((r) => filter === 'all' || (filter === 'out' ? isOut(r) : isOut(r) || isLow(r)));
+  const counts = { all: rows?.length ?? 0, ok: (rows ?? []).filter((r) => !isOut(r) && !isLow(r)).length, low: (rows ?? []).filter(isLow).length, out: (rows ?? []).filter(isOut).length };
 
   return (
     <>
-      <h1 className="text-xl font-semibold">Stock</h1>
+      <PageTitle title="Stock" subtitle="What is on the shelves, by batch and expiry, in every location" />
+      {rows && (
+        <div className="grid grid-cols-3 gap-3">
+          {([
+            ['all', 'In stock', counts.ok, 'from-emerald-500 to-teal-500'],
+            ['low', perLocation ? 'Low' : 'Low (pick a location)', counts.low, 'from-amber-400 to-orange-500'],
+            ['out', 'Out of stock', counts.out, 'from-rose-500 to-red-600'],
+          ] as const).map(([key, label, n, gradient]) => (
+            <button
+              key={key}
+              onClick={() => setFilter(filter === key ? 'all' : key)}
+              className={`rounded-2xl bg-gradient-to-br ${gradient} p-4 text-left text-white shadow-sm transition hover:brightness-105 ${filter === key && key !== 'all' ? 'ring-4 ring-slate-900/20' : ''}`}
+            >
+              <div className="text-sm text-white/90">{label}</div>
+              <div className="text-3xl font-black">{n}</div>
+            </button>
+          ))}
+        </div>
+      )}
       <div className="grid gap-3 sm:grid-cols-3">
         <label className="text-sm font-medium">
           Location
@@ -55,9 +77,10 @@ export function StockPage({ user, initialLocation }: { user: SessionUser; initia
         </label>
         <label className="text-sm font-medium">
           Show
-          <select className={field} value={filter} onChange={(e) => setFilter(e.target.value as 'all' | 'low')}>
+          <select className={field} value={filter} onChange={(e) => setFilter(e.target.value as 'all' | 'low' | 'out')}>
             <option value="all">All products</option>
             <option value="low">Low or out of stock</option>
+            <option value="out">Out of stock</option>
           </select>
         </label>
       </div>
@@ -69,9 +92,12 @@ export function StockPage({ user, initialLocation }: { user: SessionUser; initia
             {shown.map((r) => (
               <li key={r.productId}>
                 <button onClick={() => go(`/stock/${r.productId}`)} className="grid w-full gap-1 px-4 py-3 text-left text-sm hover:bg-slate-50 sm:grid-cols-[1fr_auto_auto] sm:items-center sm:gap-4">
-                  <div>
-                    <div className="font-medium">{r.name}</div>
-                    <div className="text-xs text-slate-500">{r.genericName} · {r.sku}</div>
+                  <div className="flex items-center gap-3">
+                    <span className={`h-9 w-1.5 shrink-0 rounded-full bg-gradient-to-b ${toneFor(r.category)}`} aria-hidden />
+                    <div>
+                      <div className="font-medium">{r.name}</div>
+                      <div className="text-xs text-slate-500">{r.genericName} · {r.category} · {r.sku}</div>
+                    </div>
                   </div>
                   <div className="flex flex-wrap items-center gap-2 sm:justify-end">
                     <span className="font-medium">{packs(r.onHand, r.packSize, r.unitName)}</span>
