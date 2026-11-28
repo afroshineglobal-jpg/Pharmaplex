@@ -21,7 +21,7 @@ export function ProductPage({ user, productId }: { user: SessionUser; productId:
 
   if (!data) return <Loading />;
   const p = data.product;
-  const canEdit = user.role !== 'CASHIER';
+  const canEdit = user.role !== 'CASHIER' && user.role !== 'INVESTOR';
   const myLocations = user.role === 'OWNER' ? locations : locations.filter((l) => l.id === user.locationId);
 
   const totals = locations.map((l) => ({

@@ -7,7 +7,7 @@ export const loginRequestSchema = z.object({
 });
 export type LoginRequest = z.infer<typeof loginRequestSchema>;
 
-export const roleSchema = z.enum(['OWNER', 'PHARMACIST', 'STOREKEEPER', 'CASHIER']);
+export const roleSchema = z.enum(['OWNER', 'PHARMACIST', 'STOREKEEPER', 'CASHIER', 'INVESTOR']);
 
 export const sessionUserSchema = z.object({
   id: z.string().uuid(),
@@ -438,4 +438,47 @@ export interface TillProductDto {
   prescriptionOnly: boolean;
   /** Unexpired base units on hand here */
   onHand: number;
+}
+
+// ---- M6: investor overview ----
+
+export interface InvestorOverviewDto {
+  asOf: string;
+  tenantName: string;
+  headline: {
+    /** Last 30 days, VAT included */
+    revenue30Kobo: string;
+    revenuePrev30Kobo: string;
+    /** Last 30 days against the 30 before, in percent; null without history */
+    growthPct: number | null;
+    /** Last 30 days times 12 */
+    annualRunRateKobo: string;
+    /** (sales before VAT less cost of goods) over sales before VAT, last 90 days */
+    grossMarginPct: number;
+    transactions30: number;
+    averageBasketKobo: string;
+    branches: number;
+    activeProducts: number;
+    customersServed90: number;
+    offlineSales: number;
+  };
+  locations: { id: string; name: string }[];
+  /** 13 weeks, oldest first; each ends on the day shown */
+  weeks: { end: string; salesKobo: Record<string, string> }[];
+  branches: {
+    locationId: string; name: string; revenue30Kobo: string; growthPct: number | null; grossMarginPct: number;
+    transactions30: number; averageBasketKobo: string; stockValueKobo: string;
+  }[];
+  /** Last 90 days by product category, largest first, the tail folded into "Other" */
+  categories: { category: string; salesKobo: string; grossMarginPct: number }[];
+  stock: {
+    valueAtCostKobo: string;
+    valueAtRetailKobo: string;
+    /** At cost, expiring within 90 days */
+    atRiskKobo: string;
+    expiredKobo: string;
+    /** How many days the stock lasts at the last 30 days' pace */
+    coverDays: number | null;
+    turnsPerYear: number | null;
+  };
 }

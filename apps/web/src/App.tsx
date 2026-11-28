@@ -6,6 +6,7 @@ import { BatchPage } from './BatchPage';
 import { DashboardPage } from './DashboardPage';
 import { ExpiringPage } from './ExpiringPage';
 import { Layout } from './Layout';
+import { InvestorPage } from './InvestorPage';
 import { LoginPage } from './LoginPage';
 import { NewOrderPage } from './NewOrderPage';
 import { OrderPage } from './OrderPage';
@@ -41,7 +42,7 @@ export function App() {
   if (!user) return <LoginPage onSignedIn={setUser} />;
 
   const signOut = () => { setToken(null); rememberUser(null); setUser(null); };
-  const [section = user.role === 'CASHIER' ? 'till' : '', id] = parts;
+  const [section = user.role === 'CASHIER' ? 'till' : user.role === 'INVESTOR' ? 'investor' : '', id] = parts;
   // The till is full screen; cashiers start there.
   if (section === 'till') return <TillPage user={user} onSignOut={signOut} />;
   let page;
@@ -56,6 +57,7 @@ export function App() {
   else if (section === 'sales') page = <SalesPage key={query.toString()} user={user} initialLocation={query.get('location')} />;
   else if (section === 'reorder') page = <ReorderPage user={user} />;
   else if (section === 'suppliers') page = <SuppliersPage user={user} />;
+  else if (section === 'investor') page = <InvestorPage />;
   else page = <DashboardPage />;
 
   return (

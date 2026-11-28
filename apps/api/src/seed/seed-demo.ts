@@ -12,13 +12,34 @@ export function demoBarcode(index: number): string {
   return body + String((10 - (sum % 10)) % 10);
 }
 
+/** Cost as a percentage of the selling price, by category, so margins differ the way they do in a real pharmacy. */
+const COST_PERCENT: Record<string, number> = {
+  Antibiotic: 74, Antimalarial: 76, 'Pain and fever': 66, Vitamins: 60, Cardiovascular: 78, Diabetes: 80,
+  'Cough and cold': 64, Digestive: 68, Skin: 62, 'First aid': 58, Devices: 82, Allergy: 67, Respiratory: 75,
+  "Women's health": 70, "Men's health": 65, 'Eye and ear': 66, Antifungal: 69, Antiparasitic: 71, Hormones: 77, 'Nervous system': 76,
+};
+
+const INVESTOR = { email: 'investor', fullName: 'Kemi Adeyemi', role: 'INVESTOR' as const, locationId: null };
+
+/** Demos made before the investor seat existed get it on the next start. */
+async function ensureDemoInvestor(prisma: PrismaService, tenantId: string, password: string) {
+  const email = `${INVESTOR.email}@${DEMO_EMAIL_DOMAIN}`;
+  await prisma.withTenant(tenantId, async (tx) => {
+    if (await tx.user.findUnique({ where: { tenantId_email: { tenantId, email } } })) return;
+    await tx.user.create({ data: { ...INVESTOR, tenantId, email, passwordHash: await argon2.hash(password) } });
+  });
+}
+
 /**
  * Loads the demo chain: Demo Pharmacy Ltd, one Lagos warehouse, two branches,
  * one user per role and the demo catalogue. Does nothing if it already exists.
  */
 export async function seedDemo(prisma: PrismaService, password: string): Promise<'created' | 'exists'> {
   const existing = await prisma.tenant.findUnique({ where: { slug: DEMO_TENANT_SLUG } });
-  if (existing) return 'exists';
+  if (existing) {
+    await ensureDemoInvestor(prisma, existing.id, password);
+    return 'exists';
+  }
 
   const tenant = await prisma.tenant.create({ data: { slug: DEMO_TENANT_SLUG, name: 'Demo Pharmacy Ltd' } });
   const passwordHash = await argon2.hash(password);
@@ -41,6 +62,7 @@ export async function seedDemo(prisma: PrismaService, password: string): Promise
       { email: 'store', fullName: 'Ibrahim Musa', role: 'STOREKEEPER' as const, locationId: warehouse.id },
       { email: 'cashier', fullName: 'Grace Eze', role: 'CASHIER' as const, locationId: ikeja.id },
       { email: 'cashier.lekki', fullName: 'Blessing Udo', role: 'CASHIER' as const, locationId: lekki.id },
+      INVESTOR,
     ];
     await tx.user.createMany({
       data: users.map((u) => ({ ...t, ...u, email: `${u.email}@${DEMO_EMAIL_DOMAIN}`, passwordHash })),
@@ -61,7 +83,7 @@ export async function seedDemo(prisma: PrismaService, password: string): Promise
         unitName: unit,
         packSize,
         packPriceKobo: BigInt(price) * 100n,
-        packCostKobo: (BigInt(price) * 100n * 72n) / 100n,
+        packCostKobo: (BigInt(price) * 100n * BigInt(COST_PERCENT[category] ?? 72)) / 100n,
         sellLooseUnits: loose,
         vatExempt,
         prescriptionOnly: rx,
