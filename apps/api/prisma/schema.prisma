@@ -1,0 +1,113 @@
+// PharmaPlex data model. Every tenant-owned table carries tenant_id and is
+// protected by PostgreSQL row-level security (see the rls migration).
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  OWNER
+  PHARMACIST
+  STOREKEEPER
+  CASHIER
+}
+
+enum LocationKind {
+  WAREHOUSE
+  BRANCH
+}
+
+/// A customer organisation: a pharmacy chain, and later a distributor.
+/// Not protected by RLS: it only holds public identity used at sign-in.
+model Tenant {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  slug      String   @unique
+  name      String
+  country   String   @default("NG") @db.Char(2)
+  currency  String   @default("NGN") @db.Char(3)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  locations Location[]
+  users     User[]
+  products  Product[]
+
+  @@map("tenants")
+}
+
+/// A warehouse or a branch of a tenant.
+model Location {
+  id        String       @id @default(uuid(7)) @db.Uuid
+  tenantId  String       @map("tenant_id") @db.Uuid
+  name      String
+  kind      LocationKind
+  city      String
+  address   String?
+  createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+  users  User[]
+
+  @@unique([tenantId, name])
+  @@index([tenantId])
+  @@map("locations")
+}
+
+model User {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  tenantId     String   @map("tenant_id") @db.Uuid
+  email        String
+  fullName     String   @map("full_name")
+  passwordHash String   @map("password_hash")
+  role         Role
+  /// Home location; null for owners who see every location.
+  locationId   String?  @map("location_id") @db.Uuid
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant   Tenant    @relation(fields: [tenantId], references: [id])
+  location Location? @relation(fields: [locationId], references: [id])
+
+  @@unique([tenantId, email])
+  @@index([tenantId])
+  @@map("users")
+}
+
+/// A sellable product. Stock is counted in base units (tablet, ml, sachet);
+/// packSize says how many base units are in one pack.
+model Product {
+  id                 String   @id @default(uuid(7)) @db.Uuid
+  tenantId           String   @map("tenant_id") @db.Uuid
+  sku                String
+  name               String
+  genericName        String   @map("generic_name")
+  strength           String?
+  dosageForm         String   @map("dosage_form")
+  category           String
+  manufacturer       String?
+  nafdacNumber       String?  @map("nafdac_number")
+  barcode            String?
+  unitName           String   @map("unit_name")
+  packSize           Int      @map("pack_size")
+  /// Selling price of one pack, in kobo
+  packPriceKobo      BigInt   @map("pack_price_kobo")
+  /// Cost of one pack from the usual supplier, in kobo
+  packCostKobo       BigInt   @map("pack_cost_kobo")
+  sellLooseUnits     Boolean  @default(false) @map("sell_loose_units")
+  vatExempt          Boolean  @default(true) @map("vat_exempt")
+  prescriptionOnly   Boolean  @default(false) @map("prescription_only")
+  active             Boolean  @default(true)
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@unique([tenantId, sku])
+  @@unique([tenantId, barcode])
+  @@index([tenantId, genericName])
+  @@map("products")
+}

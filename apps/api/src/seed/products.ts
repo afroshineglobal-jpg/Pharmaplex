@@ -1,0 +1,221 @@
+/**
+ * Demo catalogue: about 150 products of the kind a Nigerian community pharmacy
+ * stocks. Brand and manufacturer names are used for realism only. NAFDAC
+ * numbers, barcodes and prices are MADE UP for the demo and must never be
+ * used as real data.
+ *
+ * Columns: brand name, generic name, strength, dosage form, category,
+ * manufacturer, base unit, units per pack, pack price in naira,
+ * prescription only, sell loose units, VAT exempt.
+ */
+export type ProductRow = [
+  name: string,
+  generic: string,
+  strength: string | null,
+  form: string,
+  category: string,
+  manufacturer: string,
+  unit: string,
+  packSize: number,
+  packPriceNaira: number,
+  rx: boolean,
+  loose: boolean,
+  vatExempt: boolean,
+];
+
+const T = true;
+const F = false;
+
+export const DEMO_PRODUCTS: ProductRow[] = [
+  // Pain and fever
+  ['Emzor Paracetamol', 'Paracetamol', '500mg', 'Tablet', 'Pain and fever', 'Emzor', 'tablet', 96, 1200, F, T, T],
+  ['Panadol', 'Paracetamol', '500mg', 'Tablet', 'Pain and fever', 'GSK', 'tablet', 96, 3500, F, T, T],
+  ['Panadol Extra', 'Paracetamol + Caffeine', '500mg/65mg', 'Tablet', 'Pain and fever', 'GSK', 'tablet', 96, 4800, F, T, T],
+  ['Emzor Paracetamol Syrup', 'Paracetamol', '125mg/5ml', 'Syrup', 'Pain and fever', 'Emzor', 'bottle', 1, 900, F, F, T],
+  ['Calpol Infant', 'Paracetamol', '120mg/5ml', 'Suspension', 'Pain and fever', 'GSK', 'bottle', 1, 2800, F, F, T],
+  ['M&B Paracetamol', 'Paracetamol', '500mg', 'Tablet', 'Pain and fever', 'May & Baker', 'tablet', 100, 1100, F, T, T],
+  ['Ibuprofen Fidson', 'Ibuprofen', '400mg', 'Tablet', 'Pain and fever', 'Fidson', 'tablet', 100, 1800, F, T, T],
+  ['Nurofen', 'Ibuprofen', '200mg', 'Tablet', 'Pain and fever', 'Reckitt', 'tablet', 24, 3200, F, F, T],
+  ['Ibucap', 'Ibuprofen + Paracetamol', '200mg/325mg', 'Capsule', 'Pain and fever', 'Emzor', 'capsule', 100, 2500, F, T, T],
+  ['Diclofenac Sodium', 'Diclofenac', '50mg', 'Tablet', 'Pain and fever', 'Emzor', 'tablet', 100, 1500, T, T, T],
+  ['Voltaren Emulgel', 'Diclofenac diethylamine', '1%', 'Gel', 'Pain and fever', 'Haleon', 'tube', 1, 6500, F, F, T],
+  ['Felvin', 'Piroxicam', '20mg', 'Capsule', 'Pain and fever', 'Swiss Pharma', 'capsule', 100, 2200, T, T, T],
+  ['Aspirin Emzor', 'Acetylsalicylic acid', '75mg', 'Tablet', 'Pain and fever', 'Emzor', 'tablet', 100, 900, F, T, T],
+  ['Tramadol Hydrochloride', 'Tramadol', '50mg', 'Capsule', 'Pain and fever', 'Fidson', 'capsule', 100, 4500, T, T, T],
+  ['Naproxen', 'Naproxen', '500mg', 'Tablet', 'Pain and fever', 'Juhel', 'tablet', 100, 3600, T, T, T],
+  ['Robb Ointment', 'Menthol + Methyl salicylate', null, 'Ointment', 'Pain and fever', 'Robb', 'jar', 1, 700, F, F, T],
+
+  // Antimalarials
+  ['Coartem', 'Artemether + Lumefantrine', '20mg/120mg', 'Tablet', 'Antimalarial', 'Novartis', 'tablet', 24, 4500, F, F, T],
+  ['Coartem Dispersible', 'Artemether + Lumefantrine', '20mg/120mg', 'Dispersible tablet', 'Antimalarial', 'Novartis', 'tablet', 12, 3800, F, F, T],
+  ['Lonart DS', 'Artemether + Lumefantrine', '80mg/480mg', 'Tablet', 'Antimalarial', 'Bliss GVS', 'tablet', 6, 3200, F, F, T],
+  ['Lonart Suspension', 'Artemether + Lumefantrine', '180mg/1080mg', 'Suspension', 'Antimalarial', 'Bliss GVS', 'bottle', 1, 2900, F, F, T],
+  ['Amatem Forte', 'Artemether + Lumefantrine', '80mg/480mg', 'Tablet', 'Antimalarial', 'Elbe', 'tablet', 6, 2800, F, F, T],
+  ['Lokmal', 'Artemether + Lumefantrine', '80mg/480mg', 'Tablet', 'Antimalarial', 'Emzor', 'tablet', 6, 2500, F, F, T],
+  ['P-Alaxin', 'Dihydroartemisinin + Piperaquine', '40mg/320mg', 'Tablet', 'Antimalarial', 'Bliss GVS', 'tablet', 9, 4200, F, F, T],
+  ['Camosunate', 'Artesunate + Amodiaquine', '100mg/270mg', 'Tablet', 'Antimalarial', 'Geneith', 'tablet', 6, 2600, F, F, T],
+  ['Artesunate Injection', 'Artesunate', '60mg', 'Injection', 'Antimalarial', 'Fosun', 'vial', 1, 3500, T, F, T],
+  ['Fansidar', 'Sulfadoxine + Pyrimethamine', '500mg/25mg', 'Tablet', 'Antimalarial', 'Swiss Pharma', 'tablet', 3, 800, F, F, T],
+  ['Maloxine', 'Sulfadoxine + Pyrimethamine', '500mg/25mg', 'Tablet', 'Antimalarial', 'Emzor', 'tablet', 3, 600, F, F, T],
+  ['Quinine Sulphate', 'Quinine', '300mg', 'Tablet', 'Antimalarial', 'Emzor', 'tablet', 100, 3800, T, T, T],
+
+  // Antibiotics
+  ['Amoxil', 'Amoxicillin', '500mg', 'Capsule', 'Antibiotic', 'Beecham', 'capsule', 100, 5500, T, T, T],
+  ['Amoxicillin Emzor', 'Amoxicillin', '250mg', 'Capsule', 'Antibiotic', 'Emzor', 'capsule', 100, 2400, T, T, T],
+  ['Amoxicillin Suspension', 'Amoxicillin', '125mg/5ml', 'Suspension', 'Antibiotic', 'Emzor', 'bottle', 1, 1100, T, F, T],
+  ['Augmentin', 'Amoxicillin + Clavulanic acid', '625mg', 'Tablet', 'Antibiotic', 'GSK', 'tablet', 14, 9800, T, F, T],
+  ['Augmentin', 'Amoxicillin + Clavulanic acid', '1g', 'Tablet', 'Antibiotic', 'GSK', 'tablet', 14, 13500, T, F, T],
+  ['Ampiclox', 'Ampicillin + Cloxacillin', '500mg', 'Capsule', 'Antibiotic', 'Beecham', 'capsule', 100, 6500, T, T, T],
+  ['Ampiclox Neonatal Drops', 'Ampicillin + Cloxacillin', '90mg/0.6ml', 'Drops', 'Antibiotic', 'Beecham', 'bottle', 1, 2300, T, F, T],
+  ['Ciprotab', 'Ciprofloxacin', '500mg', 'Tablet', 'Antibiotic', 'Fidson', 'tablet', 10, 1600, T, F, T],
+  ['Ciproflox', 'Ciprofloxacin', '500mg', 'Tablet', 'Antibiotic', 'Emzor', 'tablet', 10, 1300, T, F, T],
+  ['Levofloxacin', 'Levofloxacin', '500mg', 'Tablet', 'Antibiotic', 'Swiss Pharma', 'tablet', 10, 3200, T, F, T],
+  ['Flagyl', 'Metronidazole', '400mg', 'Tablet', 'Antibiotic', 'Sanofi', 'tablet', 100, 3900, T, T, T],
+  ['Metronidazole Emzor', 'Metronidazole', '200mg', 'Tablet', 'Antibiotic', 'Emzor', 'tablet', 100, 1200, T, T, T],
+  ['Flagyl Suspension', 'Metronidazole', '200mg/5ml', 'Suspension', 'Antibiotic', 'Sanofi', 'bottle', 1, 1800, T, F, T],
+  ['Septrin', 'Co-trimoxazole', '480mg', 'Tablet', 'Antibiotic', 'GSK', 'tablet', 100, 2900, T, T, T],
+  ['Septrin Suspension', 'Co-trimoxazole', '240mg/5ml', 'Suspension', 'Antibiotic', 'GSK', 'bottle', 1, 1500, T, F, T],
+  ['Azithromycin', 'Azithromycin', '500mg', 'Tablet', 'Antibiotic', 'Fidson', 'tablet', 3, 1900, T, F, T],
+  ['Zithromax', 'Azithromycin', '250mg', 'Capsule', 'Antibiotic', 'Pfizer', 'capsule', 6, 7800, T, F, T],
+  ['Erythromycin', 'Erythromycin', '250mg', 'Tablet', 'Antibiotic', 'Emzor', 'tablet', 100, 3500, T, T, T],
+  ['Doxycycline', 'Doxycycline', '100mg', 'Capsule', 'Antibiotic', 'Juhel', 'capsule', 100, 2600, T, T, T],
+  ['Ceftriaxone Injection', 'Ceftriaxone', '1g', 'Injection', 'Antibiotic', 'Fidson', 'vial', 1, 1500, T, F, T],
+  ['Cefuroxime', 'Cefuroxime', '500mg', 'Tablet', 'Antibiotic', 'Swiss Pharma', 'tablet', 10, 5200, T, F, T],
+  ['Nitrofurantoin', 'Nitrofurantoin', '100mg', 'Tablet', 'Antibiotic', 'Emzor', 'tablet', 100, 2700, T, T, T],
+  ['Gentamicin Injection', 'Gentamicin', '80mg/2ml', 'Injection', 'Antibiotic', 'Juhel', 'ampoule', 10, 1800, T, T, T],
+
+  // Antifungal and antiparasitic
+  ['Fluconazole', 'Fluconazole', '150mg', 'Capsule', 'Antifungal', 'Fidson', 'capsule', 1, 600, F, F, T],
+  ['Diflucan', 'Fluconazole', '150mg', 'Capsule', 'Antifungal', 'Pfizer', 'capsule', 1, 4200, F, F, T],
+  ['Canesten Cream', 'Clotrimazole', '1%', 'Cream', 'Antifungal', 'Bayer', 'tube', 1, 2800, F, F, T],
+  ['Clotrimazole Pessary', 'Clotrimazole', '500mg', 'Pessary', 'Antifungal', 'Emzor', 'pessary', 1, 900, F, F, T],
+  ['Ketoconazole Cream', 'Ketoconazole', '2%', 'Cream', 'Antifungal', 'Fidson', 'tube', 1, 1200, F, F, T],
+  ['Griseofulvin', 'Griseofulvin', '500mg', 'Tablet', 'Antifungal', 'Emzor', 'tablet', 100, 3300, T, T, T],
+  ['Mebendazole', 'Mebendazole', '100mg', 'Tablet', 'Antiparasitic', 'Emzor', 'tablet', 6, 400, F, F, T],
+  ['Vermox', 'Mebendazole', '500mg', 'Tablet', 'Antiparasitic', 'Janssen', 'tablet', 1, 1100, F, F, T],
+  ['Albendazole', 'Albendazole', '400mg', 'Tablet', 'Antiparasitic', 'Fidson', 'tablet', 1, 350, F, F, T],
+  ['Zentel Suspension', 'Albendazole', '200mg/5ml', 'Suspension', 'Antiparasitic', 'GSK', 'bottle', 1, 1600, F, F, T],
+
+  // Cough, cold and allergy
+  ['Benylin Original', 'Diphenhydramine + Ammonium chloride', null, 'Syrup', 'Cough and cold', 'Johnson & Johnson', 'bottle', 1, 3200, F, F, T],
+  ['Benylin Paediatric', 'Diphenhydramine', '7mg/5ml', 'Syrup', 'Cough and cold', 'Johnson & Johnson', 'bottle', 1, 2700, F, F, T],
+  ['Emzor Cough Syrup', 'Diphenhydramine + Ammonium chloride', null, 'Syrup', 'Cough and cold', 'Emzor', 'bottle', 1, 1100, F, F, T],
+  ['Tutolin', 'Chlorpheniramine + Pseudoephedrine', null, 'Syrup', 'Cough and cold', 'Unique Pharma', 'bottle', 1, 1300, F, F, T],
+  ['Procold', 'Paracetamol + Phenylephrine + Chlorpheniramine', null, 'Tablet', 'Cough and cold', 'Emzor', 'tablet', 100, 2200, F, T, T],
+  ['Coldcap', 'Paracetamol + Pseudoephedrine + Chlorpheniramine', null, 'Capsule', 'Cough and cold', 'Emzor', 'capsule', 100, 2400, F, T, T],
+  ['Piriton', 'Chlorpheniramine', '4mg', 'Tablet', 'Allergy', 'GSK', 'tablet', 30, 1700, F, F, T],
+  ['Chlorpheniramine', 'Chlorpheniramine', '4mg', 'Tablet', 'Allergy', 'Emzor', 'tablet', 1000, 2500, F, T, T],
+  ['Loratadine', 'Loratadine', '10mg', 'Tablet', 'Allergy', 'Fidson', 'tablet', 10, 900, F, F, T],
+  ['Zyrtec', 'Cetirizine', '10mg', 'Tablet', 'Allergy', 'UCB', 'tablet', 10, 3100, F, F, T],
+  ['Cetirizine', 'Cetirizine', '10mg', 'Tablet', 'Allergy', 'Emzor', 'tablet', 10, 700, F, F, T],
+  ['Phenergan', 'Promethazine', '25mg', 'Tablet', 'Allergy', 'Sanofi', 'tablet', 100, 3200, F, T, T],
+  ['Vicks VapoRub', 'Menthol + Camphor + Eucalyptus oil', null, 'Ointment', 'Cough and cold', 'P&G', 'jar', 1, 1500, F, F, F],
+  ['Strepsils', 'Amylmetacresol + Dichlorobenzyl alcohol', null, 'Lozenge', 'Cough and cold', 'Reckitt', 'lozenge', 24, 2600, F, F, F],
+  ['Ventolin Inhaler', 'Salbutamol', '100mcg', 'Inhaler', 'Respiratory', 'GSK', 'inhaler', 1, 4800, T, F, T],
+  ['Salbutamol', 'Salbutamol', '4mg', 'Tablet', 'Respiratory', 'Emzor', 'tablet', 100, 1300, T, T, T],
+  ['Aminophylline', 'Aminophylline', '100mg', 'Tablet', 'Respiratory', 'Juhel', 'tablet', 100, 1400, T, T, T],
+  ['Montelukast', 'Montelukast', '10mg', 'Tablet', 'Respiratory', 'Fidson', 'tablet', 30, 4200, T, F, T],
+
+  // Stomach
+  ['Gestid', 'Aluminium hydroxide + Magnesium hydroxide + Simethicone', null, 'Tablet', 'Digestive', 'Emzor', 'tablet', 100, 2600, F, T, T],
+  ['Gestid Suspension', 'Aluminium hydroxide + Magnesium hydroxide + Simethicone', null, 'Suspension', 'Digestive', 'Emzor', 'bottle', 1, 1700, F, F, T],
+  ['Gaviscon Liquid', 'Sodium alginate + Sodium bicarbonate', null, 'Suspension', 'Digestive', 'Reckitt', 'bottle', 1, 6200, F, F, T],
+  ['Omeprazole', 'Omeprazole', '20mg', 'Capsule', 'Digestive', 'Fidson', 'capsule', 28, 1600, F, F, T],
+  ['Losec', 'Omeprazole', '20mg', 'Capsule', 'Digestive', 'AstraZeneca', 'capsule', 14, 7900, T, F, T],
+  ['Esomeprazole', 'Esomeprazole', '40mg', 'Tablet', 'Digestive', 'Swiss Pharma', 'tablet', 14, 3800, T, F, T],
+  ['Ranitidine', 'Ranitidine', '150mg', 'Tablet', 'Digestive', 'Emzor', 'tablet', 100, 2300, F, T, T],
+  ['Buscopan', 'Hyoscine butylbromide', '10mg', 'Tablet', 'Digestive', 'Sanofi', 'tablet', 20, 3400, F, F, T],
+  ['Loperamide', 'Loperamide', '2mg', 'Capsule', 'Digestive', 'Emzor', 'capsule', 100, 1500, F, T, T],
+  ['ORS Sachet', 'Oral rehydration salts', null, 'Powder', 'Digestive', 'Emzor', 'sachet', 1, 150, F, F, T],
+  ['Zinc Sulphate Dispersible', 'Zinc sulphate', '20mg', 'Dispersible tablet', 'Digestive', 'Emzor', 'tablet', 10, 400, F, F, T],
+  ['Dulcolax', 'Bisacodyl', '5mg', 'Tablet', 'Digestive', 'Sanofi', 'tablet', 30, 2900, F, F, T],
+  ['Metoclopramide', 'Metoclopramide', '10mg', 'Tablet', 'Digestive', 'Emzor', 'tablet', 100, 1400, T, T, T],
+  ['Milk of Magnesia', 'Magnesium hydroxide', null, 'Suspension', 'Digestive', 'Emzor', 'bottle', 1, 1200, F, F, T],
+
+  // Heart and blood pressure
+  ['Amlodipine', 'Amlodipine', '5mg', 'Tablet', 'Cardiovascular', 'Fidson', 'tablet', 28, 1200, T, F, T],
+  ['Amlodipine', 'Amlodipine', '10mg', 'Tablet', 'Cardiovascular', 'Fidson', 'tablet', 28, 1600, T, F, T],
+  ['Norvasc', 'Amlodipine', '5mg', 'Tablet', 'Cardiovascular', 'Pfizer', 'tablet', 30, 8900, T, F, T],
+  ['Lisinopril', 'Lisinopril', '10mg', 'Tablet', 'Cardiovascular', 'Swiss Pharma', 'tablet', 28, 1500, T, F, T],
+  ['Losartan Potassium', 'Losartan', '50mg', 'Tablet', 'Cardiovascular', 'Fidson', 'tablet', 28, 1900, T, F, T],
+  ['Exforge', 'Amlodipine + Valsartan', '5mg/160mg', 'Tablet', 'Cardiovascular', 'Novartis', 'tablet', 28, 18500, T, F, T],
+  ['Nifedipine Retard', 'Nifedipine', '20mg', 'Tablet', 'Cardiovascular', 'Emzor', 'tablet', 100, 2200, T, T, T],
+  ['Methyldopa', 'Methyldopa', '250mg', 'Tablet', 'Cardiovascular', 'Emzor', 'tablet', 100, 3200, T, T, T],
+  ['Hydrochlorothiazide', 'Hydrochlorothiazide', '25mg', 'Tablet', 'Cardiovascular', 'Juhel', 'tablet', 100, 1300, T, T, T],
+  ['Moduretic', 'Amiloride + Hydrochlorothiazide', '5mg/50mg', 'Tablet', 'Cardiovascular', 'MSD', 'tablet', 30, 3900, T, F, T],
+  ['Atenolol', 'Atenolol', '50mg', 'Tablet', 'Cardiovascular', 'Emzor', 'tablet', 28, 1100, T, F, T],
+  ['Atorvastatin', 'Atorvastatin', '20mg', 'Tablet', 'Cardiovascular', 'Fidson', 'tablet', 28, 2400, T, F, T],
+  ['Lipitor', 'Atorvastatin', '20mg', 'Tablet', 'Cardiovascular', 'Pfizer', 'tablet', 30, 14500, T, F, T],
+  ['Clopidogrel', 'Clopidogrel', '75mg', 'Tablet', 'Cardiovascular', 'Swiss Pharma', 'tablet', 28, 2900, T, F, T],
+  ['Furosemide', 'Furosemide', '40mg', 'Tablet', 'Cardiovascular', 'Emzor', 'tablet', 100, 1300, T, T, T],
+
+  // Diabetes
+  ['Metformin', 'Metformin', '500mg', 'Tablet', 'Diabetes', 'Fidson', 'tablet', 100, 2100, T, T, T],
+  ['Glucophage', 'Metformin', '850mg', 'Tablet', 'Diabetes', 'Merck', 'tablet', 30, 4500, T, F, T],
+  ['Glibenclamide', 'Glibenclamide', '5mg', 'Tablet', 'Diabetes', 'Emzor', 'tablet', 100, 1200, T, T, T],
+  ['Diamicron MR', 'Gliclazide', '60mg', 'Tablet', 'Diabetes', 'Servier', 'tablet', 30, 9800, T, F, T],
+  ['Glimepiride', 'Glimepiride', '2mg', 'Tablet', 'Diabetes', 'Swiss Pharma', 'tablet', 30, 2600, T, F, T],
+  ['Mixtard 30 Insulin', 'Human insulin (biphasic)', '100IU/ml', 'Injection', 'Diabetes', 'Novo Nordisk', 'vial', 1, 12500, T, F, T],
+  ['Accu-Chek Active Strips', 'Blood glucose test strips', null, 'Test strip', 'Diabetes', 'Roche', 'pack', 1, 9500, F, F, F],
+
+  // Vitamins and supplements
+  ['Vitamin C Emzor', 'Ascorbic acid', '100mg', 'Tablet', 'Vitamins', 'Emzor', 'tablet', 1000, 2300, F, T, T],
+  ['Vitamin C 1000', 'Ascorbic acid', '1000mg', 'Effervescent tablet', 'Vitamins', 'Fidson', 'tablet', 10, 1900, F, F, T],
+  ['Vitamin B Complex', 'Vitamin B complex', null, 'Tablet', 'Vitamins', 'Emzor', 'tablet', 1000, 2600, F, T, T],
+  ['Folic Acid', 'Folic acid', '5mg', 'Tablet', 'Vitamins', 'Emzor', 'tablet', 1000, 2400, F, T, T],
+  ['Fersolate', 'Ferrous sulphate', '200mg', 'Tablet', 'Vitamins', 'Emzor', 'tablet', 1000, 2800, F, T, T],
+  ['Chemiron', 'Iron + Folic acid + Vitamin B12', null, 'Capsule', 'Vitamins', 'Chemiron', 'capsule', 30, 1900, F, F, T],
+  ['Astymin Forte', 'Amino acids + Vitamins', null, 'Capsule', 'Vitamins', 'Tablets India', 'capsule', 30, 3800, F, F, T],
+  ['Pregnacare', 'Prenatal multivitamin', null, 'Tablet', 'Vitamins', 'Vitabiotics', 'tablet', 30, 7500, F, F, T],
+  ['Wellman', 'Multivitamin for men', null, 'Tablet', 'Vitamins', 'Vitabiotics', 'tablet', 30, 9500, F, F, T],
+  ['Wellwoman', 'Multivitamin for women', null, 'Capsule', 'Vitamins', 'Vitabiotics', 'capsule', 30, 9500, F, F, T],
+  ['Seven Seas Cod Liver Oil', 'Cod liver oil', null, 'Capsule', 'Vitamins', 'Seven Seas', 'capsule', 30, 6800, F, F, T],
+  ['Calcium + Vitamin D3', 'Calcium carbonate + Colecalciferol', '600mg/400IU', 'Tablet', 'Vitamins', 'Fidson', 'tablet', 30, 2900, F, F, T],
+  ['Zincovit', 'Multivitamin + Zinc', null, 'Tablet', 'Vitamins', 'Apex', 'tablet', 15, 1500, F, F, T],
+  ['Multivite', 'Multivitamin', null, 'Tablet', 'Vitamins', 'Emzor', 'tablet', 1000, 2700, F, T, T],
+  ['Emzor Blood Tonic', 'Iron + Vitamins', null, 'Syrup', 'Vitamins', 'Emzor', 'bottle', 1, 1500, F, F, T],
+
+  // Skin
+  ['Funbact-A', 'Betamethasone + Gentamicin + Tolnaftate + Clioquinol', null, 'Cream', 'Skin', 'Fidson', 'tube', 1, 900, F, F, T],
+  ['Skineal', 'Betamethasone + Clotrimazole + Gentamicin', null, 'Cream', 'Skin', 'Emzor', 'tube', 1, 800, F, F, T],
+  ['Hydrocortisone Cream', 'Hydrocortisone', '1%', 'Cream', 'Skin', 'Emzor', 'tube', 1, 700, F, F, T],
+  ['Calamine Lotion', 'Calamine', null, 'Lotion', 'Skin', 'Emzor', 'bottle', 1, 900, F, F, T],
+  ['Silver Sulfadiazine', 'Silver sulfadiazine', '1%', 'Cream', 'Skin', 'Fidson', 'jar', 1, 2400, T, F, T],
+  ['Benzyl Benzoate Emulsion', 'Benzyl benzoate', '25%', 'Lotion', 'Skin', 'Emzor', 'bottle', 1, 800, F, F, T],
+  ['Acyclovir Cream', 'Acyclovir', '5%', 'Cream', 'Skin', 'Fidson', 'tube', 1, 1300, F, F, T],
+
+  // Eye and ear
+  ['Chloramphenicol Eye Drops', 'Chloramphenicol', '0.5%', 'Eye drops', 'Eye and ear', 'Emzor', 'bottle', 1, 600, T, F, T],
+  ['Gentamicin Eye/Ear Drops', 'Gentamicin', '0.3%', 'Eye drops', 'Eye and ear', 'Juhel', 'bottle', 1, 650, T, F, T],
+  ['Ciprofloxacin Eye Drops', 'Ciprofloxacin', '0.3%', 'Eye drops', 'Eye and ear', 'Fidson', 'bottle', 1, 900, T, F, T],
+  ['Visine', 'Tetrahydrozoline', '0.05%', 'Eye drops', 'Eye and ear', 'Johnson & Johnson', 'bottle', 1, 3500, F, F, T],
+
+  // Women's health and family planning
+  ['Postinor-2', 'Levonorgestrel', '0.75mg', 'Tablet', "Women's health", 'Gedeon Richter', 'tablet', 2, 1500, F, F, T],
+  ['Microgynon', 'Levonorgestrel + Ethinylestradiol', '0.15mg/0.03mg', 'Tablet', "Women's health", 'Bayer', 'tablet', 28, 900, F, F, T],
+  ['Primolut N', 'Norethisterone', '5mg', 'Tablet', "Women's health", 'Bayer', 'tablet', 30, 4200, T, F, T],
+  ['Misoprostol', 'Misoprostol', '200mcg', 'Tablet', "Women's health", 'Fidson', 'tablet', 4, 2800, T, F, T],
+
+  // Nervous system and others
+  ['Diazepam', 'Diazepam', '5mg', 'Tablet', 'Nervous system', 'Emzor', 'tablet', 100, 1500, T, T, T],
+  ['Amitriptyline', 'Amitriptyline', '25mg', 'Tablet', 'Nervous system', 'Juhel', 'tablet', 100, 1600, T, T, T],
+  ['Carbamazepine', 'Carbamazepine', '200mg', 'Tablet', 'Nervous system', 'Swiss Pharma', 'tablet', 100, 3800, T, T, T],
+  ['Prednisolone', 'Prednisolone', '5mg', 'Tablet', 'Hormones', 'Emzor', 'tablet', 1000, 3600, T, T, T],
+  ['Dexamethasone', 'Dexamethasone', '0.5mg', 'Tablet', 'Hormones', 'Juhel', 'tablet', 1000, 2700, T, T, T],
+  ['Sildenafil', 'Sildenafil', '50mg', 'Tablet', "Men's health", 'Fidson', 'tablet', 4, 1800, T, F, T],
+  ['Tamsulosin', 'Tamsulosin', '0.4mg', 'Capsule', "Men's health", 'Swiss Pharma', 'capsule', 30, 4500, T, F, T],
+
+  // Consumables
+  ['Dettol Antiseptic Liquid', 'Chloroxylenol', '4.8%', 'Liquid', 'First aid', 'Reckitt', 'bottle', 1, 3800, F, F, F],
+  ['Methylated Spirit', 'Methylated spirit', null, 'Liquid', 'First aid', 'Emzor', 'bottle', 1, 600, F, F, F],
+  ['Hydrogen Peroxide', 'Hydrogen peroxide', '6%', 'Liquid', 'First aid', 'Emzor', 'bottle', 1, 500, F, F, F],
+  ['Cotton Wool', 'Absorbent cotton', '100g', 'Roll', 'First aid', 'Dr. Brown', 'roll', 1, 900, F, F, F],
+  ['Plaster Roll', 'Zinc oxide adhesive tape', '7.5cm', 'Roll', 'First aid', 'Unizinc', 'roll', 1, 1100, F, F, F],
+  ['Elastic Bandage', 'Crepe bandage', '10cm', 'Roll', 'First aid', 'Dr. Brown', 'roll', 1, 700, F, F, F],
+  ['Disposable Syringe 5ml', 'Syringe with needle', '5ml', 'Device', 'First aid', 'Jiangxi Hongda', 'piece', 100, 4500, F, T, F],
+  ['Surgical Gloves', 'Latex examination gloves', 'M', 'Device', 'First aid', 'Dr. Brown', 'pair', 50, 5500, F, T, F],
+  ['Face Mask', 'Surgical face mask', '3-ply', 'Device', 'First aid', 'Dr. Brown', 'piece', 50, 2500, F, T, F],
+  ['Digital Thermometer', 'Clinical thermometer', null, 'Device', 'Devices', 'Omron', 'piece', 1, 3500, F, F, F],
+  ['Malaria Test Kit', 'Malaria rapid diagnostic test', null, 'Test kit', 'Devices', 'SD Bioline', 'kit', 1, 800, F, F, F],
+  ['Pregnancy Test Strip', 'hCG test strip', null, 'Test strip', 'Devices', 'Clearblue', 'strip', 1, 400, F, F, F],
+];
