@@ -7,6 +7,7 @@ const ROLE_LABEL: Record<SessionUser['role'], string> = {
 
 const NAV = [
   ['', 'Dashboard'],
+  ['sales', 'Sales'],
   ['stock', 'Stock'],
   ['expiring', 'Expiring soon'],
   ['orders', 'Purchase orders'],

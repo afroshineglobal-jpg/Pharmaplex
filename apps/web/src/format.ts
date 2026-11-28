@@ -7,7 +7,7 @@ export function nairaShort(kobo: string | bigint): string {
   const n = Number(typeof kobo === 'bigint' ? kobo : BigInt(kobo)) / 100;
   if (Math.abs(n) >= 1_000_000_000) return `₦${(n / 1_000_000_000).toFixed(2)}bn`;
   if (Math.abs(n) >= 1_000_000) return `₦${(n / 1_000_000).toFixed(2)}m`;
-  if (Math.abs(n) >= 100_000) return `₦${(n / 1_000).toFixed(1)}k`;
+  if (Math.abs(n) >= 10_000) return `₦${(n / 1_000).toFixed(1)}k`;
   return naira(kobo);
 }
 

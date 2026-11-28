@@ -11,6 +11,7 @@ import { OrderPage } from './OrderPage';
 import { OrdersPage } from './OrdersPage';
 import { ProductPage } from './ProductPage';
 import { ReorderPage } from './ReorderPage';
+import { SalePage, SalesPage } from './SalesPage';
 import { useRoute } from './router';
 import { StockPage } from './StockPage';
 import { SuppliersPage } from './SuppliersPage';
@@ -37,6 +38,8 @@ export function App() {
   else if (section === 'orders' && id === 'new') page = <NewOrderPage user={user} />;
   else if (section === 'orders' && id) page = <OrderPage key={id} user={user} orderId={id} />;
   else if (section === 'orders') page = <OrdersPage key={query.toString()} user={user} initialStatus={query.get('status')} supplierId={query.get('supplier')} />;
+  else if (section === 'sales' && id) page = <SalePage key={id} saleId={id} />;
+  else if (section === 'sales') page = <SalesPage key={query.toString()} user={user} initialLocation={query.get('location')} />;
   else if (section === 'reorder') page = <ReorderPage user={user} />;
   else if (section === 'suppliers') page = <SuppliersPage user={user} />;
   else page = <DashboardPage />;

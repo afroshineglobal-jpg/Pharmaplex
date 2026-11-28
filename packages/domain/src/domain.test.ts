@@ -50,3 +50,19 @@ describe('reorder suggestion', () => {
     expect(suggestReorderPacks({ onHand: 0, onOrder: 0, reorderLevel: 0, packSize: 24 })).toBe(0);
   });
 });
+
+import { LooseUnitsNotAllowedError, priceLine } from './pricing.js';
+
+describe('sale pricing', () => {
+  const coartem = { packSize: 24, packPriceKobo: 450000n, packCostKobo: 324000n, sellLooseUnits: true, vatExempt: true };
+  it('charges whole packs at the pack price and loose units at a rounded-up share', () => {
+    // 1 pack + 6 tablets: 4,500.00 + 6 x 187.50
+    expect(priceLine({ ...coartem, quantity: 30 })).toMatchObject({ packs: 1, loose: 6, amountKobo: 562500n, vatKobo: 0n, costKobo: 405000n });
+    // 7 x ceil(450000/24 = 18750) on a pack that does not divide evenly
+    expect(priceLine({ ...coartem, packPriceKobo: 100000n, quantity: 7 }).amountKobo).toBe(7n * 4167n);
+  });
+  it('adds VAT for products that are not exempt and refuses loose units when not allowed', () => {
+    expect(priceLine({ ...coartem, quantity: 24, vatExempt: false }).vatKobo).toBe(33750n);
+    expect(() => priceLine({ ...coartem, quantity: 5, sellLooseUnits: false })).toThrow(LooseUnitsNotAllowedError);
+  });
+});
