@@ -279,7 +279,7 @@ describe('discount codes and points', () => {
 
 describe('demo data', () => {
   it('loads customers, points, codes and a prescription on file once', async () => {
-    await seedDemo(prisma, 'Test@2026!');
+    await seedDemo(prisma, 'Demo@2026!');
     await seedDemoStock(prisma);
     expect(['created', 'exists']).toContain(await seedDemoLoyalty(prisma));
     expect(await seedDemoLoyalty(prisma)).toBe('exists');
