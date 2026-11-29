@@ -1,0 +1,19 @@
+# Generated and vendored files
+node_modules
+dist
+build
+coverage
+.turbo
+pnpm-lock.yaml
+**/src/generated
+apps/api/prisma/migrations
+
+# Existing MVP source: formatted when each file moves into the P0 module
+# layout (ADR 0006), so this step does not rewrite every file at once.
+apps/api/src
+apps/web/src
+packages/domain/src
+packages/contracts/src
+deploy
+ops
+docs/*.docx

@@ -140,7 +140,7 @@ export async function readSpreadsheet(file: File): Promise<Record<string, string
     const { readSheet } = await import('read-excel-file/browser');
     grid = (await readSheet(file)) as unknown[][];
   } else {
-    grid = (await file.text()).replace(/^﻿/, '').split(/\r?\n/).map(splitCsv);
+    grid = (await file.text()).replace(/^\uFEFF/, '').split(/\r?\n/).map(splitCsv);
   }
   const rows = grid.map((r) => r.map(cell)).filter((r) => r.some((v) => v));
   const [header, ...body] = rows;

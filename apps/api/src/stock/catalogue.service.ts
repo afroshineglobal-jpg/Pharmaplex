@@ -172,7 +172,7 @@ export class CatalogueService {
 
         // Which product: an existing one by SKU, barcode or name; else one made earlier in this file; else a new one.
         const sku = r.sku?.toUpperCase();
-        let ref: Ref | null = null;
+        let ref: Ref | null;
         const hit = (sku && bySku.get(sku)) || (r.barcode && byBarcode.get(r.barcode)) || (!sku && !r.barcode && r.name && byName.get(r.name.toLowerCase()));
         if (hit) ref = { existing: hit };
         else {

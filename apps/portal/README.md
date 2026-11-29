@@ -5,4 +5,4 @@ React storefront for customers and B2B buyers, served at
 the commerce phases.
 
 Controlled products are never listed or sold here (frozen rule).
-See *PharmaPlex implementation architecture*, section 3.
+See _PharmaPlex implementation architecture_, section 3.

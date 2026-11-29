@@ -2,7 +2,9 @@
   "name": "pharmaplex",
   "private": true,
   "packageManager": "pnpm@10.28.0",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "build": "pnpm -r --filter './packages/*' build && pnpm -r --filter './apps/*' build",
     "typecheck": "pnpm -r typecheck",
@@ -10,6 +12,16 @@
     "dev:api": "pnpm --filter @pharmaplex/api dev",
     "dev:web": "pnpm --filter @pharmaplex/web dev",
     "db:migrate": "pnpm --filter @pharmaplex/api db:migrate",
-    "db:seed": "pnpm --filter @pharmaplex/api db:seed"
+    "db:seed": "pnpm --filter @pharmaplex/api db:seed",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "@pharmaplex/config": "workspace:*",
+    "eslint": "10.16.0",
+    "prettier": "3.10.1",
+    "typescript": "~5.9.3"
   }
 }

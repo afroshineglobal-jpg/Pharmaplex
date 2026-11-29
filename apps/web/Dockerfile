@@ -7,6 +7,7 @@ COPY apps/web/package.json apps/web/
 COPY packages/contracts/package.json packages/contracts/
 COPY packages/domain/package.json packages/domain/
 RUN pnpm install --frozen-lockfile --filter "@pharmaplex/web..."
+COPY packages/config/tsconfig packages/config/tsconfig
 COPY packages/contracts packages/contracts
 COPY packages/domain packages/domain
 COPY apps/web apps/web

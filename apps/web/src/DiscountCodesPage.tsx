@@ -184,7 +184,7 @@ const CSV_TEMPLATE = 'code,description,type,value,max_discount,min_spend,starts,
 
 /** Read a codes CSV into requests, or the first problem found with its row number. */
 export function parseCodesCsv(text: string): { codes: CreateDiscountCodeRequest[] } | { problem: string } {
-  const lines = text.replace(/^﻿/, '').split(/\r?\n/).filter((l) => l.trim());
+  const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/).filter((l) => l.trim());
   if (lines.length < 2) return { problem: 'The file has no codes under the header row' };
   const header = splitCsv(lines[0]!.toLowerCase());
   const col = (name: string) => header.indexOf(name);
