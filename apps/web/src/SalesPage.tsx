@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { SaleDto, SaleSummaryDto, SessionUser } from '@pharmaplex/contracts';
 import { api, useLiveEvents } from './api';
+import { displayPhone } from '@pharmaplex/domain';
 import { formatDate, formatDateTime, naira, packs } from './format';
 import { go } from './router';
 import { useLocations } from './StockPage';
@@ -69,6 +70,9 @@ export function SalePage({ saleId }: { saleId: string }) {
         subtitle={`${s.locationName} · ${formatDateTime(s.soldAt)} · ${s.cashierName}`}
         actions={<button className={secondaryBtn} onClick={() => window.print()}>Print receipt</button>}
       />
+      {s.customer && (
+        <p className="text-sm">Customer: <a href={`#/customers/${s.customer.id}`} className="font-medium text-teal-700 hover:underline">{s.customer.fullName}</a> <span className="text-slate-500">· {displayPhone(s.customer.phone)}{s.pointsEarned ? ` · earned ${s.pointsEarned} points` : ''}</span></p>
+      )}
       {s.madeOffline && <p className="rounded-md bg-violet-50 px-3 py-2 text-sm text-violet-800 print:hidden">Rung up while the till was offline, and sent when it reconnected.</p>}
       {s.source === 'IMPORT' && <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">Imported from the earlier system, so there is no batch detail for this sale.</p>}
       <Card>
@@ -78,15 +82,18 @@ export function SalePage({ saleId }: { saleId: string }) {
               <div>
                 <a href={`#/stock/${l.productId}`} className="font-medium hover:text-teal-700">{l.productName}</a>
                 <div className="text-xs text-slate-500">
+                  {l.prescriptionId && <Badge tone="red">℞ prescription on file</Badge>}{' '}
                   {packs(l.quantity, l.packSize, l.unitName)}
                   {l.batchId && <> · batch <a href={`#/batch/${l.batchId}`} className="font-mono text-teal-700 hover:underline">{l.batchNumber}</a>, expires {formatDate(l.expiryDate!)}</>}
                 </div>
               </div>
-              <div className="text-right font-medium">{naira((BigInt(l.amountKobo) + BigInt(l.vatKobo)).toString())}</div>
+              <div className="text-right font-medium">{naira((BigInt(l.amountKobo) + BigInt(l.discountKobo) + BigInt(l.vatKobo)).toString())}</div>
             </li>
           ))}
         </ul>
         <dl className="space-y-1 border-t border-slate-200 px-4 py-3 text-sm">
+          {BigInt(s.discountKobo) > 0n && <div className="flex justify-between text-fuchsia-700"><dt>Code {s.discountCode}</dt><dd>−{naira(s.discountKobo)}</dd></div>}
+          {BigInt(s.pointsKobo) > 0n && <div className="flex justify-between text-teal-700"><dt>{s.pointsRedeemed} points</dt><dd>−{naira(s.pointsKobo)}</dd></div>}
           <div className="flex justify-between"><dt className="text-slate-500">Subtotal</dt><dd>{naira(s.subtotalKobo)}</dd></div>
           <div className="flex justify-between"><dt className="text-slate-500">VAT 7.5%</dt><dd>{naira(s.vatKobo)}</dd></div>
           <div className="flex justify-between text-base font-semibold"><dt>Total</dt><dd>{naira(s.totalKobo)}</dd></div>

@@ -3,6 +3,8 @@ import type { SessionUser } from '@pharmaplex/contracts';
 import { api, getToken, NetworkError, setToken } from './api';
 import { cachedUser, rememberUser } from './offline/session';
 import { BatchPage } from './BatchPage';
+import { CustomerPage, CustomersPage } from './CustomersPage';
+import { DiscountCodesPage } from './DiscountCodesPage';
 import { DashboardPage } from './DashboardPage';
 import { ExpiringPage } from './ExpiringPage';
 import { Layout } from './Layout';
@@ -59,6 +61,9 @@ export function App() {
   else if (section === 'reorder') page = <ReorderPage user={user} />;
   else if (section === 'suppliers') page = <SuppliersPage user={user} />;
   else if (section === 'investor') page = <InvestorPage />;
+  else if (section === 'customers' && id) page = <CustomerPage key={id} user={user} customerId={id} />;
+  else if (section === 'customers') page = <CustomersPage user={user} />;
+  else if (section === 'codes') page = <DiscountCodesPage user={user} />;
   else if (section === 'shelves' && id) page = <ShelfPage key={id} shelfId={id} />;
   else if (section === 'shelves') page = <ShelvesPage key={query.get('location') ?? ''} user={user} initialLocation={query.get('location')} />;
   else page = <DashboardPage />;

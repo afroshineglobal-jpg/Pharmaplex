@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { SaleDto, SessionUser, ShiftDto, TillProductDto } from '@pharmaplex/contracts';
+import type { PharmacistDto, SaleDto, SessionUser, ShiftDto, TillLoyaltyDto, TillProductDto } from '@pharmaplex/contracts';
 import { api, isTemporary } from '../api';
-import { Outbox, type OutboxEntry } from './outbox';
+import { Outbox, type OutboxEntry, type PendingPrescription } from './outbox';
 import { deviceStore } from './store';
 
 const scope = (user: SessionUser) => `${user.tenant.id}:${user.id}`;
@@ -13,7 +13,19 @@ export const tillCache = {
     deviceStore.set(`till-products:${scope(user)}:${locationId}`, rows),
   shift: (user: SessionUser) => deviceStore.get<ShiftDto | null>(`shift:${scope(user)}`),
   saveShift: (user: SessionUser, shift: ShiftDto | null) => deviceStore.set(`shift:${scope(user)}`, shift),
+  loyalty: (user: SessionUser, locationId: string) => deviceStore.get<TillLoyaltyDto>(`till-loyalty:${scope(user)}:${locationId}`),
+  saveLoyalty: (user: SessionUser, locationId: string, l: TillLoyaltyDto) => deviceStore.set(`till-loyalty:${scope(user)}:${locationId}`, l),
+  pharmacists: (user: SessionUser) => deviceStore.get<PharmacistDto[]>(`pharmacists:${scope(user)}`),
+  savePharmacists: (user: SessionUser, rows: PharmacistDto[]) => deviceStore.set(`pharmacists:${scope(user)}`, rows),
 };
+
+/** Send prescriptions checked at the till: the record first, then its file. Both are safe to send again. */
+export async function sendPrescriptions(list: PendingPrescription[]) {
+  for (const rx of list) {
+    await api.createPrescription(rx.request);
+    if (rx.file) await api.uploadPrescriptionFile(rx.request.id, rx.file);
+  }
+}
 
 const boxes = new Map<string, Outbox>();
 /** The unsent sales of the person signed in, one outbox per person on this device. */
@@ -37,7 +49,10 @@ export function useTillSync(user: SessionUser, onSent: (sales: SaleDto[]) => voi
   const [online, setOnline] = useState(() => (typeof navigator === 'undefined' ? true : navigator.onLine));
 
   const syncNow = useCallback(async () => {
-    const r = await box.sync((req) => api.createSale(req), (e) => (isTemporary(e) ? 'retry-later' : 'refused'));
+    const r = await box.sync(
+      async (entry) => { await sendPrescriptions(entry.prescriptions ?? []); return api.createSale(entry.request); },
+      (e) => (isTemporary(e) ? 'retry-later' : 'refused'),
+    );
     setOnline(!r.stopped && navigator.onLine);
     if (r.sent.length) onSent(r.sent);
     return r;

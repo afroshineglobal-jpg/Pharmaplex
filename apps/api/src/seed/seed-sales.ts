@@ -1,4 +1,4 @@
-import { priceLine } from '@pharmaplex/domain';
+import { DEFAULT_LOYALTY, pointsEarned, priceLine } from '@pharmaplex/domain';
 import { randomUUID } from 'node:crypto';
 import type { AuthContext } from '../auth/auth.types';
 import { EventsService } from '../events/events.service';
@@ -58,10 +58,11 @@ export async function seedDemoSales(prisma: PrismaService, now = new Date()): Pr
         data: { tenantId: tenant.id, email: lekkiEmail, fullName: 'Blessing Udo', role: 'CASHIER', locationId: lekki.id, passwordHash: ikejaCashier.passwordHash },
       });
     const products = await tx.product.findMany({ where: { active: true }, orderBy: { sku: 'asc' } });
-    return { ikeja, lekki, ikejaCashier, lekkiCashier, products };
+    const customers = await tx.customer.findMany({ orderBy: { phone: 'asc' } });
+    return { ikeja, lekki, ikejaCashier, lekkiCashier, products, customers };
   });
   if (!setup) return 'exists';
-  const { ikeja, lekki, ikejaCashier, lekkiCashier, products } = setup;
+  const { ikeja, lekki, ikejaCashier, lekkiCashier, products, customers } = setup;
 
   // Weighted product picker.
   const weights = products.map((p) => CATEGORY_WEIGHT[p.category] ?? 1);
@@ -93,6 +94,7 @@ export async function seedDemoSales(prisma: PrismaService, now = new Date()): Pr
   const sales: object[] = [];
   const lines: object[] = [];
   const payments: object[] = [];
+  const points: object[] = [];
   const counters = new Map<string, number>();
   for (let d = HISTORY_DAYS; d >= 1; d--) {
     const date = addDays(today, -d);
@@ -122,7 +124,14 @@ export async function seedDemoSales(prisma: PrismaService, now = new Date()): Pr
         const total = subtotal + vat;
         const pay = pickPayment(total);
         const paid = pay.reduce((t, p) => t + p.amountKobo, 0n);
+        // About one sale in sixteen is to a regular who gave their phone number, and earned points.
+        const customer = customers.length && random() < 0.06 ? customers[Math.floor(random() * customers.length)]! : null;
+        const earned = customer ? pointsEarned(total, DEFAULT_LOYALTY) : 0;
+        if (customer && earned) {
+          points.push({ tenantId: tenant.id, customerId: customer.id, saleId, kind: 'EARN', points: earned, note: `Earned on sale ${prefix}-${String(n).padStart(6, '0')}`, createdById: b.cashier.id, createdAt: lagosTime(date, minute) });
+        }
         sales.push({
+          customerId: customer?.id ?? null, pointsEarned: earned,
           id: saleId, tenantId: tenant.id, number: `${prefix}-${String(n).padStart(6, '0')}`, locationId: b.location.id,
           cashierId: b.cashier.id, source: 'IMPORT', subtotalKobo: subtotal, vatKobo: vat, totalKobo: total, costKobo: cost,
           changeKobo: paid - total, soldAt: lagosTime(date, minute),
@@ -136,6 +145,7 @@ export async function seedDemoSales(prisma: PrismaService, now = new Date()): Pr
     for (let i = 0; i < sales.length; i += CHUNK) await tx.sale.createMany({ data: sales.slice(i, i + CHUNK) as never });
     for (let i = 0; i < lines.length; i += CHUNK) await tx.saleLine.createMany({ data: lines.slice(i, i + CHUNK) as never });
     for (let i = 0; i < payments.length; i += CHUNK) await tx.salePayment.createMany({ data: payments.slice(i, i + CHUNK) as never });
+    for (let i = 0; i < points.length; i += CHUNK) await tx.loyaltyEntry.createMany({ data: points.slice(i, i + CHUNK) as never });
   }, { timeout: 120_000 });
 
   // ---- 2. Today, through the till ----
@@ -158,7 +168,8 @@ export async function seedDemoSales(prisma: PrismaService, now = new Date()): Pr
       const lineCount = random() < 0.6 ? 1 : 2;
       while (items.size < lineCount) {
         const p = pickProduct();
-        items.set(p.id, pickQuantity(p));
+        // Prescription-only items need a prescription on file; the demo's morning sales are over-the-counter.
+        if (!p.prescriptionOnly) items.set(p.id, pickQuantity(p));
       }
       const priced = [...items].map(([id, quantity]) => priceLine({ quantity, ...products.find((p) => p.id === id)! }));
       const total = priced.reduce((t, x) => t + x.amountKobo + x.vatKobo, 0n);

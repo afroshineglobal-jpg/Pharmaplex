@@ -46,6 +46,26 @@ enum SaleSource {
   IMPORT
 }
 
+/// PERCENT takes a share off; FIXED takes a naira amount off.
+enum DiscountKind {
+  PERCENT
+  FIXED
+}
+
+/// UPLOAD: a prescription image or PDF is on file.
+/// OVERRIDE: a pharmacist allowed the sale without one, and wrote why.
+enum PrescriptionKind {
+  UPLOAD
+  OVERRIDE
+}
+
+/// EARN on a sale, REDEEM spent on a sale, ADJUST by the owner.
+enum LoyaltyEntryKind {
+  EARN
+  REDEEM
+  ADJUST
+}
+
 enum PurchaseOrderStatus {
   DRAFT
   SENT
@@ -81,6 +101,13 @@ model Tenant {
   shifts             Shift[]
   shelves            Shelf[]
   placements         ProductPlacement[]
+  customers          Customer[]
+  loyaltySettings    LoyaltySettings?
+  loyaltyEntries     LoyaltyEntry[]
+  prescriptions      Prescription[]
+  prescriptionFiles  PrescriptionFile[]
+  discountCodes      DiscountCode[]
+  discountUses       DiscountRedemption[]
 
   @@map("tenants")
 }
@@ -105,6 +132,8 @@ model Location {
   shifts         Shift[]
   shelves        Shelf[]
   placements     ProductPlacement[]
+  customers      Customer[]
+  prescriptions  Prescription[]
 
   @@unique([tenantId, name])
   @@index([tenantId])
@@ -130,6 +159,10 @@ model User {
   goodsReceipts  GoodsReceipt[]
   sales          Sale[]
   shifts         Shift[]
+  loyaltyEntries LoyaltyEntry[]
+  approvedRx     Prescription[]  @relation("RxApprovedBy")
+  recordedRx     Prescription[]  @relation("RxRecordedBy")
+  discountCodes  DiscountCode[]
 
   @@unique([tenantId, email])
   @@index([tenantId])
@@ -377,62 +410,79 @@ model GoodsReceiptLine {
 /// A completed sale at one location. The id can be made by the till, so a
 /// sale sent twice (for example after the network drops) is stored once.
 model Sale {
-  id           String     @id @db.Uuid
-  tenantId     String     @map("tenant_id") @db.Uuid
+  id             String     @id @db.Uuid
+  tenantId       String     @map("tenant_id") @db.Uuid
   /// Receipt number, per tenant: IKJ-000123
-  number       String
-  locationId   String     @map("location_id") @db.Uuid
-  cashierId    String     @map("cashier_id") @db.Uuid
-  source       SaleSource @default(POS)
+  number         String
+  locationId     String     @map("location_id") @db.Uuid
+  cashierId      String     @map("cashier_id") @db.Uuid
+  source         SaleSource @default(POS)
   /// Before VAT, in kobo
-  subtotalKobo BigInt     @map("subtotal_kobo")
-  vatKobo      BigInt     @map("vat_kobo")
-  totalKobo    BigInt     @map("total_kobo")
+  subtotalKobo   BigInt     @map("subtotal_kobo")
+  vatKobo        BigInt     @map("vat_kobo")
+  totalKobo      BigInt     @map("total_kobo")
   /// Cost of the goods sold, in kobo, for gross margin
-  costKobo     BigInt     @map("cost_kobo")
+  costKobo       BigInt     @map("cost_kobo")
   /// Cash handed back to the customer
-  changeKobo   BigInt     @default(0) @map("change_kobo")
+  changeKobo     BigInt     @default(0) @map("change_kobo")
   /// When the sale happened at the till (may be before it reached the server)
-  soldAt       DateTime   @map("sold_at") @db.Timestamptz(3)
+  soldAt         DateTime   @map("sold_at") @db.Timestamptz(3)
   /// The cashier's shift the sale was made in
-  shiftId      String?    @map("shift_id") @db.Uuid
+  shiftId        String?    @map("shift_id") @db.Uuid
   /// Rung up while the till had no connection, and sent later
-  madeOffline  Boolean    @default(false) @map("made_offline")
+  madeOffline    Boolean    @default(false) @map("made_offline")
+  /// Who bought, by phone number; null for a walk-in
+  customerId     String?    @map("customer_id") @db.Uuid
+  /// Taken off by a discount code, before VAT, in kobo
+  discountKobo   BigInt     @default(0) @map("discount_kobo")
+  /// Paid with loyalty points, before VAT, in kobo
+  pointsKobo     BigInt     @default(0) @map("points_kobo")
+  pointsRedeemed Int        @default(0) @map("points_redeemed")
+  pointsEarned   Int        @default(0) @map("points_earned")
   /// When the server stored it
-  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdAt      DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  tenant   Tenant        @relation(fields: [tenantId], references: [id])
-  location Location      @relation(fields: [locationId], references: [id])
-  cashier  User          @relation(fields: [cashierId], references: [id])
-  shift    Shift?        @relation(fields: [shiftId], references: [id])
+  tenant   Tenant              @relation(fields: [tenantId], references: [id])
+  location Location            @relation(fields: [locationId], references: [id])
+  cashier  User                @relation(fields: [cashierId], references: [id])
+  shift    Shift?              @relation(fields: [shiftId], references: [id])
+  customer Customer?           @relation(fields: [customerId], references: [id])
   lines    SaleLine[]
   payments SalePayment[]
+  loyalty  LoyaltyEntry[]
+  discount DiscountRedemption?
 
   @@unique([tenantId, number])
   @@index([tenantId, soldAt])
   @@index([tenantId, locationId, soldAt])
+  @@index([customerId, soldAt])
   @@map("sales")
 }
 
 /// One product (and, for till sales, one batch) on a sale.
 model SaleLine {
-  id         String  @id @default(uuid(7)) @db.Uuid
-  tenantId   String  @map("tenant_id") @db.Uuid
-  saleId     String  @map("sale_id") @db.Uuid
-  productId  String  @map("product_id") @db.Uuid
+  id             String  @id @default(uuid(7)) @db.Uuid
+  tenantId       String  @map("tenant_id") @db.Uuid
+  saleId         String  @map("sale_id") @db.Uuid
+  productId      String  @map("product_id") @db.Uuid
   /// Null for imported history
-  batchId    String? @map("batch_id") @db.Uuid
+  batchId        String? @map("batch_id") @db.Uuid
   /// Base units sold
-  quantity   Int
+  quantity       Int
   /// Before VAT, in kobo
-  amountKobo BigInt  @map("amount_kobo")
-  vatKobo    BigInt  @map("vat_kobo")
-  costKobo   BigInt  @map("cost_kobo")
+  amountKobo     BigInt  @map("amount_kobo")
+  vatKobo        BigInt  @map("vat_kobo")
+  costKobo       BigInt  @map("cost_kobo")
+  /// Discount code and points taken off this line, before VAT (amountKobo is after them)
+  discountKobo   BigInt  @default(0) @map("discount_kobo")
+  /// The prescription a prescription-only line was sold against
+  prescriptionId String? @map("prescription_id") @db.Uuid
 
-  tenant  Tenant  @relation(fields: [tenantId], references: [id])
-  sale    Sale    @relation(fields: [saleId], references: [id])
-  product Product @relation(fields: [productId], references: [id])
-  batch   Batch?  @relation(fields: [batchId], references: [id])
+  tenant       Tenant        @relation(fields: [tenantId], references: [id])
+  sale         Sale          @relation(fields: [saleId], references: [id])
+  product      Product       @relation(fields: [productId], references: [id])
+  batch        Batch?        @relation(fields: [batchId], references: [id])
+  prescription Prescription? @relation(fields: [prescriptionId], references: [id])
 
   @@index([tenantId, productId])
   @@index([saleId])
@@ -516,4 +566,173 @@ model ProductPlacement {
   @@id([productId, locationId])
   @@index([tenantId, shelfId])
   @@map("product_placements")
+}
+
+/// A customer, known by phone number across every branch of the chain.
+model Customer {
+  id              String   @id @default(uuid(7)) @db.Uuid
+  tenantId        String   @map("tenant_id") @db.Uuid
+  /// International format: +2348031234567
+  phone           String
+  fullName        String   @map("full_name")
+  email           String?
+  /// Branch where they first bought
+  firstLocationId String?  @map("first_location_id") @db.Uuid
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant         Tenant               @relation(fields: [tenantId], references: [id])
+  firstLocation  Location?            @relation(fields: [firstLocationId], references: [id])
+  sales          Sale[]
+  loyaltyEntries LoyaltyEntry[]
+  prescriptions  Prescription[]
+  discountUses   DiscountRedemption[]
+
+  @@unique([tenantId, phone])
+  @@index([tenantId, fullName])
+  @@map("customers")
+}
+
+/// The owner's loyalty rules. No row means the defaults.
+model LoyaltySettings {
+  tenantId                  String   @id @map("tenant_id") @db.Uuid
+  /// One point for every this much paid (default ₦100)
+  earnEveryKobo             BigInt   @default(10000) @map("earn_every_kobo")
+  /// What one point is worth when spent (default ₦1)
+  pointValueKobo            BigInt   @default(100) @map("point_value_kobo")
+  minRedeemPoints           Int      @default(500) @map("min_redeem_points")
+  /// Prescription-only items earn points and take discount codes
+  prescriptionItemsEligible Boolean  @default(true) @map("prescription_items_eligible")
+  updatedAt                 DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@map("loyalty_settings")
+}
+
+/// The points ledger: one row per change to a customer's points. Never updated or deleted.
+model LoyaltyEntry {
+  id          String           @id @default(uuid(7)) @db.Uuid
+  tenantId    String           @map("tenant_id") @db.Uuid
+  customerId  String           @map("customer_id") @db.Uuid
+  saleId      String?          @map("sale_id") @db.Uuid
+  kind        LoyaltyEntryKind
+  /// Signed: positive earned, negative spent
+  points      Int
+  note        String?
+  createdById String           @map("created_by_id") @db.Uuid
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant    Tenant   @relation(fields: [tenantId], references: [id])
+  customer  Customer @relation(fields: [customerId], references: [id])
+  sale      Sale?    @relation(fields: [saleId], references: [id])
+  createdBy User     @relation(fields: [createdById], references: [id])
+
+  @@index([tenantId, customerId, createdAt])
+  @@index([saleId])
+  @@map("loyalty_entries")
+}
+
+/// A prescription on file for a customer, checked by a pharmacist. The id can
+/// be made by the till, so one sent twice is stored once.
+model Prescription {
+  id             String           @id @db.Uuid
+  tenantId       String           @map("tenant_id") @db.Uuid
+  customerId     String           @map("customer_id") @db.Uuid
+  locationId     String           @map("location_id") @db.Uuid
+  kind           PrescriptionKind
+  prescriber     String?
+  /// Hospital or clinic
+  facility       String?
+  issuedOn       DateTime?        @map("issued_on") @db.Date
+  /// Last day it can be used for these products
+  validUntil     DateTime         @map("valid_until") @db.Date
+  /// Products it covers
+  productIds     String[]         @map("product_ids") @db.Uuid
+  /// Why a pharmacist allowed a sale without one
+  overrideReason String?          @map("override_reason")
+  approvedById   String           @map("approved_by_id") @db.Uuid
+  recordedById   String           @map("recorded_by_id") @db.Uuid
+  fileMime       String?          @map("file_mime")
+  fileSize       Int?             @map("file_size")
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant     Tenant            @relation(fields: [tenantId], references: [id])
+  customer   Customer          @relation(fields: [customerId], references: [id])
+  location   Location          @relation(fields: [locationId], references: [id])
+  approvedBy User              @relation("RxApprovedBy", fields: [approvedById], references: [id])
+  recordedBy User              @relation("RxRecordedBy", fields: [recordedById], references: [id])
+  file       PrescriptionFile?
+  saleLines  SaleLine[]
+
+  @@index([tenantId, customerId, validUntil])
+  @@map("prescriptions")
+}
+
+/// The image or PDF of a prescription, kept apart so lists never load it.
+model PrescriptionFile {
+  prescriptionId String   @id @map("prescription_id") @db.Uuid
+  tenantId       String   @map("tenant_id") @db.Uuid
+  mime           String
+  data           Bytes
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant       Tenant       @relation(fields: [tenantId], references: [id])
+  prescription Prescription @relation(fields: [prescriptionId], references: [id])
+
+  @@map("prescription_files")
+}
+
+/// A discount code the owner made. Typed at the till or scanned from its QR code.
+model DiscountCode {
+  id                 String       @id @default(uuid(7)) @db.Uuid
+  tenantId           String       @map("tenant_id") @db.Uuid
+  /// Upper case: SAVE10
+  code               String
+  description        String?
+  kind               DiscountKind
+  /// For PERCENT: 1000 = 10%
+  percentBps         Int?         @map("percent_bps")
+  /// For FIXED: naira off, in kobo
+  amountKobo         BigInt?      @map("amount_kobo")
+  /// Most a PERCENT code takes off one sale
+  maxDiscountKobo    BigInt?      @map("max_discount_kobo")
+  /// Least the eligible items must come to, before VAT
+  minSpendKobo       BigInt       @default(0) @map("min_spend_kobo")
+  startsOn           DateTime?    @map("starts_on") @db.Date
+  endsOn             DateTime?    @map("ends_on") @db.Date
+  maxUses            Int?         @map("max_uses")
+  maxUsesPerCustomer Int?         @map("max_uses_per_customer")
+  /// Empty: every branch
+  locationIds        String[]     @map("location_ids") @db.Uuid
+  /// Empty: the whole basket
+  productIds         String[]     @map("product_ids") @db.Uuid
+  active             Boolean      @default(true)
+  createdById        String       @map("created_by_id") @db.Uuid
+  createdAt          DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant    Tenant               @relation(fields: [tenantId], references: [id])
+  createdBy User                 @relation(fields: [createdById], references: [id])
+  uses      DiscountRedemption[]
+
+  @@unique([tenantId, code])
+  @@map("discount_codes")
+}
+
+/// One use of a discount code on a sale.
+model DiscountRedemption {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  tenantId     String   @map("tenant_id") @db.Uuid
+  codeId       String   @map("code_id") @db.Uuid
+  saleId       String   @unique @map("sale_id") @db.Uuid
+  customerId   String?  @map("customer_id") @db.Uuid
+  discountKobo BigInt   @map("discount_kobo")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant   Tenant       @relation(fields: [tenantId], references: [id])
+  code     DiscountCode @relation(fields: [codeId], references: [id])
+  sale     Sale         @relation(fields: [saleId], references: [id])
+  customer Customer?    @relation(fields: [customerId], references: [id])
+
+  @@index([codeId, customerId])
+  @@map("discount_redemptions")
 }

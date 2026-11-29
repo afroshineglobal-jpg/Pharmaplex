@@ -20,13 +20,17 @@ const COST_PERCENT: Record<string, number> = {
 };
 
 const INVESTOR = { email: 'investor', fullName: 'Kemi Adeyemi', role: 'INVESTOR' as const, locationId: null };
+const LEKKI_PHARMACIST = { email: 'pharmacist.lekki', fullName: 'Chioma Nwankwo', role: 'PHARMACIST' as const };
 
-/** Demos made before the investor seat existed get it on the next start. */
+/** Demos made before the investor seat and the Lekki pharmacist existed get them on the next start. */
 async function ensureDemoInvestor(prisma: PrismaService, tenantId: string, password: string) {
-  const email = `${INVESTOR.email}@${DEMO_EMAIL_DOMAIN}`;
   await prisma.withTenant(tenantId, async (tx) => {
-    if (await tx.user.findUnique({ where: { tenantId_email: { tenantId, email } } })) return;
-    await tx.user.create({ data: { ...INVESTOR, tenantId, email, passwordHash: await argon2.hash(password) } });
+    const lekki = await tx.location.findFirst({ where: { name: { startsWith: 'Lekki' } } });
+    for (const u of [INVESTOR, { ...LEKKI_PHARMACIST, locationId: lekki?.id ?? null }]) {
+      const email = `${u.email}@${DEMO_EMAIL_DOMAIN}`;
+      if (await tx.user.findUnique({ where: { tenantId_email: { tenantId, email } } })) continue;
+      await tx.user.create({ data: { ...u, tenantId, email, passwordHash: await argon2.hash(password) } });
+    }
   });
 }
 
@@ -62,6 +66,7 @@ export async function seedDemo(prisma: PrismaService, password: string): Promise
       { email: 'store', fullName: 'Ibrahim Musa', role: 'STOREKEEPER' as const, locationId: warehouse.id },
       { email: 'cashier', fullName: 'Grace Eze', role: 'CASHIER' as const, locationId: ikeja.id },
       { email: 'cashier.lekki', fullName: 'Blessing Udo', role: 'CASHIER' as const, locationId: lekki.id },
+      { ...LEKKI_PHARMACIST, locationId: lekki.id },
       INVESTOR,
     ];
     await tx.user.createMany({
