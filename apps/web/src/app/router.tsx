@@ -1,0 +1,87 @@
+import { QueryClientProvider } from '@tanstack/react-query';
+import {
+  createHashHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  Outlet,
+  redirect,
+} from '@tanstack/react-router';
+import { App as LegacyApp } from '../App';
+import { DiagnosticsPage } from '../features/diagnostics/diagnostics-page';
+import { AppShell } from '../layout/app-shell';
+import { getToken } from '../api';
+import { queryClient } from './query-client';
+import { useSession } from './session';
+
+/**
+ * Typed routes for the admin app (implementation architecture, section 3).
+ *
+ * - /system/... : new screens inside the AppShell, built from features/.
+ * - everything else: the existing back office and till (src/App.tsx), unchanged,
+ *   with its own sign-in and hash routes (#/stock, #/till, ...).
+ *
+ * Hash history keeps every existing link and bookmark working, and lets the
+ * offline till load from the service worker without server routes.
+ */
+const rootRoute = createRootRoute({
+  component: () => (
+    <QueryClientProvider client={queryClient}>
+      <Outlet />
+    </QueryClientProvider>
+  ),
+});
+
+function SignedInShell() {
+  const session = useSession();
+  if (session.isPending) return <div className="p-6 text-sm text-muted-foreground">Loading…</div>;
+  if (!session.data) {
+    window.location.hash = '#/';
+    return null;
+  }
+  return (
+    <AppShell user={session.data}>
+      <Outlet />
+    </AppShell>
+  );
+}
+
+const systemRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/system',
+  beforeLoad: () => {
+    if (!getToken()) throw redirect({ to: '/' });
+  },
+  component: SignedInShell,
+});
+
+const systemIndexRoute = createRoute({
+  getParentRoute: () => systemRoute,
+  path: '/',
+  beforeLoad: () => {
+    throw redirect({ to: '/system/diagnostics' });
+  },
+});
+
+const diagnosticsRoute = createRoute({
+  getParentRoute: () => systemRoute,
+  path: '/diagnostics',
+  component: DiagnosticsPage,
+});
+
+const legacyIndexRoute = createRoute({ getParentRoute: () => rootRoute, path: '/', component: LegacyApp });
+const legacyRoute = createRoute({ getParentRoute: () => rootRoute, path: '$', component: LegacyApp });
+
+const routeTree = rootRoute.addChildren([
+  systemRoute.addChildren([systemIndexRoute, diagnosticsRoute]),
+  legacyIndexRoute,
+  legacyRoute,
+]);
+
+export const router = createRouter({ routeTree, history: createHashHistory(), defaultPreload: 'intent' });
+
+declare module '@tanstack/react-router' {
+  interface Register {
+    router: typeof router;
+  }
+}

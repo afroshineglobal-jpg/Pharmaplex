@@ -10,8 +10,13 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@pharmaplex/api-client": "workspace:*",
     "@pharmaplex/contracts": "workspace:*",
     "@pharmaplex/domain": "workspace:*",
+    "@pharmaplex/ui": "workspace:*",
+    "@tanstack/react-query": "catalog:",
+    "@tanstack/react-router": "catalog:",
+    "lucide-react": "catalog:",
     "qrcode": "^1.5.4",
     "react": "catalog:",
     "react-dom": "catalog:",

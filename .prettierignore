@@ -13,7 +13,11 @@ apps/api/prisma/migrations
 apps/api/src/*
 !apps/api/src/platform
 !apps/api/src/modules
-apps/web/src
+apps/web/src/*
+!apps/web/src/app
+!apps/web/src/layout
+!apps/web/src/features
+!apps/web/src/main.tsx
 packages/domain/src/*
 !packages/domain/src/aggregate.ts
 !packages/domain/src/aggregate.test.ts

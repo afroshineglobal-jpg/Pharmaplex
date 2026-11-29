@@ -11,14 +11,20 @@ catalog:
   '@nestjs/platform-fastify': 11.2.12
   '@prisma/adapter-pg': 7.10.1
   '@prisma/client': 7.10.1
+  '@radix-ui/react-slot': 1.5.0
   '@swc/core': ^1.15.0
   '@tailwindcss/vite': 4.3.5
+  '@tanstack/react-query': 5.108.4
+  '@tanstack/react-router': 1.170.46
   '@types/node': ^22.19.0
   '@types/pg': ^8.15.6
   '@types/react': ^19.1.0
   '@types/react-dom': ^19.1.0
   '@vitejs/plugin-react': 5.2.0
   argon2: ^0.44.0
+  bullmq: 5.81.6
+  class-variance-authority: 0.7.1
+  clsx: 2.1.1
   eslint: 10.16.0
   eslint-config-prettier: 10.1.9
   eslint-plugin-react-hooks: 7.1.1
@@ -26,7 +32,7 @@ catalog:
   fastify: 5.12.8
   globals: 17.14.0
   ioredis: ^5.8.2
-  bullmq: 5.81.6
+  lucide-react: 1.84.0
   pg: ^8.16.3
   pino: 10.4.0
   prettier: 3.10.1
@@ -35,6 +41,7 @@ catalog:
   react-dom: 19.1.10
   reflect-metadata: ^0.2.2
   rxjs: ^7.8.2
+  tailwind-merge: 3.7.1
   tailwindcss: 4.3.5
   turbo: 2.11.13
   typescript: ~5.9.3
@@ -45,8 +52,6 @@ catalog:
   zod: ^3.25.76
 
 catalogMode: prefer
-
-cleanupUnusedCatalogs: true
 
 linkWorkspacePackages: true
 

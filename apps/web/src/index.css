@@ -1,1 +1,4 @@
 @import 'tailwindcss';
+/* Theme tokens for the Shadcn components in @pharmaplex/ui (variables only; existing pages are unchanged). */
+@import '@pharmaplex/ui/styles.css';
+@source '../../../packages/ui/src';

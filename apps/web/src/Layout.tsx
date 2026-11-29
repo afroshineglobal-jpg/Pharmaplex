@@ -20,11 +20,13 @@ const NAV = [
 ] as const;
 
 const INVESTOR_NAV = ['investor', 'Investor overview'] as const;
+/** New admin screens (src/app, src/features) live under #/system. */
+const SYSTEM_NAV = ['system/diagnostics', 'System'] as const;
 /** What each role sees in the menu. The investor seat only looks. */
 const navFor = (role: SessionUser['role']) =>
   role === 'INVESTOR'
     ? [INVESTOR_NAV, ...NAV.filter(([p]) => ['', 'sales', 'stock', 'shelves', 'expiring'].includes(p))]
-    : role === 'OWNER' ? [...NAV, INVESTOR_NAV]
+    : role === 'OWNER' ? [...NAV, INVESTOR_NAV, SYSTEM_NAV]
       : role === 'STOREKEEPER' ? NAV.filter(([p]) => p !== 'customers' && p !== 'codes')
         : role === 'CASHIER' ? NAV.filter(([p]) => p !== 'codes') : NAV;
 

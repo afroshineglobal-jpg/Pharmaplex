@@ -27,8 +27,8 @@ Smart pharmacy ERP for pharmacy chains, starting in Nigeria. This repo holds the
 | `packages/contracts`  | Zod schemas, DTOs, event payloads, error codes                 | running         |
 | `packages/db`         | Prisma schema, migrations, RLS SQL, seeds, `withTenant()`      | P0              |
 | `packages/platform`   | Shared NestJS infrastructure (CQRS, outbox, queues, storage)   | P0              |
-| `packages/ui`         | Shadcn components and composites                               | P0              |
-| `packages/api-client` | Typed client and TanStack Query hooks                          | P0              |
+| `packages/ui`         | Shadcn components and composites                               | running         |
+| `packages/api-client` | Typed client and TanStack Query hooks                          | running         |
 | `packages/config`     | TypeScript, ESLint, Prettier and Vitest presets                | P0              |
 | `infra/`              | Docker, Nginx templates and server scripts                     | P0 step 10, P0A |
 | `deploy/vps`, `ops/`  | Current server scripts, kept until P0A replaces them           | running         |
@@ -63,6 +63,11 @@ anonymous usage reporting.
 Shared third-party versions are set once, in the `catalog` block of
 `pnpm-workspace.yaml`; packages declare them as `"catalog:"`. Our own packages
 are declared as `"workspace:*"`.
+
+pnpm rewrites `pnpm-workspace.yaml` (sorted, without comments) whenever it adds a
+dependency, so notes about it live here rather than in the file. Prisma Studio, a
+development tool, brings its own copy of React into `apps/api`; it never reaches a
+bundle and is left alone.
 
 | Task                        | How                                                                                                          |
 | --------------------------- | ------------------------------------------------------------------------------------------------------------ |

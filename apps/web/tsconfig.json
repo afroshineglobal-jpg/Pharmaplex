@@ -3,7 +3,9 @@
   "compilerOptions": {
     "paths": {
       "@pharmaplex/contracts": ["../../packages/contracts/src/index.ts"],
-      "@pharmaplex/domain": ["../../packages/domain/src/index.ts"]
+      "@pharmaplex/domain": ["../../packages/domain/src/index.ts"],
+      "@pharmaplex/api-client": ["../../packages/api-client/src/index.ts"],
+      "@pharmaplex/ui": ["../../packages/ui/src/index.ts"]
     }
   },
   "include": ["src", "vite.config.ts"]
