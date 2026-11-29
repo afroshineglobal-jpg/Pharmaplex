@@ -9,7 +9,7 @@
 // It reads files only; it never installs or changes anything.
 
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { join } from 'node:path';
 
 const root = process.cwd();
 const workspaceFile = join(root, 'pnpm-workspace.yaml');
@@ -36,27 +36,27 @@ function catalogNames(yamlText) {
 
 const catalog = catalogNames(readFileSync(workspaceFile, 'utf8'));
 
-const packageFiles = ['package.json'];
+// Paths are kept with forward slashes on every OS (Windows included), so the
+// folder name is read the same way everywhere and messages look the same.
+const packageFiles = [{ file: 'package.json', folder: null }];
 for (const group of ['apps', 'packages']) {
   const dir = join(root, group);
   if (!existsSync(dir)) continue;
-  for (const name of readdirSync(dir)) {
-    const file = join(dir, name, 'package.json');
-    if (existsSync(file)) packageFiles.push(relative(root, file));
+  for (const name of readdirSync(dir).sort()) {
+    if (existsSync(join(dir, name, 'package.json')))
+      packageFiles.push({ file: `${group}/${name}/package.json`, folder: name });
   }
 }
 
 const problems = [];
 const workspaceNames = new Set(
-  packageFiles.map((f) => JSON.parse(readFileSync(join(root, f), 'utf8')).name).filter(Boolean),
+  packageFiles.map(({ file }) => JSON.parse(readFileSync(join(root, file), 'utf8')).name).filter(Boolean),
 );
 
-for (const file of packageFiles) {
+for (const { file, folder } of packageFiles) {
   const pkg = JSON.parse(readFileSync(join(root, file), 'utf8'));
-  const isRoot = file === 'package.json';
 
-  if (!isRoot) {
-    const folder = file.split('/')[1];
+  if (folder !== null) {
     if (pkg.name !== `@pharmaplex/${folder}`) problems.push(`${file}: name should be "@pharmaplex/${folder}"`);
     if (pkg.private !== true) problems.push(`${file}: must be "private": true`);
   }
