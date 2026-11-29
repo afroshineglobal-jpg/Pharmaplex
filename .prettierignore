@@ -20,6 +20,7 @@ packages/domain/src/*
 packages/contracts/src/*
 !packages/contracts/src/api.ts
 !packages/contracts/src/permissions.ts
+!packages/contracts/src/events.ts
 deploy
 ops
 docs/*.docx

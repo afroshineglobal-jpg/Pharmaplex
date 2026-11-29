@@ -18,7 +18,8 @@
     "dev:web": "turbo run dev --filter=@pharmaplex/web",
     "db:migrate": "pnpm --filter @pharmaplex/api db:migrate",
     "db:seed": "pnpm --filter @pharmaplex/api db:seed",
-    "deps:check": "node packages/config/bin/check-workspace.mjs"
+    "deps:check": "node packages/config/bin/check-workspace.mjs",
+    "dev:worker": "turbo run dev --filter=@pharmaplex/worker"
   },
   "devDependencies": {
     "@pharmaplex/config": "workspace:*",

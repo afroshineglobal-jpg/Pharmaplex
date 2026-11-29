@@ -23,8 +23,15 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U pharmaplex"
           --health-interval 5s --health-timeout 5s --health-retries 20
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 5s --health-retries 20
     env:
       DATABASE_URL: postgresql://pharmaplex:pharmaplex@localhost:5432/pharmaplex
+      REDIS_URL: redis://localhost:6379
       TURBO_TELEMETRY_DISABLED: 1
     steps:
       - uses: actions/checkout@v4
@@ -50,8 +57,9 @@ jobs:
         run: pnpm typecheck
       - name: Apply migrations
         run: pnpm --filter @pharmaplex/api exec prisma migrate deploy
+      # One package at a time: the API and worker tests share the CI database and Redis.
       - name: Test
-        run: pnpm test
+        run: pnpm turbo run test --concurrency=1
       - name: Build
         run: pnpm build
 
