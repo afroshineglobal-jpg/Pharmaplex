@@ -345,9 +345,13 @@ export const createSaleSchema = z.object({
     productId: uuid,
     /** Base units (tablets, bottles...) */
     quantity: z.number().int().positive().max(100_000),
-    /** Needed for a prescription-only product */
+    /** Needed for a prescription-only product, unless the cashier bypasses the warning */
     prescriptionId: uuid.optional(),
-  })).min(1, 'Add at least one product').max(100).refine(uniqueProducts, 'Each product can appear only once'),
+    /** Sell a prescription-only product without a prescription on file; the sale keeps the mark */
+    bypassPrescription: z.boolean().optional(),
+    /** Why it was sold without one (optional) */
+    bypassReason: z.string().trim().max(200).optional(),
+  }).refine((l) => !(l.bypassPrescription && l.prescriptionId), 'Attach a prescription or bypass it, not both')).min(1, 'Add at least one product').max(100).refine(uniqueProducts, 'Each product can appear only once'),
   /** Who is buying, by phone number. Leave out for a walk-in. */
   customer: customerRefSchema.optional(),
   /** A discount code typed or scanned at the till */
@@ -396,6 +400,8 @@ export interface SaleDto extends SaleSummaryDto {
     vatKobo: string;
     discountKobo: string;
     prescriptionId: string | null;
+    prescriptionBypassed: boolean;
+    bypassReason: string | null;
   }[];
   payments: { method: PaymentMethod; amountKobo: string; reference: string | null }[];
   /** Before discounts and VAT */
@@ -613,7 +619,10 @@ export interface CustomerLookupDto extends CustomerDto {
 export interface CustomerDetailDto extends CustomerDto {
   firstLocationName: string | null;
   sales: (SaleSummaryDto & {
-    lines: { productId: string; productName: string; quantity: number; unitName: string; packSize: number; batchNumber: string | null; prescriptionOnly: boolean }[];
+    lines: {
+      productId: string; productName: string; quantity: number; unitName: string; packSize: number; batchNumber: string | null;
+      prescriptionOnly: boolean; prescriptionBypassed: boolean; bypassReason: string | null;
+    }[];
     discountKobo: string; pointsKobo: string; pointsEarned: number; pointsRedeemed: number; discountCode: string | null;
   })[];
   prescriptions: PrescriptionDto[];

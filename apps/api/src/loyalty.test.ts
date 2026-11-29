@@ -61,7 +61,7 @@ async function fixture(): Promise<Fixture> {
 const call = (method: 'GET' | 'POST' | 'PUT' | 'PATCH', url: string, tok: string, payload?: object | Buffer, headers: Record<string, string> = {}) =>
   app.inject({ method, url: `/api${url}`, headers: { authorization: `Bearer ${tok}`, ...headers }, payload });
 
-const sale = (f: Fixture, lines: { productId: string; quantity: number; prescriptionId?: string }[], payKobo: number | null, extra: object = {}) => ({
+const sale = (f: Fixture, lines: { productId: string; quantity: number; prescriptionId?: string; bypassPrescription?: boolean; bypassReason?: string }[], payKobo: number | null, extra: object = {}) => ({
   id: randomUUID(), locationId: f.branch, lines, payments: payKobo === null ? [] : [{ method: 'CASH', amountKobo: String(payKobo) }], ...extra,
 });
 
@@ -128,15 +128,18 @@ describe('customers', () => {
 });
 
 describe('prescriptions', () => {
-  it('blocks a prescription-only item until a pharmacist checks a prescription, then sells it', async () => {
+  it('asks for a prescription on a prescription-only item, takes the upload, then sells it', async () => {
     const f = await fixture();
     const line = { productId: f.amoxil, quantity: 10 };
     const customer = { customer: { phone: '08031234567', fullName: 'Ada Obi' } };
-    expect((await call('POST', '/sales', f.cashier, sale(f, [line], 200000, customer))).json().message).toMatch(/needs a prescription checked by a pharmacist/);
+    expect((await call('POST', '/sales', f.cashier, sale(f, [line], 200000, customer))).json().message).toMatch(/needs a prescription: upload it, or choose to sell without one/);
 
-    // A cashier can't check it alone, and a wrong pharmacist password is refused.
-    expect((await call('POST', '/prescriptions', f.cashier, rxBody(f, '08031234567'))).statusCode).toBe(403);
+    // A cashier can upload one on their own; a pharmacist who confirms it needs the right password.
+    const own = await call('POST', '/prescriptions', f.cashier, rxBody(f, '08031234567'));
+    expect(own.json()).toMatchObject({ approvedByName: 'Cashier', recordedByName: 'Cashier' });
     expect((await call('POST', '/prescriptions', f.cashier, rxBody(f, '08031234567', { approval: { pharmacistId: f.pharmacistId, password: 'wrong' } }))).statusCode).toBe(401);
+    // Recording a sale without one is for pharmacists; cashiers bypass at the till instead.
+    expect((await call('POST', '/prescriptions', f.cashier, rxBody(f, '08031234567', { kind: 'OVERRIDE', validUntil: lagosToday(), overrideReason: 'Known patient, repeat' }))).statusCode).toBe(403);
     const body = rxBody(f, '08031234567', { approval: { pharmacistId: f.pharmacistId, password: 'Test@2026!' } });
     const rx = await call('POST', '/prescriptions', f.cashier, body);
     expect(rx.statusCode).toBe(201);
@@ -158,14 +161,36 @@ describe('prescriptions', () => {
     expect((await call('POST', '/sales', f.cashier, sale(f, [{ ...line, prescriptionId: body.id }], 200000, customer))).statusCode).toBe(201);
     expect((await call('POST', '/sales', f.cashier, sale(f, [{ ...line, prescriptionId: body.id }], 200000, { customer: { phone: '08039999999', fullName: 'Other Person' } }))).json().message).toMatch(/not on file for this customer/);
 
-    // Only pharmacists and the owner can look at it.
-    expect((await call('GET', `/prescriptions/${body.id}/file`, f.cashier)).statusCode).toBe(403);
+    // The people who serve customers can look at it; the storekeeper can't.
+    expect((await call('GET', `/prescriptions/${body.id}/file`, f.store)).statusCode).toBe(403);
+    expect((await call('GET', `/prescriptions/${body.id}/file`, f.cashier)).statusCode).toBe(200);
     const file = await call('GET', `/prescriptions/${body.id}/file`, f.pharmacist);
     expect(file.statusCode).toBe(200);
     expect(file.headers['content-type']).toBe('image/jpeg');
     expect(file.rawPayload.equals(JPEG)).toBe(true);
     const lookup = (await call('GET', '/customers/lookup?phone=08031234567', f.cashier)).json();
-    expect(lookup.prescriptions).toHaveLength(1);
+    // The one the cashier uploaded first, and the one the pharmacist confirmed.
+    expect(lookup.prescriptions).toHaveLength(2);
+  });
+
+  it('lets the cashier sell without a prescription after the warning, and marks it in the history', async () => {
+    const f = await fixture();
+    const walkIn = await call('POST', '/sales', f.cashier, sale(f, [{ productId: f.amoxil, quantity: 10, bypassPrescription: true }], 200000));
+    expect(walkIn.statusCode).toBe(201);
+    expect(walkIn.json().lines[0]).toMatchObject({ prescriptionBypassed: true, bypassReason: null, prescriptionId: null });
+    const s = await call('POST', '/sales', f.cashier, sale(f, [
+      { productId: f.amoxil, quantity: 10, bypassPrescription: true, bypassReason: 'Customer will bring it tomorrow' },
+      { productId: f.coartem, quantity: 24, bypassPrescription: true },
+    ], 650000, { customer: { phone: '08031234567', fullName: 'Ada Obi' } }));
+    expect(s.statusCode).toBe(201);
+    // Only the prescription-only line carries the mark.
+    const mark = (id: string) => s.json().lines.find((l: { productId: string }) => l.productId === id).prescriptionBypassed;
+    expect([mark(f.amoxil), mark(f.coartem)]).toEqual([true, false]);
+    const history = (await call('GET', `/customers/${s.json().customer.id}`, f.cashier)).json();
+    expect(history.sales[0].lines.find((l: { productName: string }) => l.productName === 'Amoxil 500mg'))
+      .toMatchObject({ prescriptionBypassed: true, bypassReason: 'Customer will bring it tomorrow' });
+    // Not both at once.
+    expect((await call('POST', '/sales', f.cashier, sale(f, [{ productId: f.amoxil, quantity: 10, bypassPrescription: true, prescriptionId: randomUUID() }], 200000))).statusCode).toBe(400);
   });
 
   it('lets a pharmacist sell without a prescription for today only, with a written reason', async () => {

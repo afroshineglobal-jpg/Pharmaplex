@@ -33,17 +33,19 @@ NAFDAC numbers (prefixed `DEMO-`), barcodes and prices are made up.
 
 - **Customers** are known by phone number across the chain (`0803 123 4567` and `+234 803 123 4567` are the same person).
   At the till, type the number: a first-timer signs up with a name; a regular's points and history open on demand.
-- **Prescription-only** products (`products.prescription_only`) can't be sold until a pharmacist checks a prescription:
-  a photo or PDF (up to 10 MB, stored in PostgreSQL under row-level security, viewable only by pharmacists and the owner),
-  or a written reason to sell without one, for today only. At a cashier's till the pharmacist confirms with their password.
-  A prescription can cover repeat sales for up to a year.
+- **Prescription-only** products (`products.prescription_only`) show a warning at the till asking for the prescription.
+  Whoever serves the customer uploads a photo or PDF (up to 10 MB, stored in PostgreSQL under row-level security), kept
+  on file for repeat sales for up to a year. The cashier can also sell without one, with an optional reason; the sale
+  and the customer's history then show "prescription bypassed" with the cashier's name.
+- Owner, pharmacists and cashiers see customers, their buying history and prescription images; the storekeeper and
+  investor seat don't. Cashiers register new customers from the till (**+ New**) or the Customers page.
 - **Loyalty points**: by default 1 point per ₦100 paid, 1 point = ₦1 off, at least 500 points at a time. The owner sets
   the rules, including whether prescription-only items earn points and take codes. Points sit in an append-only ledger.
 - **Discount codes**: percent or naira off, with dates, minimum spend, branch and product limits, and total or
   per-customer use limits. Add them one by one or by CSV upload; print or share each as a QR code. A scanner reads the QR
   into the till's search box; tablets can also scan with the camera.
-- **Offline**: the till still takes customers, adds points, and accepts codes with no use limit. A pharmacist signed in at
-  the till can check prescriptions offline; the photo is sent before the sale when the connection returns. Spending
+- **Offline**: the till still takes customers, adds points, and accepts codes with no use limit. Anyone at
+  the till can upload prescriptions offline; the photo is sent before the sale when the connection returns. Spending
   points and limited codes need the internet.
 
 Demo customers use the made-up range `0700 000 0101` to `0700 000 0112`. Funmilayo Adebayo (`0700 000 0101`) has points

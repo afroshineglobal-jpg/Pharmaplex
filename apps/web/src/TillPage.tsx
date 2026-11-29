@@ -69,6 +69,7 @@ export function TillPage({ user, onSignOut }: { user: SessionUser; onSignOut: ()
           </div>
           <div className="flex items-center gap-2 text-sm">
             <span className="hidden text-teal-50 sm:inline">{user.fullName}</span>
+            <a href="#/customers" className="rounded-md bg-white/10 px-3 py-1 ring-1 ring-white/30 hover:bg-white/20">Customers</a>
             {user.role !== 'CASHIER' && <a href="#/" className="rounded-md bg-white/10 px-3 py-1 ring-1 ring-white/30 hover:bg-white/20">Back office</a>}
             <button onClick={onSignOut} className="rounded-md bg-white/10 px-3 py-1 ring-1 ring-white/30 hover:bg-white/20">Sign out</button>
           </div>
@@ -176,6 +177,10 @@ function Till({ user, shift, sync, synced, onSaleDone, onClosed }: {
   const [reviewing, setReviewing] = useState(false);
   const [customer, setCustomer] = useState<TillCustomer | null>(null);
   const [rxFor, setRxFor] = useState<Record<string, AttachedRx>>({});
+  /** Prescription-only products sold without a prescription, with the reason given (may be empty) */
+  const [bypass, setBypass] = useState<Record<string, string>>({});
+  const [bypassing, setBypassing] = useState<string | null>(null);
+  const [bypassReason, setBypassReason] = useState('');
   const [code, setCode] = useState<TillDiscountCodeDto | null>(null);
   const [redeem, setRedeem] = useState(0);
   const [loyalty, setLoyalty] = useState<TillLoyaltyDto | null>(null);
@@ -283,9 +288,9 @@ function Till({ user, shift, sync, synced, onSaleDone, onClosed }: {
   const points = sync.online ? Math.min(redeem, maxPoints) : 0;
   const basket: PricedBasket = priceBasket(basketLines, { codeKobo, pointsKobo: BigInt(points) * rules.pointValueKobo });
   const { subtotalKobo: subtotal, vatKobo: vat, totalKobo: total } = basket;
-  const needsRx = priced.filter(({ line: l }) => l.product.prescriptionOnly && !rxFor[l.product.productId]).map(({ line: l }) => l.product);
+  const needsRx = priced.filter(({ line: l }) => l.product.prescriptionOnly && !rxFor[l.product.productId] && bypass[l.product.productId] === undefined).map(({ line: l }) => l.product);
   const blockReason = priced.some((x) => x.over) ? 'Some items are more than the shelf holds'
-    : needsRx.length ? `${needsRx.map((p) => p.name).join(', ')} ${needsRx.length === 1 ? 'needs' : 'need'} a prescription check`
+    : needsRx.length ? `${needsRx.map((p) => p.name).join(', ')} ${needsRx.length === 1 ? 'needs' : 'need'} a prescription: upload it, or sell without one`
       : codeError ? `${codeError}. Remove the code to go on.`
         : points > 0 && points < rules.minRedeemPoints ? `Use at least ${rules.minRedeemPoints} points, or none` : '';
   const blocked = !!blockReason;
@@ -298,6 +303,7 @@ function Till({ user, shift, sync, synced, onSaleDone, onClosed }: {
     codeLimited: !!code?.limited,
     redeemPoints: points > 0 ? points : undefined,
     prescriptionIds: Object.fromEntries(Object.entries(rxFor).map(([k, v]) => [k, v.id])),
+    bypass,
     pending: [...new Map(Object.values(rxFor).filter((x) => x.pending).map((x) => [x.id, x.pending!])).values()],
     basket,
     earnEstimate: customer ? pointsEarned(basket.earnBaseKobo, rules) : 0,
@@ -307,7 +313,7 @@ function Till({ user, shift, sync, synced, onSaleDone, onClosed }: {
     setPaying(false);
     setCart([]);
     setReceipt({ sale, pending });
-    setCustomer(null); setRxFor({}); setCode(null); setRedeem(0);
+    setCustomer(null); setRxFor({}); setBypass({}); setCode(null); setRedeem(0);
     if (!pending) { loadProducts(); onSaleDone(); }
   };
 
@@ -399,22 +405,39 @@ function Till({ user, shift, sync, synced, onSaleDone, onClosed }: {
                   <span>℞ {rxFor[l.product.productId]!.label}</span>
                   <button className="shrink-0 underline" onClick={() => setRxFor((r) => { const { [l.product.productId]: _gone, ...rest } = r; return rest; })}>Remove</button>
                 </div>
+              ) : bypass[l.product.productId] !== undefined ? (
+                <div className="mt-1.5 flex items-start justify-between gap-2 rounded-md bg-amber-50 px-2 py-1 text-xs text-amber-900 ring-1 ring-amber-300">
+                  <span>⚠ Selling without a prescription{bypass[l.product.productId] ? `: ${bypass[l.product.productId]}` : ''}. It will show as bypassed in the history.</span>
+                  <button className="shrink-0 underline" onClick={() => setBypass((b) => { const { [l.product.productId]: _gone, ...rest } = b; return rest; })}>Undo</button>
+                </div>
+              ) : bypassing === l.product.productId ? (
+                <div className="mt-1.5 space-y-1.5 rounded-md bg-amber-50 px-2 py-1.5 text-xs text-amber-900 ring-1 ring-amber-300">
+                  <div className="font-semibold">Sell {l.product.name} without a prescription?</div>
+                  <div>The sale and the customer’s history will show “prescription bypassed” with your name.</div>
+                  <input autoFocus className="w-full rounded border border-amber-300 bg-white px-2 py-1" placeholder="Reason (optional), e.g. customer brings it tomorrow" maxLength={200}
+                    value={bypassReason} onChange={(e) => setBypassReason(e.target.value)} />
+                  <div className="flex gap-1.5">
+                    <button onClick={() => { setBypass((b) => ({ ...b, [l.product.productId]: bypassReason.trim() })); setBypassing(null); setBypassReason(''); }} className="rounded bg-amber-600 px-2 py-0.5 font-semibold text-white hover:bg-amber-700">Yes, sell without</button>
+                    <button onClick={() => { setBypassing(null); setBypassReason(''); }} className="rounded bg-white px-2 py-0.5 ring-1 ring-amber-300">Cancel</button>
+                  </div>
+                </div>
               ) : (
                 <div className="mt-1.5 space-y-1 rounded-md bg-rose-50 px-2 py-1.5 text-xs text-rose-800 ring-1 ring-rose-200">
-                  <div className="font-semibold">℞ Prescription required</div>
-                  {!customer ? <div>Add the customer’s phone number first.</div> : (
-                    <div className="flex flex-wrap gap-1.5">
-                      {(() => {
-                        const rx = onFile(l.product.productId);
-                        return rx && (
-                          <button onClick={() => setRxFor((r) => ({ ...r, [l.product.productId]: { id: rx.id, label: `On file: ${rxLabel(rx)}` } }))} className="rounded bg-white px-2 py-0.5 font-medium ring-1 ring-rose-300 hover:bg-rose-100">
-                            Use prescription on file ({rx.prescriber ?? 'valid'} to {rx.validUntil})
-                          </button>
-                        );
-                      })()}
-                      <button onClick={() => setCheckingRx(true)} className="rounded bg-rose-600 px-2 py-0.5 font-semibold text-white hover:bg-rose-700">Check prescription</button>
-                    </div>
-                  )}
+                  <div className="font-semibold">℞ Prescription required. Please upload it.</div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {(() => {
+                      const rx = onFile(l.product.productId);
+                      return rx && (
+                        <button onClick={() => setRxFor((r) => ({ ...r, [l.product.productId]: { id: rx.id, label: `On file: ${rxLabel(rx)}` } }))} className="rounded bg-white px-2 py-0.5 font-medium ring-1 ring-rose-300 hover:bg-rose-100">
+                          Use prescription on file ({rx.prescriber ?? 'valid'} to {rx.validUntil})
+                        </button>
+                      );
+                    })()}
+                    {customer
+                      ? <button onClick={() => setCheckingRx(true)} className="rounded bg-rose-600 px-2 py-0.5 font-semibold text-white hover:bg-rose-700">Upload prescription</button>
+                      : <span className="py-0.5">Add the customer’s phone number to upload it.</span>}
+                    <button onClick={() => { setBypassing(l.product.productId); setBypassReason(''); }} className="rounded bg-white px-2 py-0.5 text-rose-700 ring-1 ring-rose-300 hover:bg-rose-100">Sell without prescription</button>
+                  </div>
                 </div>
               ))}
             </li>
@@ -461,7 +484,11 @@ function Till({ user, shift, sync, synced, onSaleDone, onClosed }: {
         <PrescriptionDialog
           user={user} locationId={shift.locationId} customer={customer} products={needsRx}
           onCancel={() => setCheckingRx(false)}
-          onAttached={(ids, rx) => { setRxFor((r) => ({ ...r, ...Object.fromEntries(ids.map((id) => [id, rx])) })); setCheckingRx(false); }}
+          onAttached={(ids, rx) => {
+            setRxFor((r) => ({ ...r, ...Object.fromEntries(ids.map((id) => [id, rx])) }));
+            setBypass((b) => Object.fromEntries(Object.entries(b).filter(([id]) => !ids.includes(id))));
+            setCheckingRx(false);
+          }}
         />
       )}
       {historyOf && <CustomerHistory customerId={historyOf} onClose={() => setHistoryOf(null)} />}
@@ -555,6 +582,8 @@ interface SaleExtras {
   codeLimited: boolean;
   redeemPoints?: number;
   prescriptionIds: Record<string, string>;
+  /** Prescription-only products sold without one: product id to the reason given */
+  bypass: Record<string, string>;
   /** Prescriptions checked while offline, sent before the sale */
   pending: PendingPrescription[];
   basket: PricedBasket;
@@ -579,6 +608,8 @@ function localSale(
       batchId: null, batchNumber: null, expiryDate: null, quantity: units(l),
       amountKobo: b.lines[i]!.amountKobo.toString(), vatKobo: b.lines[i]!.vatKobo.toString(), discountKobo: b.lines[i]!.discountKobo.toString(),
       prescriptionId: x.prescriptionIds[l.product.productId] ?? null,
+      prescriptionBypassed: x.bypass[l.product.productId] !== undefined,
+      bypassReason: x.bypass[l.product.productId] || null,
     })),
     payments: r.payments.map((p) => ({ method: p.method, amountKobo: p.amountKobo, reference: p.reference ?? null })),
     grossKobo: b.grossKobo.toString(), discountCode: x.discountCode ?? null, discountKobo: b.codeKobo.toString(),
@@ -634,6 +665,8 @@ function PayDialog({ shift, sync, cart, extras, onCancel, onDone }: {
       lines: cart.map((l) => ({
         productId: l.product.productId, quantity: units(l),
         ...(extras.prescriptionIds[l.product.productId] ? { prescriptionId: extras.prescriptionIds[l.product.productId] } : {}),
+        ...(l.product.prescriptionOnly && extras.bypass[l.product.productId] !== undefined && !extras.prescriptionIds[l.product.productId]
+          ? { bypassPrescription: true, ...(extras.bypass[l.product.productId] ? { bypassReason: extras.bypass[l.product.productId] } : {}) } : {}),
       })),
       payments,
       ...(extras.customer ? { customer: extras.customer } : {}),
