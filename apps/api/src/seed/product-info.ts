@@ -1,0 +1,158 @@
+import type { PrismaService } from '../prisma/prisma.service';
+import { DEMO_TENANT_SLUG } from './seed-demo';
+
+/**
+ * Demo descriptions by generic name: general characteristics, then major
+ * uses. Short, general pharmacy reference text for the demo only; staff
+ * should follow the product leaflet and the pharmacist.
+ */
+export const DEMO_PRODUCT_INFO: Record<string, [description: string, uses: string]> = {
+  'Paracetamol': ['Pain reliever and fever reducer (analgesic, antipyretic). Gentle on the stomach. Do not exceed the daily maximum: overdose damages the liver.', 'Headache, body pains, toothache, fever, including in children (syrup).'],
+  'Paracetamol + Caffeine': ['Paracetamol with caffeine, which adds to the pain-relieving effect. Avoid late in the day and with other caffeine.', 'Headache, migraine, period pain, toothache.'],
+  'Ibuprofen': ['Non-steroidal anti-inflammatory drug (NSAID). Take with food. Avoid with stomach ulcers, in late pregnancy and in asthma made worse by NSAIDs.', 'Pain with swelling, period pain, dental pain, fever, muscle and joint pain.'],
+  'Ibuprofen + Paracetamol': ['Two pain relievers that work in different ways, combined for stronger relief. Take with food; do not add other paracetamol or NSAIDs.', 'Moderate pain: toothache, back pain, period pain, headache.'],
+  'Diclofenac': ['NSAID tablet with strong anti-inflammatory action. Take with food; caution with stomach, heart and kidney problems.', 'Joint and muscle pain, arthritis, back pain, sprains, period pain.'],
+  'Diclofenac diethylamine': ['NSAID gel rubbed on the skin, so little reaches the stomach. Do not use on broken skin.', 'Local pain and swelling: sprains, strains, back and joint pain.'],
+  'Piroxicam': ['Long-acting NSAID, usually once a day. Take with food; not for long courses without review.', 'Arthritis and long-lasting joint pain.'],
+  'Acetylsalicylic acid': ['Aspirin. At low dose (75mg) it stops platelets clumping. Not for children under 16. Avoid with stomach ulcers or bleeding problems.', 'Low dose: preventing heart attack and stroke, as advised by a doctor. Higher doses: pain and fever.'],
+  'Tramadol': ['Opioid pain reliever. Controlled medicine in Nigeria: dispense only on a valid prescription and record it. Can cause drowsiness and dependence.', 'Moderate to severe pain, on prescription.'],
+  'Naproxen': ['Longer-acting NSAID, twice a day. Take with food.', 'Arthritis, period pain, muscle and joint pain, gout attacks.'],
+  'Menthol + Methyl salicylate': ['Warming and cooling ointment rubbed on the skin. External use only; keep away from eyes.', 'Muscle aches, stiffness, minor joint pain, catarrh (rubbed on the chest).'],
+  'Artemether + Lumefantrine': ['Artemisinin-based combination therapy (ACT), the first-line treatment for uncomplicated malaria in Nigeria. Take with fatty food or milk; finish the full 3-day course.', 'Uncomplicated malaria in adults and children (dispersible tablets and suspension for children).'],
+  'Dihydroartemisinin + Piperaquine': ['ACT taken once a day for 3 days. Take on an empty stomach, without fatty food.', 'Uncomplicated malaria.'],
+  'Artesunate + Amodiaquine': ['ACT combining artesunate with amodiaquine, taken for 3 days.', 'Uncomplicated malaria.'],
+  'Artesunate': ['Injectable artemisinin, given by a health worker. Works fast.', 'Severe malaria, before switching to a full ACT course by mouth.'],
+  'Sulfadoxine + Pyrimethamine': ['SP, a single-dose antimalarial. Not for people allergic to sulfa drugs.', 'Preventing malaria in pregnancy (IPTp) as advised at antenatal clinic.'],
+  'Quinine': ['Older antimalarial, bitter, taken for 7 days. Can cause ringing in the ears and low blood sugar.', 'Malaria where ACTs are unsuitable, including in the first trimester of pregnancy on medical advice.'],
+  'Amoxicillin': ['Penicillin antibiotic. Prescription only. Ask about penicillin allergy before selling; finish the full course.', 'Chest, ear, throat, sinus, urinary and dental infections.'],
+  'Amoxicillin + Clavulanic acid': ['Amoxicillin with clavulanic acid, which stops some bacteria breaking it down. Prescription only; take with food. Ask about penicillin allergy.', 'Infections that resist amoxicillin alone: sinus, ear, chest, skin, bite wounds.'],
+  'Ampicillin + Cloxacillin': ['Penicillin combination that also covers some staphylococci. Prescription only; take before food. Ask about penicillin allergy.', 'Skin and soft tissue infections, chest and throat infections; neonatal drops for newborn infections on medical advice.'],
+  'Ciprofloxacin': ['Fluoroquinolone antibiotic. Prescription only. Do not take with milk, antacids or iron at the same time; avoid in children and pregnancy unless advised.', 'Urinary tract infections, typhoid, some diarrhoeal infections; eye drops for bacterial eye infections.'],
+  'Levofloxacin': ['Fluoroquinolone antibiotic, once a day. Prescription only. Same cautions as ciprofloxacin.', 'Chest infections, sinusitis, urinary infections.'],
+  'Metronidazole': ['Antibiotic and antiprotozoal. Prescription only. No alcohol during and for 2 days after the course. Can leave a metallic taste.', 'Amoebic dysentery, giardia, dental and gum infections, bacterial vaginosis, trichomonas.'],
+  'Co-trimoxazole': ['Sulfamethoxazole with trimethoprim. Prescription only. Not for people allergic to sulfa drugs; drink plenty of water.', 'Urinary tract infections, some chest infections, preventing infections in people living with HIV.'],
+  'Azithromycin': ['Macrolide antibiotic, usually a short 3-day course, once a day. Prescription only.', 'Chest, throat and skin infections, typhoid, some sexually transmitted infections; for people allergic to penicillin.'],
+  'Erythromycin': ['Older macrolide antibiotic. Prescription only. Can upset the stomach.', 'Chest, throat and skin infections in people allergic to penicillin.'],
+  'Doxycycline': ['Tetracycline antibiotic. Prescription only. Take upright with a full glass of water; avoid in pregnancy and under 12; can make skin sensitive to sun.', 'Chest infections, acne, some sexually transmitted infections, malaria prevention for travellers.'],
+  'Ceftriaxone': ['Third-generation cephalosporin injection, given by a health worker. Prescription only.', 'Serious infections: pneumonia, meningitis, typhoid, gonorrhoea.'],
+  'Cefuroxime': ['Second-generation cephalosporin tablet. Prescription only; take with food.', 'Chest, sinus, ear, throat and urinary infections.'],
+  'Nitrofurantoin': ['Urinary antiseptic antibiotic that works mainly in the bladder. Prescription only. Take with food; may colour urine brown.', 'Uncomplicated bladder infections (cystitis).'],
+  'Gentamicin': ['Aminoglycoside antibiotic. Injection given by a health worker; drops for eyes and ears. Prescription only.', 'Injection: serious infections. Drops: bacterial eye and outer ear infections.'],
+  'Fluconazole': ['Antifungal taken by mouth. Prescription only; a single 150mg dose treats most vaginal thrush.', 'Vaginal thrush, oral thrush, some other fungal infections.'],
+  'Clotrimazole': ['Antifungal applied to the skin or inserted as a pessary.', 'Athlete’s foot, ringworm, fungal skin rashes; pessary for vaginal thrush.'],
+  'Ketoconazole': ['Antifungal cream.', 'Fungal skin infections, ringworm, dandruff-type rashes.'],
+  'Griseofulvin': ['Antifungal taken by mouth for weeks. Prescription only. Take with fatty food; avoid in pregnancy.', 'Ringworm of the scalp, nails and skin that creams do not clear.'],
+  'Mebendazole': ['De-worming medicine. Usually one dose, repeated after 2 weeks if needed. Not in the first trimester of pregnancy.', 'Threadworm, roundworm, hookworm, whipworm.'],
+  'Albendazole': ['Broad-spectrum de-worming medicine, often a single 400mg dose. Not in pregnancy.', 'Intestinal worms; routine de-worming of children.'],
+  'Diphenhydramine + Ammonium chloride': ['Cough syrup: an antihistamine that calms the cough and an expectorant. Causes drowsiness; avoid driving.', 'Chesty and tickly coughs with catarrh.'],
+  'Diphenhydramine': ['Sedating antihistamine syrup for children. Causes drowsiness. Not for children under 6 without advice.', 'Dry, tickly cough and catarrh in children, especially at night.'],
+  'Chlorpheniramine + Pseudoephedrine': ['Antihistamine with a decongestant. Can cause drowsiness; caution in high blood pressure.', 'Blocked or runny nose, catarrh, hay fever.'],
+  'Paracetamol + Phenylephrine + Chlorpheniramine': ['Cold and flu combination: pain and fever relief, decongestant and antihistamine. Do not add other paracetamol. Caution in high blood pressure.', 'Cold and flu symptoms: fever, aches, blocked and runny nose.'],
+  'Paracetamol + Pseudoephedrine + Chlorpheniramine': ['Cold and flu capsule: pain and fever relief, decongestant and antihistamine. Do not add other paracetamol. Caution in high blood pressure.', 'Cold and flu symptoms: fever, aches, catarrh.'],
+  'Chlorpheniramine': ['Older antihistamine. Causes drowsiness.', 'Allergic itching, hay fever, rashes, insect bites, catarrh.'],
+  'Loratadine': ['Non-drowsy antihistamine, once a day.', 'Hay fever, allergic rhinitis, itchy rashes (urticaria).'],
+  'Cetirizine': ['Antihistamine, once a day; rarely causes drowsiness.', 'Hay fever, allergic rhinitis, itchy rashes (urticaria).'],
+  'Promethazine': ['Strongly sedating antihistamine. Not for children under 2.', 'Allergies, nausea and travel sickness, short-term help with sleep.'],
+  'Menthol + Camphor + Eucalyptus oil': ['Vapour rub for the chest, throat and back. External use only; not for babies under 2 or inside the nose.', 'Blocked nose and cough from colds, by inhaling the vapours.'],
+  'Amylmetacresol + Dichlorobenzyl alcohol': ['Antiseptic throat lozenges. Dissolve slowly in the mouth.', 'Sore throat and mouth infections.'],
+  'Salbutamol': ['Short-acting bronchodilator that opens the airways within minutes. Inhaler is preferred; can cause a fast heartbeat or shaking.', 'Relief of asthma attacks, wheeze and breathlessness.'],
+  'Aminophylline': ['Bronchodilator tablet. Prescription only; many drug interactions.', 'Asthma and chronic bronchitis, on medical advice.'],
+  'Montelukast': ['Leukotriene blocker taken once a day, in the evening. Prescription only.', 'Preventing asthma attacks; allergic rhinitis.'],
+  'Aluminium hydroxide + Magnesium hydroxide + Simethicone': ['Antacid with an anti-wind ingredient. Take after meals and at bedtime, apart from other medicines.', 'Heartburn, indigestion, ulcer pain, bloating and wind.'],
+  'Sodium alginate + Sodium bicarbonate': ['Forms a protective raft on top of the stomach contents. Take after meals.', 'Heartburn and acid reflux, including in pregnancy.'],
+  'Omeprazole': ['Proton pump inhibitor that lowers stomach acid. Take before breakfast.', 'Ulcers, acid reflux, heartburn; protecting the stomach with NSAIDs.'],
+  'Esomeprazole': ['Proton pump inhibitor, once a day before food.', 'Acid reflux, ulcers, heartburn.'],
+  'Ranitidine': ['H2 blocker that lowers stomach acid.', 'Heartburn, indigestion, ulcers.'],
+  'Hyoscine butylbromide': ['Antispasmodic that relaxes the gut.', 'Stomach cramps, abdominal and period cramps, irritable bowel.'],
+  'Loperamide': ['Slows the gut. Not for children under 12, or for bloody diarrhoea or diarrhoea with fever.', 'Short-term relief of acute diarrhoea in adults, alongside ORS.'],
+  'Oral rehydration salts': ['Salts and glucose dissolved in clean water to replace fluid lost in diarrhoea.', 'Preventing and treating dehydration from diarrhoea and vomiting, especially in children.'],
+  'Zinc sulphate': ['Zinc dispersible tablets, given with ORS for 10 to 14 days.', 'Diarrhoea in children: shortens it and lowers the chance of it coming back.'],
+  'Bisacodyl': ['Stimulant laxative; tablets work overnight. Not for long-term use.', 'Constipation; bowel preparation.'],
+  'Metoclopramide': ['Anti-sickness medicine that also speeds stomach emptying. Prescription only; short courses.', 'Nausea and vomiting.'],
+  'Magnesium hydroxide': ['Antacid and gentle laxative.', 'Constipation, indigestion.'],
+  'Amlodipine': ['Calcium channel blocker, once a day. Can cause ankle swelling. Prescription only.', 'High blood pressure, angina.'],
+  'Lisinopril': ['ACE inhibitor, once a day. Can cause a dry cough. Not in pregnancy. Prescription only.', 'High blood pressure, heart failure, protecting the kidneys in diabetes.'],
+  'Losartan': ['Angiotensin receptor blocker, once a day. Not in pregnancy. Prescription only.', 'High blood pressure, protecting the kidneys in diabetes.'],
+  'Amlodipine + Valsartan': ['Two blood pressure medicines in one tablet. Not in pregnancy. Prescription only.', 'High blood pressure not controlled on one medicine.'],
+  'Nifedipine': ['Calcium channel blocker, slow-release. Swallow whole. Prescription only.', 'High blood pressure, including in pregnancy on medical advice; angina.'],
+  'Methyldopa': ['Older blood pressure medicine, safe in pregnancy. Can cause drowsiness. Prescription only.', 'High blood pressure in pregnancy.'],
+  'Hydrochlorothiazide': ['Thiazide diuretic (water tablet). Take in the morning. Prescription only.', 'High blood pressure, fluid retention.'],
+  'Amiloride + Hydrochlorothiazide': ['Water tablet that keeps potassium. Take in the morning. Prescription only.', 'High blood pressure, fluid retention.'],
+  'Atenolol': ['Beta blocker. Do not stop suddenly; caution in asthma. Prescription only.', 'High blood pressure, angina, fast heart rhythms.'],
+  'Atorvastatin': ['Statin that lowers cholesterol. Report unexplained muscle pain. Prescription only.', 'High cholesterol; preventing heart attack and stroke.'],
+  'Clopidogrel': ['Antiplatelet that prevents clots. Raises the risk of bleeding. Prescription only.', 'After a heart attack, stroke or stent, as advised by a doctor.'],
+  'Furosemide': ['Strong loop diuretic (water tablet). Take in the morning. Prescription only.', 'Fluid retention from heart, kidney or liver disease.'],
+  'Metformin': ['First-line diabetes tablet. Take with meals; can upset the stomach at first. Does not cause low blood sugar on its own. Prescription only.', 'Type 2 diabetes.'],
+  'Glibenclamide': ['Sulfonylurea that makes the pancreas release insulin. Can cause low blood sugar: take with breakfast, do not skip meals. Prescription only.', 'Type 2 diabetes.'],
+  'Gliclazide': ['Sulfonylurea, modified release, once a day with breakfast. Can cause low blood sugar. Prescription only.', 'Type 2 diabetes.'],
+  'Glimepiride': ['Sulfonylurea, once a day with breakfast. Can cause low blood sugar. Prescription only.', 'Type 2 diabetes.'],
+  'Human insulin (biphasic)': ['Pre-mixed insulin injected before meals, usually twice a day. Keep in the fridge, never frozen. Prescription only.', 'Type 1 and type 2 diabetes.'],
+  'Blood glucose test strips': ['Test strips for the matching meter. Keep the tub closed; check the expiry date.', 'Checking blood sugar at home.'],
+  'Ascorbic acid': ['Vitamin C, a water-soluble vitamin.', 'Vitamin C supplement; supports the immune system and healing.'],
+  'Vitamin B complex': ['B vitamins together.', 'Supplement for poor diet, recovery from illness, tiredness.'],
+  'Folic acid': ['Vitamin B9.', 'Before and in early pregnancy to prevent neural tube defects; some anaemias.'],
+  'Ferrous sulphate': ['Iron tablet. Can darken stools and upset the stomach; tea and antacids reduce absorption.', 'Iron-deficiency anaemia; iron in pregnancy.'],
+  'Iron + Folic acid + Vitamin B12': ['Blood tonic with iron, folic acid and vitamin B12.', 'Anaemia, recovery after illness or blood loss.'],
+  'Amino acids + Vitamins': ['Tonic with amino acids and vitamins.', 'Recovery after illness, poor appetite, general weakness.'],
+  'Prenatal multivitamin': ['Vitamins and minerals for pregnancy, including folic acid and iron.', 'Before conception, in pregnancy and while breastfeeding.'],
+  'Multivitamin for men': ['Multivitamin and minerals formulated for men.', 'General daily supplement.'],
+  'Multivitamin for women': ['Multivitamin and minerals formulated for women.', 'General daily supplement.'],
+  'Cod liver oil': ['Omega-3 oils with vitamins A and D. Do not take with other vitamin A in pregnancy.', 'Joint health, general supplement.'],
+  'Calcium carbonate + Colecalciferol': ['Calcium with vitamin D3.', 'Bone health, osteoporosis, calcium in pregnancy and old age.'],
+  'Multivitamin + Zinc': ['Multivitamin with zinc.', 'General supplement, recovery, immunity.'],
+  'Multivitamin': ['Everyday multivitamin.', 'General daily supplement.'],
+  'Iron + Vitamins': ['Iron with B vitamins, as a syrup.', 'Anaemia, poor appetite, recovery after illness.'],
+  'Betamethasone + Gentamicin + Tolnaftate + Clioquinol': ['Steroid, antibiotic and antifungal cream. Short use only; not on the face for long, not on large areas. Prescription only.', 'Infected or fungal skin rashes with itching and inflammation.'],
+  'Betamethasone + Clotrimazole + Gentamicin': ['Steroid, antifungal and antibiotic cream. Short use only; not for long on the face. Prescription only.', 'Infected or fungal skin rashes with itching and inflammation.'],
+  'Hydrocortisone': ['Mild steroid cream.', 'Eczema, insect bites, itching and mild skin inflammation.'],
+  'Calamine': ['Soothing, cooling lotion. Shake well.', 'Itching from rashes, chickenpox, insect bites, sunburn.'],
+  'Silver sulfadiazine': ['Antibacterial burn cream. Not for people allergic to sulfa drugs. Prescription only.', 'Preventing infection in burns and wounds.'],
+  'Benzyl benzoate': ['Lotion applied from the neck down and left on. Irritates the eyes; dilute for children.', 'Scabies; lice.'],
+  'Acyclovir': ['Antiviral cream; start at the first tingle.', 'Cold sores (herpes simplex).'],
+  'Chloramphenicol': ['Antibiotic eye drops. Prescription only.', 'Bacterial conjunctivitis and other eye infections.'],
+  'Tetrahydrozoline': ['Eye drops that narrow the blood vessels. Short use only (a few days).', 'Red, irritated eyes.'],
+  'Levonorgestrel': ['Emergency contraceptive pill, one dose. Works best taken as soon as possible, within 72 hours of unprotected sex.', 'Emergency contraception.'],
+  'Levonorgestrel + Ethinylestradiol': ['Combined oral contraceptive pill, taken daily at the same time. Not for smokers over 35 or with a history of clots. Prescription only.', 'Contraception; regulating periods.'],
+  'Misoprostol': ['Prostaglandin that protects the stomach and contracts the womb. Prescription only; dangerous in pregnancy unless a doctor directs it.', 'Preventing and treating bleeding after childbirth, and other uses directed by a doctor.'],
+  'Norethisterone': ['Progestogen hormone tablet. Prescription only.', 'Delaying a period, heavy or painful periods.'],
+  'Sildenafil': ['PDE5 inhibitor taken about an hour before sex. Never with nitrate heart medicines. Prescription only.', 'Erectile dysfunction.'],
+  'Tamsulosin': ['Alpha blocker that relaxes the prostate and bladder neck, once a day after the same meal. Can cause dizziness on standing. Prescription only.', 'Urinary symptoms from an enlarged prostate.'],
+  'Diazepam': ['Benzodiazepine. Controlled medicine in Nigeria: dispense only on a valid prescription and record it. Causes drowsiness and dependence.', 'Anxiety, muscle spasm, seizures, on prescription.'],
+  'Amitriptyline': ['Tricyclic medicine. Causes drowsiness; take at night. Prescription only.', 'Nerve pain, depression, preventing migraine.'],
+  'Carbamazepine': ['Anti-epileptic medicine. Many drug interactions; do not stop suddenly. Prescription only.', 'Epilepsy, trigeminal neuralgia, nerve pain.'],
+  'Prednisolone': ['Corticosteroid tablet. Take with breakfast; longer courses must not be stopped suddenly. Prescription only.', 'Asthma attacks, severe allergies, inflammatory conditions.'],
+  'Dexamethasone': ['Strong corticosteroid. Prescription only.', 'Severe inflammation and allergy, some cancers, as directed by a doctor.'],
+  'Chloroxylenol': ['Antiseptic liquid. Dilute before use on skin.', 'Cleaning cuts and grazes, personal hygiene, cleaning surfaces.'],
+  'Methylated spirit': ['Alcohol for cleaning skin. Flammable. Not to be swallowed.', 'Cleaning skin before injections; cleaning equipment.'],
+  'Hydrogen peroxide': ['Antiseptic that foams on contact.', 'Cleaning wounds; diluted as a mouthwash.'],
+  'Absorbent cotton': ['Absorbent cotton wool.', 'Cleaning wounds, applying lotions, first aid.'],
+  'Zinc oxide adhesive tape': ['Zinc oxide adhesive tape.', 'Holding dressings in place, strapping.'],
+  'Crepe bandage': ['Elastic crepe bandage.', 'Support for sprains and strains, holding dressings.'],
+  'Syringe with needle': ['Sterile single-use syringe and needle. Never reuse; dispose of in a sharps box.', 'Giving injections.'],
+  'Latex examination gloves': ['Single-use latex gloves. Not for people with latex allergy.', 'Examinations, wound care, hygiene.'],
+  'Surgical face mask': ['Three-layer disposable face mask.', 'Protection against droplets and dust.'],
+  'Clinical thermometer': ['Digital thermometer, reads in about a minute.', 'Measuring body temperature.'],
+  'Malaria rapid diagnostic test': ['Finger-prick test that shows malaria in about 15 minutes.', 'Confirming malaria before treatment, as national guidelines advise.'],
+  'hCG test strip': ['Urine pregnancy test; best with the first urine of the morning.', 'Home pregnancy testing.'],
+};
+
+/**
+ * Fills in the description and uses of demo products that have none yet,
+ * including in demos made before descriptions existed. Never overwrites text
+ * someone has written.
+ */
+export async function seedDemoProductInfo(prisma: PrismaService): Promise<number> {
+  const tenant = await prisma.tenant.findUnique({ where: { slug: DEMO_TENANT_SLUG } });
+  if (!tenant) return 0;
+  return prisma.withTenant(tenant.id, async (tx) => {
+    const products = await tx.product.findMany({ where: { OR: [{ description: null }, { uses: null }] }, select: { id: true, genericName: true, description: true, uses: true } });
+    let n = 0;
+    for (const p of products) {
+      const info = DEMO_PRODUCT_INFO[p.genericName];
+      if (!info) continue;
+      await tx.product.update({ where: { id: p.id }, data: { description: p.description ?? info[0], uses: p.uses ?? info[1] } });
+      n++;
+    }
+    return n;
+  }, { timeout: 60_000 });
+}

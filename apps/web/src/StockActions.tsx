@@ -45,6 +45,7 @@ export function AddProductForm({ onCancel }: { onCancel: () => void }) {
   const [f, setF] = useState({
     name: '', genericName: '', strength: '', dosageForm: 'Tablet', category: '', manufacturer: '', nafdacNumber: '', barcode: '', sku: '',
     unitName: 'tablet', packSize: '1', packPrice: '', packCost: '', reorderPacks: '', sellLooseUnits: false, vatExempt: true, prescriptionOnly: false,
+    description: '', uses: '',
   });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -61,7 +62,7 @@ export function AddProductForm({ onCancel }: { onCancel: () => void }) {
         name: f.name, genericName: f.genericName, strength: f.strength, dosageForm: f.dosageForm, category: f.category,
         manufacturer: f.manufacturer, nafdacNumber: f.nafdacNumber, barcode: f.barcode, sku: f.sku, unitName: f.unitName, packSize,
         packPriceKobo: price, packCostKobo: cost, sellLooseUnits: f.sellLooseUnits, vatExempt: f.vatExempt, prescriptionOnly: f.prescriptionOnly,
-        reorderLevel: (Number(f.reorderPacks) || 0) * packSize,
+        reorderLevel: (Number(f.reorderPacks) || 0) * packSize, description: f.description, uses: f.uses,
       });
       go(`/stock/${made.productId}?receive=1`);
     } catch (e) {
@@ -92,6 +93,12 @@ export function AddProductForm({ onCancel }: { onCancel: () => void }) {
         <label className="text-sm font-medium">SKU (optional)<input className={field} value={f.sku} onChange={set('sku')} placeholder="Left empty: next PX- number" /></label>
         <label className="text-sm font-medium">Manufacturer (optional)<input className={field} value={f.manufacturer} onChange={set('manufacturer')} /></label>
         <label className="text-sm font-medium">NAFDAC number (optional)<input className={field} value={f.nafdacNumber} onChange={set('nafdacNumber')} /></label>
+        <label className="text-sm font-medium sm:col-span-3">General characteristics (optional, shown when staff hover over the product)
+          <textarea className={field} rows={2} value={f.description} onChange={set('description')} maxLength={800} placeholder="What it is, how it is taken, notable cautions" />
+        </label>
+        <label className="text-sm font-medium sm:col-span-3">Major uses (optional)
+          <textarea className={field} rows={2} value={f.uses} onChange={set('uses')} maxLength={500} />
+        </label>
         <div className="flex flex-wrap gap-x-6 gap-y-2 sm:col-span-3">
           {check('prescriptionOnly', 'Prescription only')}
           {check('sellLooseUnits', 'Sell single units out of a pack')}
@@ -107,11 +114,18 @@ export function AddProductForm({ onCancel }: { onCancel: () => void }) {
   );
 }
 
-const TEMPLATE = [
+const EXAMPLE_ROWS: Record<string, string>[] = [
+  { name: 'Amoxil 500mg', generic_name: 'Amoxicillin', strength: '500mg', dosage_form: 'Capsule', category: 'Antibiotic', manufacturer: 'Beecham',
+    unit: 'capsule', pack_size: '100', pack_price: '5500', pack_cost: '4000', prescription_only: 'yes', sell_loose: 'yes', vat_exempt: 'yes',
+    reorder_level_packs: '2', description: 'Penicillin antibiotic. Ask about penicillin allergy.', uses: 'Chest, ear, throat and urinary infections.',
+    location: 'Central Warehouse', batch: 'AMX2401', expiry: '31/12/2027', packs: '10' },
+  { name: 'Amoxil 500mg', location: 'Ikeja Branch', batch: 'AMX2401', expiry: '31/12/2027', packs: '2', loose_units: '30' },
+  { sku: 'PX-0001', location: 'Lekki Branch', batch: 'EMZ9911', expiry: '2027-06-30', packs: '5' },
+];
+const csvCell = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+export const TEMPLATE = [
   STOCK_IMPORT_COLUMNS.map(([c]) => c).join(','),
-  ',,Amoxil 500mg,Amoxicillin,500mg,Capsule,Antibiotic,Beecham,,capsule,100,5500,4000,yes,yes,yes,2,Central Warehouse,AMX2401,31/12/2027,10,',
-  ',,Amoxil 500mg,,,,,,,,,,,,,,,Ikeja Branch,AMX2401,31/12/2027,2,30',
-  'PX-0001,,,,,,,,,,,,,,,,,Lekki Branch,EMZ9911,2027-06-30,5,',
+  ...EXAMPLE_ROWS.map((r) => STOCK_IMPORT_COLUMNS.map(([c]) => csvCell(r[c] ?? '')).join(',')),
 ].join('\n');
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`;

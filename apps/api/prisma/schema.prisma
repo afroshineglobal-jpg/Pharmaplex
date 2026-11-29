@@ -192,6 +192,10 @@ model Product {
   sellLooseUnits   Boolean  @default(false) @map("sell_loose_units")
   vatExempt        Boolean  @default(true) @map("vat_exempt")
   prescriptionOnly Boolean  @default(false) @map("prescription_only")
+  /// General characteristics: what it is, how it is taken, notable cautions
+  description      String?
+  /// Major uses
+  uses             String?
   active           Boolean  @default(true)
   createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 

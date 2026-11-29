@@ -1,10 +1,12 @@
-import { ConflictException, ForbiddenException, Injectable } from '@nestjs/common';
+import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import {
   createProductSchema,
-  type CreateProductRequest, type ProductCreatedDto, type StockImportRequest, type StockImportResultDto,
+  type ProductCreatedDto, type ProductInfoDto, type StockImportRequest, type StockImportResultDto, type UpdateProductInfoRequest,
 } from '@pharmaplex/contracts';
+import { saltKey, saltsOf } from '@pharmaplex/domain';
 import { z } from 'zod';
 import type { AuthContext } from '../auth/auth.types';
+import { Prisma } from '../generated/prisma/client';
 import { PrismaService, type TenantTx } from '../prisma/prisma.service';
 import { lagosToday } from './lagos-date';
 import { applyMovement, findOrCreateBatch } from './ledger';
@@ -65,7 +67,61 @@ export class CatalogueService {
       category: p.category, manufacturer: p.manufacturer ?? null, nafdacNumber: p.nafdacNumber ?? null, barcode: p.barcode ?? null,
       unitName: p.unitName.toLowerCase(), packSize: p.packSize, packPriceKobo: BigInt(p.packPriceKobo), packCostKobo: BigInt(p.packCostKobo),
       sellLooseUnits: p.packSize > 1 && p.sellLooseUnits, vatExempt: p.vatExempt, prescriptionOnly: p.prescriptionOnly, reorderLevel: p.reorderLevel,
+      description: p.description ?? null, uses: p.uses ?? null,
     };
+  }
+
+  /**
+   * A product's description for the hover card, with the other products that
+   * have the same active ingredients and are in stock (at the location, if
+   * one is given), whoever makes them. Best match first: same form, then most on hand.
+   */
+  info(auth: AuthContext, productId: string, locationId?: string): Promise<ProductInfoDto> {
+    const today = lagosToday();
+    return this.prisma.withTenant(auth.tenantId, async (tx) => {
+      const p = await tx.product.findUnique({ where: { id: productId } });
+      if (!p) throw new NotFoundException('Product not found');
+      const key = saltKey(p.genericName);
+      const first = saltsOf(p.genericName)[0] ?? p.genericName;
+      const candidates = await tx.product.findMany({
+        where: { active: true, id: { not: p.id }, genericName: { contains: first, mode: 'insensitive' } },
+      });
+      const same = candidates.filter((c) => saltKey(c.genericName) === key);
+      const onHand = same.length ? await tx.$queryRaw<{ product_id: string; n: bigint }[]>`
+        SELECT l.product_id, SUM(l.quantity)::bigint AS n FROM stock_levels l JOIN batches b ON b.id = l.batch_id
+        WHERE l.product_id = ANY(${same.map((c) => c.id)}::uuid[]) AND b.expiry_date > ${today}::date
+          ${locationId ? Prisma.sql`AND l.location_id = ${locationId}::uuid` : Prisma.empty}
+        GROUP BY 1` : [];
+      const qty = new Map(onHand.map((r) => [r.product_id, Number(r.n)]));
+      return {
+        productId: p.id, name: p.name, genericName: p.genericName, salts: saltsOf(p.genericName), strength: p.strength, dosageForm: p.dosageForm,
+        category: p.category, manufacturer: p.manufacturer, description: p.description, uses: p.uses, prescriptionOnly: p.prescriptionOnly,
+        packSize: p.packSize, unitName: p.unitName, packPriceKobo: p.packPriceKobo.toString(),
+        similar: same
+          .map((c) => ({
+            productId: c.id, name: c.name, manufacturer: c.manufacturer, strength: c.strength, dosageForm: c.dosageForm,
+            packSize: c.packSize, unitName: c.unitName, packPriceKobo: c.packPriceKobo.toString(), onHand: qty.get(c.id) ?? 0,
+          }))
+          .filter((c) => c.onHand > 0)
+          .sort((a, b) => Number(b.dosageForm === p.dosageForm) - Number(a.dosageForm === p.dosageForm) || b.onHand - a.onHand)
+          .slice(0, 12),
+      };
+    });
+  }
+
+  updateInfo(auth: AuthContext, productId: string, input: UpdateProductInfoRequest): Promise<ProductInfoDto> {
+    if (!ROLES_THAT_STOCK.includes(auth.role)) throw new ForbiddenException();
+    return this.prisma.withTenant(auth.tenantId, async (tx) => {
+      if (!(await tx.product.findUnique({ where: { id: productId } }))) throw new NotFoundException('Product not found');
+      await tx.product.update({
+        where: { id: productId },
+        data: {
+          ...(input.description !== undefined ? { description: input.description } : {}),
+          ...(input.uses !== undefined ? { uses: input.uses } : {}),
+          ...(input.manufacturer !== undefined ? { manufacturer: input.manufacturer } : {}),
+        },
+      });
+    }).then(() => this.info(auth, productId));
   }
 
   createProduct(auth: AuthContext, input: NewProduct): Promise<ProductCreatedDto> {
@@ -141,6 +197,7 @@ export class CatalogueService {
               sku: r.sku, name: r.name, genericName: r.generic_name, strength: r.strength, dosageForm: r.dosage_form, category: r.category,
               manufacturer: r.manufacturer, nafdacNumber: r.nafdac_number, barcode: r.barcode, unitName: r.unit, packSize,
               packPriceKobo: price, packCostKobo: cost, ...flags, reorderLevel: reorderPacks * packSize,
+              description: r.description, uses: r.uses,
             });
             if (!parsed.success) return fail(`${parsed.error.issues[0]!.path.join('.')}: ${parsed.error.issues[0]!.message}`);
             const p = { ...parsed.data, key };

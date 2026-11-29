@@ -6,6 +6,7 @@ import { seedDemoProcurement } from './seed-procurement';
 import { seedDemoSales } from './seed-sales';
 import { seedDemoShelves } from './seed-shelves';
 import { seedDemoLoyalty } from './seed-loyalty';
+import { seedDemoProductInfo } from './product-info';
 import { seedDemoStock } from './seed-stock';
 
 async function main() {
@@ -25,6 +26,8 @@ async function main() {
     if (procurement === 'created') console.log('Demo suppliers and purchase orders loaded.');
     if ((await seedDemoShelves(prisma)) === 'created') console.log('Demo racks and shelves loaded.');
     if ((await seedDemoLoyalty(prisma)) === 'created') console.log('Demo customers, points and discount codes loaded.');
+    const described = await seedDemoProductInfo(prisma);
+    if (described) console.log(`Demo product descriptions added to ${described} products.`);
     const sales = await seedDemoSales(prisma);
     if (sales === 'created') console.log('Demo sales history loaded.');
   } finally {

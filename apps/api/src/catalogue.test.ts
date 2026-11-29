@@ -38,7 +38,7 @@ async function fixture() {
   return { tenantId: tenant.id, ...ids, owner: await token(slug, 'owner@t.ng'), store: await token(slug, 'store@t.ng'), cashier: await token(slug, 'cashier@t.ng') };
 }
 
-const call = (method: 'GET' | 'POST', url: string, tok: string, payload?: object) =>
+const call = (method: 'GET' | 'POST' | 'PATCH', url: string, tok: string, payload?: object) =>
   app.inject({ method, url: `/api${url}`, headers: { authorization: `Bearer ${tok}` }, payload });
 
 const product = {
@@ -162,5 +162,29 @@ describe('spreadsheet import', () => {
     const res = (await call('POST', '/stock/import', f.store, { rows: rows(), dryRun: true })).json();
     expect(res.errors).toEqual([{ row: 3, message: 'You can only add stock at your own location, not Ikeja Branch' }]);
     expect((await call('POST', '/stock/import', f.cashier, { rows: rows(), dryRun: true })).statusCode).toBe(403);
+  });
+});
+
+describe('product information', () => {
+  it('shows what a product is, and other makers of the same salts that are in stock', async () => {
+    const f = await fixture();
+    const base = { dosageForm: 'Tablet', category: 'Antimalarial', unitName: 'tablet', packSize: 6, packPriceKobo: '320000', packCostKobo: '200000', sellLooseUnits: false, vatExempt: true, prescriptionOnly: false };
+    const lonart = (await call('POST', '/products', f.owner, { ...base, name: 'Lonart DS', genericName: 'Lumefantrine + Artemether', manufacturer: 'Bliss GVS' })).json();
+    const lokmal = (await call('POST', '/products', f.owner, { ...base, name: 'Lokmal', genericName: 'Artemether + Lumefantrine', manufacturer: 'Emzor' })).json();
+    await call('POST', '/products', f.owner, { ...base, name: 'P-Alaxin', genericName: 'Dihydroartemisinin + Piperaquine' });
+    // Lonart is in stock at the warehouse only; Lokmal has none.
+    await call('POST', '/stock/receipts', f.owner, { locationId: f.warehouse, productId: lonart.productId, batchNumber: 'L1', expiryDate: addDays(lagosToday(), 300), quantity: 60 });
+
+    const info = (await call('GET', `/products/${f.existing}/info`, f.cashier)).json();
+    expect(info).toMatchObject({ name: 'Coartem 20mg/120mg', salts: ['Artemether', 'Lumefantrine'], description: null });
+    expect(info.similar).toEqual([expect.objectContaining({ name: 'Lonart DS', manufacturer: 'Bliss GVS', onHand: 60 })]);
+    expect((await call('GET', `/products/${f.existing}/info?locationId=${f.branch}`, f.cashier)).json().similar).toEqual([]);
+    expect((await call('GET', `/products/${lokmal.productId}/info`, f.owner)).json().similar.map((s: { name: string }) => s.name)).toEqual(['Lonart DS']);
+
+    // Staff who look after stock can write the description; the cashier can only read it.
+    expect((await call('PATCH', `/products/${f.existing}/info`, f.cashier, { description: 'x' })).statusCode).toBe(403);
+    const saved = (await call('PATCH', `/products/${f.existing}/info`, f.store, { description: 'ACT for malaria.', uses: 'Uncomplicated malaria.', manufacturer: 'Novartis' })).json();
+    expect(saved).toMatchObject({ description: 'ACT for malaria.', uses: 'Uncomplicated malaria.', manufacturer: 'Novartis' });
+    expect((await call('PATCH', `/products/${f.existing}/info`, f.store, { uses: '' })).json().uses).toBeNull();
   });
 });

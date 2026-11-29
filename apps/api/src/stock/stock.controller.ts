@@ -1,6 +1,7 @@
-import { Body, Controller, Get, Param, ParseIntPipe, ParseUUIDPipe, Post, Query, DefaultValuePipe } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseIntPipe, ParseUUIDPipe, Patch, Post, Query, DefaultValuePipe } from '@nestjs/common';
 import {
-  adjustStockSchema, createProductSchema, receiveStockSchema, stockImportSchema, transferStockSchema,
+  adjustStockSchema, createProductSchema, receiveStockSchema, stockImportSchema, transferStockSchema, updateProductInfoSchema,
+  type UpdateProductInfoRequest,
   type AdjustStockRequest, type ReceiveStockRequest, type StockImportRequest, type TransferStockRequest,
 } from '@pharmaplex/contracts';
 import { z } from 'zod';
@@ -75,6 +76,18 @@ export class StockController {
   @Roles('OWNER', 'PHARMACIST', 'STOREKEEPER')
   createProduct(@Auth() auth: AuthContext, @Body(new ZodPipe(createProductSchema)) body: z.output<typeof createProductSchema>) {
     return this.catalogue.createProduct(auth, body);
+  }
+
+  /** What a product is, its uses, and other products with the same salts in stock. */
+  @Get('products/:id/info')
+  info(@Auth() auth: AuthContext, @Param('id', ParseUUIDPipe) id: string, @Query('locationId', optionalUuid) locationId?: string) {
+    return this.catalogue.info(auth, id, locationId);
+  }
+
+  @Patch('products/:id/info')
+  @Roles('OWNER', 'PHARMACIST', 'STOREKEEPER')
+  updateInfo(@Auth() auth: AuthContext, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(updateProductInfoSchema)) body: UpdateProductInfoRequest) {
+    return this.catalogue.updateInfo(auth, id, body);
   }
 
   /** Products and opening stock from a spreadsheet: check first with dryRun, then import. */

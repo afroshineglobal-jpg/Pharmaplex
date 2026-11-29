@@ -70,3 +70,12 @@ describe('pricing a basket with discounts', () => {
     expect(maxRedeemablePoints(400, 600_000n, DEFAULT_LOYALTY)).toBe(0);
   });
 });
+
+import { saltKey, saltsOf } from './salts.js';
+describe('salts', () => {
+  it('reads the active ingredients, whatever the order or spelling', () => {
+    expect(saltsOf('Artemether + Lumefantrine')).toEqual(['Artemether', 'Lumefantrine']);
+    expect(saltKey('Lumefantrine+artemether')).toBe(saltKey('Artemether + Lumefantrine'));
+    expect(saltKey('Amoxicillin')).not.toBe(saltKey('Amoxicillin + Clavulanic acid'));
+  });
+});
