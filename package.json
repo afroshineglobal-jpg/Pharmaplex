@@ -6,22 +6,24 @@
     "node": ">=22"
   },
   "scripts": {
-    "build": "pnpm -r --filter './packages/*' build && pnpm -r --filter './apps/*' build",
-    "typecheck": "pnpm -r typecheck",
-    "test": "pnpm -r test",
-    "dev:api": "pnpm --filter @pharmaplex/api dev",
-    "dev:web": "pnpm --filter @pharmaplex/web dev",
-    "db:migrate": "pnpm --filter @pharmaplex/api db:migrate",
-    "db:seed": "pnpm --filter @pharmaplex/api db:seed",
+    "build": "turbo run build",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "dev": "turbo run dev",
+    "dev:api": "turbo run dev --filter=@pharmaplex/api",
+    "dev:web": "turbo run dev --filter=@pharmaplex/web",
+    "db:migrate": "pnpm --filter @pharmaplex/api db:migrate",
+    "db:seed": "pnpm --filter @pharmaplex/api db:seed"
   },
   "devDependencies": {
     "@pharmaplex/config": "workspace:*",
     "eslint": "10.16.0",
     "prettier": "3.10.1",
+    "turbo": "2.11.13",
     "typescript": "~5.9.3"
   }
 }

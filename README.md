@@ -36,6 +36,26 @@ Smart pharmacy ERP for pharmacy chains, starting in Nigeria. This repo holds the
 
 Folders marked with a P0 step hold only a README until that step fills them.
 
+## Everyday commands
+
+Run from the repo root. Turborepo runs each task in every package in
+dependency order (shared packages first) and skips work whose inputs have not
+changed since the last run.
+
+| Command                                            | Does                                                                 |
+| -------------------------------------------------- | -------------------------------------------------------------------- |
+| `pnpm build`                                       | Build every package and app                                          |
+| `pnpm typecheck`                                   | Type-check everything                                                |
+| `pnpm test`                                        | Run all tests (API tests need `DATABASE_URL`; they are never cached) |
+| `pnpm lint`                                        | ESLint, including the package boundary rules                         |
+| `pnpm format`                                      | Format with Prettier                                                 |
+| `pnpm dev`                                         | Start every app that has a `dev` script                              |
+| `pnpm dev:api` / `pnpm dev:web`                    | Start one app (shared packages are built first)                      |
+| `pnpm turbo run build --filter=@pharmaplex/web...` | Build one app and what it depends on                                 |
+
+Set `TURBO_TELEMETRY_DISABLED=1` in your shell profile to turn off Turborepo's
+anonymous usage reporting.
+
 ## Run it with Docker
 
 ```sh
