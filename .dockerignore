@@ -1,6 +1,17 @@
 **/node_modules
 **/dist
+**/.turbo
+**/.vite
+**/*.tsbuildinfo
 **/src/generated
+**/coverage
 .git
+.github
 .env
+.env.*
+!.env.example
 docs
+deploy
+ops
+infra/docker/.data
+**/*.log

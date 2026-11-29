@@ -1,7 +1,36 @@
+# Dependencies
 node_modules
+
+# Build output
 dist
-.env
-*.log
-coverage
+build
+*.tsbuildinfo
+.turbo
+.vite
 apps/api/src/generated
+packages/db/src/generated
+
+# Environment files: only the examples are committed
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# Tests and coverage
+coverage
+playwright-report
+test-results
+
+# Logs and OS files
+*.log
 .DS_Store
+Thumbs.db
+
+# Local Docker data for the development stack
+infra/docker/.data
+
+# Editors (shared VS Code settings are committed in .vscode)
+.idea
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json

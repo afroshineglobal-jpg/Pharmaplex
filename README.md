@@ -15,6 +15,27 @@ Smart pharmacy ERP for pharmacy chains, starting in Nigeria. This repo holds the
 | `packages/contracts` | Zod schemas shared by API and web |
 | `docker-compose.yml` | Postgres 18, Redis 7, API and web, memory-capped, ports on 127.0.0.1 only |
 
+## Repository layout (P0)
+
+| Path | What it is | Status |
+| --- | --- | --- |
+| `apps/api` | NestJS API (HTTP and Socket.IO) | running |
+| `apps/web` | React back office and POS till (admin app) | running |
+| `apps/worker` | NestJS background worker: outbox relay, BullMQ jobs, schedules | P0 step 6 |
+| `apps/portal` | React storefront for customers and B2B buyers | P0 step 8 |
+| `packages/domain` | Pure business rules shared with the offline till | running |
+| `packages/contracts` | Zod schemas, DTOs, event payloads, error codes | running |
+| `packages/db` | Prisma schema, migrations, RLS SQL, seeds, `withTenant()` | P0 |
+| `packages/platform` | Shared NestJS infrastructure (CQRS, outbox, queues, storage) | P0 |
+| `packages/ui` | Shadcn components and composites | P0 |
+| `packages/api-client` | Typed client and TanStack Query hooks | P0 |
+| `packages/config` | TypeScript, ESLint, Prettier and Vitest presets | P0 |
+| `infra/` | Docker, Nginx templates and server scripts | P0 step 10, P0A |
+| `deploy/vps`, `ops/` | Current server scripts, kept until P0A replaces them | running |
+| `docs/adr` | Architecture decision records | |
+
+Folders marked with a P0 step hold only a README until that step fills them.
+
 ## Run it with Docker
 
 ```sh
