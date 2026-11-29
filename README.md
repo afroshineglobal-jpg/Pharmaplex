@@ -42,19 +42,33 @@ Run from the repo root. Turborepo runs each task in every package in
 dependency order (shared packages first) and skips work whose inputs have not
 changed since the last run.
 
-| Command                                            | Does                                                                 |
-| -------------------------------------------------- | -------------------------------------------------------------------- |
-| `pnpm build`                                       | Build every package and app                                          |
-| `pnpm typecheck`                                   | Type-check everything                                                |
-| `pnpm test`                                        | Run all tests (API tests need `DATABASE_URL`; they are never cached) |
-| `pnpm lint`                                        | ESLint, including the package boundary rules                         |
-| `pnpm format`                                      | Format with Prettier                                                 |
-| `pnpm dev`                                         | Start every app that has a `dev` script                              |
-| `pnpm dev:api` / `pnpm dev:web`                    | Start one app (shared packages are built first)                      |
-| `pnpm turbo run build --filter=@pharmaplex/web...` | Build one app and what it depends on                                 |
+| Command                                            | Does                                                                        |
+| -------------------------------------------------- | --------------------------------------------------------------------------- |
+| `pnpm build`                                       | Build every package and app                                                 |
+| `pnpm typecheck`                                   | Type-check everything                                                       |
+| `pnpm test`                                        | Run all tests (API tests need `DATABASE_URL`; they are never cached)        |
+| `pnpm lint`                                        | ESLint, including the package boundary rules                                |
+| `pnpm format`                                      | Format with Prettier                                                        |
+| `pnpm deps:check`                                  | Check every package uses the shared versions (`catalog:`) and `workspace:*` |
+| `pnpm dev`                                         | Start every app that has a `dev` script                                     |
+| `pnpm dev:api` / `pnpm dev:web`                    | Start one app (shared packages are built first)                             |
+| `pnpm turbo run build --filter=@pharmaplex/web...` | Build one app and what it depends on                                        |
 
 Set `TURBO_TELEMETRY_DISABLED=1` in your shell profile to turn off Turborepo's
 anonymous usage reporting.
+
+## Dependencies
+
+Shared third-party versions are set once, in the `catalog` block of
+`pnpm-workspace.yaml`; packages declare them as `"catalog:"`. Our own packages
+are declared as `"workspace:*"`.
+
+| Task                        | How                                                                                                          |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Add a shared dependency     | Add it to the catalog, then `pnpm --filter @pharmaplex/<pkg> add <name>` (it picks `catalog:` automatically) |
+| Add a one-off dependency    | `pnpm --filter @pharmaplex/<pkg> add <name>`                                                                 |
+| Upgrade a shared dependency | Change the version in the catalog, `pnpm install`, commit both files                                         |
+| Use a workspace package     | `pnpm --filter @pharmaplex/<pkg> add @pharmaplex/<other>@workspace:*`                                        |
 
 ## Run it with Docker
 

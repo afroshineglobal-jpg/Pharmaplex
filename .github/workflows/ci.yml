@@ -34,6 +34,8 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Workspace dependency rules
+        run: pnpm deps:check
       - name: Lint (including package boundaries)
         run: pnpm lint
       - name: Formatting
