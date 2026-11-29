@@ -865,3 +865,5 @@ export interface ProductInfoDto {
   packPriceKobo: string;
   similar: SimilarProductDto[];
 }
+
+export * from './api.js';

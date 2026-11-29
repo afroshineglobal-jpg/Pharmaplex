@@ -1,3 +1,5 @@
+import { envSchema } from './platform/config/env.schema';
+
 export interface AppConfig {
   port: number;
   databaseUrl: string;
@@ -6,27 +8,40 @@ export interface AppConfig {
   jwtTtlSeconds: number;
   corsOrigin: string | null;
   production: boolean;
+  /** development, test or production */
+  environment: 'development' | 'test' | 'production';
   /** Demo company loaded and resettable (SEED_DEMO is not "false") */
   demoEnabled: boolean;
   demoPassword: string;
+  /** pino level; defaults to info, and warn under tests */
+  logLevel: 'fatal' | 'error' | 'warn' | 'info' | 'debug' | 'trace' | 'silent';
+  /** Shown by GET /api/v1/meta; set to the image tag in deployments */
+  serviceVersion: string;
 }
 
+/**
+ * Reads and validates the environment once. Throws one error listing every
+ * bad variable, so a misconfigured container stops at start-up.
+ */
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
-  const production = env.NODE_ENV === 'production';
-  const databaseUrl = env.DATABASE_URL;
-  if (!databaseUrl) throw new Error('DATABASE_URL is required');
-  const jwtSecret = env.JWT_SECRET ?? (production ? '' : 'dev-only-secret-change-me-dev-only-secret');
-  if (jwtSecret.length < 32) throw new Error('JWT_SECRET must be at least 32 characters');
+  const parsed = envSchema.safeParse(env);
+  if (!parsed.success) {
+    throw new Error(parsed.error.issues.map((i) => i.message).join('; '));
+  }
+  const e = parsed.data;
   return {
-    port: Number(env.PORT ?? 3000),
-    databaseUrl,
-    redisUrl: env.REDIS_URL || null,
-    jwtSecret,
-    jwtTtlSeconds: Number(env.JWT_TTL_SECONDS ?? 12 * 60 * 60),
-    corsOrigin: env.CORS_ORIGIN || null,
-    production,
-    demoEnabled: env.SEED_DEMO !== 'false',
-    demoPassword: env.DEMO_PASSWORD ?? 'Demo@2026!',
+    port: e.PORT,
+    databaseUrl: e.DATABASE_URL,
+    redisUrl: e.REDIS_URL,
+    jwtSecret: e.jwtSecret,
+    jwtTtlSeconds: e.JWT_TTL_SECONDS,
+    corsOrigin: e.CORS_ORIGIN,
+    production: e.production,
+    environment: e.NODE_ENV,
+    demoEnabled: e.SEED_DEMO,
+    demoPassword: e.DEMO_PASSWORD,
+    logLevel: e.LOG_LEVEL ?? (e.NODE_ENV === 'test' ? 'warn' : 'info'),
+    serviceVersion: e.SERVICE_VERSION,
   };
 }
 

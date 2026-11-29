@@ -1,72 +1,53 @@
-# pnpm workspace for PharmaPlex.
-#
-# Every third-party version used by more than one package, or that must stay
-# in step across the stack, is set once in `catalog` below. Packages refer to it
-# with "catalog:" instead of a version. `pnpm deps:check` (run in CI) fails if a
-# package pins a catalogued dependency directly or uses a workspace package
-# without "workspace:*".
-#
-# To upgrade a shared dependency: change its version here, run `pnpm install`,
-# and commit this file with pnpm-lock.yaml.
-
 packages:
   - apps/*
   - packages/*
 
 catalog:
-  # Language and tooling
-  typescript: ~5.9.3
-  '@types/node': ^22.19.0
-  turbo: 2.11.13
-  eslint: 10.16.0
   '@eslint/js': 10.0.1
-  typescript-eslint: 8.74.0
+  '@nestjs/common': 11.2.12
+  '@nestjs/core': 11.2.12
+  '@nestjs/jwt': 11.0.2
+  '@nestjs/platform-fastify': 11.2.12
+  '@prisma/adapter-pg': 7.10.1
+  '@prisma/client': 7.10.1
+  '@swc/core': ^1.15.0
+  '@tailwindcss/vite': 4.3.5
+  '@types/node': ^22.19.0
+  '@types/pg': ^8.15.6
+  '@types/react': ^19.1.0
+  '@types/react-dom': ^19.1.0
+  '@vitejs/plugin-react': 5.2.0
+  argon2: ^0.44.0
+  eslint: 10.16.0
   eslint-config-prettier: 10.1.9
   eslint-plugin-react-hooks: 7.1.1
   eslint-plugin-react-refresh: 0.5.8
+  fastify: 5.12.8
   globals: 17.14.0
-  prettier: 3.10.1
-  vitest: 3.2.7
-  '@swc/core': ^1.15.0
-  unplugin-swc: ^1.5.9
-
-  # Shared runtime
-  zod: ^3.25.76
-
-  # Backend
-  '@nestjs/common': 11.2.12
-  '@nestjs/core': 11.2.12
-  '@nestjs/platform-fastify': 11.2.12
-  '@nestjs/jwt': 11.0.2
-  reflect-metadata: ^0.2.2
-  rxjs: ^7.8.2
-  prisma: 7.10.1
-  '@prisma/client': 7.10.1
-  '@prisma/adapter-pg': 7.10.1
-  pg: ^8.16.3
-  '@types/pg': ^8.15.6
   ioredis: ^5.8.2
-  argon2: ^0.44.0
-
-  # Frontend
+  pg: ^8.16.3
+  pino: 10.4.0
+  prettier: 3.10.1
+  prisma: 7.10.1
   react: 19.1.10
   react-dom: 19.1.10
-  '@types/react': ^19.1.0
-  '@types/react-dom': ^19.1.0
-  vite: 7.3.8
-  '@vitejs/plugin-react': 5.2.0
+  reflect-metadata: ^0.2.2
+  rxjs: ^7.8.2
   tailwindcss: 4.3.5
-  '@tailwindcss/vite': 4.3.5
+  turbo: 2.11.13
+  typescript: ~5.9.3
+  typescript-eslint: 8.74.0
+  unplugin-swc: ^1.5.9
+  vite: 7.3.8
+  vitest: 3.2.7
+  zod: ^3.25.76
 
-# `pnpm add <pkg>` in a package uses the catalog version when there is one.
 catalogMode: prefer
+
 cleanupUnusedCatalogs: true
 
-# Workspace packages are always linked from the repo, never from the registry.
 linkWorkspacePackages: true
-saveWorkspaceProtocol: rolling
 
-# Packages allowed to run install scripts (native builds and engine downloads).
 onlyBuiltDependencies:
   - '@prisma/engines'
   - prisma
@@ -75,5 +56,4 @@ onlyBuiltDependencies:
   - '@nestjs/core'
   - '@swc/core'
 
-# Note: Prisma's optional Studio pulls its own React into apps/api. It is a
-# development tool only and never reaches a bundle, so it is left alone.
+saveWorkspaceProtocol: rolling

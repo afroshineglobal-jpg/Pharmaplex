@@ -21,12 +21,14 @@
     "@prisma/adapter-pg": "catalog:",
     "@prisma/client": "catalog:",
     "argon2": "catalog:",
+    "fastify": "catalog:",
     "ioredis": "catalog:",
     "pg": "catalog:",
+    "pino": "catalog:",
+    "prisma": "catalog:",
     "reflect-metadata": "catalog:",
     "rxjs": "catalog:",
-    "zod": "catalog:",
-    "prisma": "catalog:"
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@swc/core": "catalog:",
