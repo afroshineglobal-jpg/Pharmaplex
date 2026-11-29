@@ -7,6 +7,7 @@ import { toneFor } from './categories';
 import { ShelfChip } from './ui';
 import { Badge, Card, ExpiryBadge, field, Loading, PageTitle, primaryBtn, secondaryBtn } from './ui';
 import { AddProductForm, AddStockDialog, ImportStock } from './StockActions';
+import { HoverInfo, remoteInfo } from './ProductInfo';
 
 export function useLocations() {
   const [locations, setLocations] = useState<LocationDto[]>([]);
@@ -111,11 +112,12 @@ export function StockPage({ user, initialLocation }: { user: SessionUser; initia
           <ul className="divide-y divide-slate-100">
             {shown.map((r) => (
               <li key={r.productId}>
+                <HoverInfo load={() => remoteInfo(r.productId, locationId || undefined)} onPick={(id) => go(`/stock/${id}`)}>{(infoButton) => (
                 <button onClick={() => go(`/stock/${r.productId}`)} className="grid w-full gap-1 px-4 py-3 text-left text-sm hover:bg-slate-50 sm:grid-cols-[1fr_auto_auto] sm:items-center sm:gap-4">
                   <div className="flex items-center gap-3">
                     <span className={`h-9 w-1.5 shrink-0 rounded-full bg-gradient-to-b ${toneFor(r.category)}`} aria-hidden />
                     <div>
-                      <div className="font-medium">{r.name}</div>
+                      <div className="flex items-center gap-1.5 font-medium">{r.name} {infoButton}</div>
                       <div className="text-xs text-slate-500">{r.genericName} · {r.category} · {r.sku}{r.shelfCode && <> · <ShelfChip code={r.shelfCode} /></>}</div>
                     </div>
                   </div>
@@ -125,6 +127,7 @@ export function StockPage({ user, initialLocation }: { user: SessionUser; initia
                   </div>
                   <div className="sm:w-48 sm:text-right"><ExpiryBadge date={r.nearestExpiry} /></div>
                 </button>
+                )}</HoverInfo>
               </li>
             ))}
             {shown.length === 0 && <li className="px-4 py-6 text-sm text-slate-500">Nothing matches.</li>}

@@ -5,6 +5,8 @@ import { formatDate, naira, packOf, packs } from './format';
 import { go } from './router';
 import { ProductPlacements } from './ShelvesPage';
 import { useLocations } from './StockPage';
+import { forgetInfo, InfoCard } from './ProductInfo';
+import type { ProductInfoDto } from '@pharmaplex/contracts';
 import { Card, ErrorText, ExpiryBadge, field, Loading, primaryBtn, secondaryBtn } from './ui';
 
 type Panel = 'none' | 'receive' | 'transfer';
@@ -47,6 +49,8 @@ export function ProductPage({ user, productId, openReceive = false }: { user: Se
       </div>
 
       {notice && <p className="rounded-md bg-emerald-50 px-3 py-2 text-sm text-emerald-800" role="status">{notice}</p>}
+
+      <AboutProduct productId={productId} canEdit={canEdit} />
 
       <ProductPlacements user={user} productId={productId} placements={data.placements} onChanged={load} />
 
@@ -232,6 +236,46 @@ function TransferForm({ product, from, to, onDone }: { product: ProductStockDto;
         <ErrorText error={error} />
         <button className={primaryBtn} disabled={busy}>{busy ? 'Moving…' : 'Transfer'}</button>
       </form>
+    </Card>
+  );
+}
+
+/** What the product is, its salts and uses, and other makers of the same salts in stock; editable by stock staff. */
+function AboutProduct({ productId, canEdit }: { productId: string; canEdit: boolean }) {
+  const [info, setInfo] = useState<ProductInfoDto | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [f, setF] = useState({ description: '', uses: '', manufacturer: '' });
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { api.productInfo(productId).then(setInfo).catch(() => setInfo(null)); }, [productId]);
+  if (!info) return null;
+  const start = () => { setF({ description: info.description ?? '', uses: info.uses ?? '', manufacturer: info.manufacturer ?? '' }); setEditing(true); setError(null); };
+  const save = async () => {
+    setBusy(true);
+    try { setInfo(await api.updateProductInfo(productId, f)); forgetInfo(); setEditing(false); } catch (e) { setError(e instanceof Error ? e.message : 'Could not save'); } finally { setBusy(false); }
+  };
+  return (
+    <Card title="About this product" actions={canEdit && !editing ? <button className={secondaryBtn} onClick={start}>Edit description</button> : undefined}>
+      <div className="p-4">
+        {editing ? (
+          <div className="space-y-3">
+            <label className="block text-sm font-medium">Manufacturer<input className={field} value={f.manufacturer} onChange={(e) => setF({ ...f, manufacturer: e.target.value })} maxLength={120} /></label>
+            <label className="block text-sm font-medium">General characteristics
+              <textarea className={field} rows={3} value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} maxLength={800}
+                placeholder="What it is, how it is taken, notable cautions" />
+            </label>
+            <label className="block text-sm font-medium">Major uses
+              <textarea className={field} rows={2} value={f.uses} onChange={(e) => setF({ ...f, uses: e.target.value })} maxLength={500} />
+            </label>
+            <p className="text-xs text-slate-500">The salts come from the generic name: {info.genericName}.</p>
+            <div className="flex items-center gap-2">
+              <button className={primaryBtn} disabled={busy} onClick={save}>{busy ? 'Saving…' : 'Save'}</button>
+              <button className={secondaryBtn} onClick={() => setEditing(false)}>Cancel</button>
+              <ErrorText error={error} />
+            </div>
+          </div>
+        ) : <InfoCard info={info} compact onPick={(id) => go(`/stock/${id}`)} />}
+      </div>
     </Card>
   );
 }

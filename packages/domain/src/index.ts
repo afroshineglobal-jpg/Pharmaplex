@@ -4,3 +4,4 @@ export * from './roles.js';
 export * from './reorder.js';
 export * from './pricing.js';
 export * from './loyalty.js';
+export * from './salts.js';

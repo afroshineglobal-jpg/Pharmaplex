@@ -60,6 +60,12 @@ On the **Stock** page (owner, pharmacists, storekeeper):
 - **Import spreadsheet**: products and opening stock from an .xlsx or .csv file. Download the template from the
   page; one row per batch per location. Every row is checked first and nothing is imported if any row has a problem.
 
+**Product information**: hover over a product on the till or the Stock list (or tap its **i** on a tablet) to see its
+manufacturer, major salts (from the generic name), general characteristics, major uses, and other products with the same
+salts that are in stock, from any manufacturer. On the till, tapping one of those adds it to the sale. Edit the text on
+the product's page (**About this product → Edit description**), or fill the `description` and `uses` columns in the import.
+The demo products come with general reference text.
+
 Stock bought from a supplier should come in through **Purchase orders → Receive goods**, so the delivery is matched to the order.
 
 ## Develop without Docker

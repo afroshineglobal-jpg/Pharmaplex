@@ -12,6 +12,7 @@ import { formatDateTime, naira, packs } from './format';
 import { useLocations } from './StockPage';
 import { toneFor } from './categories';
 import { ShelfChip } from './ui';
+import { HoverInfo, tillInfo } from './ProductInfo';
 import { Modal } from './Modal';
 
 const ROLE_CAN_SELL = ['OWNER', 'PHARMACIST', 'CASHIER'];
@@ -339,6 +340,11 @@ function Till({ user, shift, sync, synced, onSaleDone, onClosed }: {
           <ul className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-4">
             {shown.slice(0, 40).map((p) => (
               <li key={p.productId}>
+                <HoverInfo
+                  className="h-full"
+                  load={() => tillInfo(p, products)}
+                  onPick={(id) => { const alt = products.find((x) => x.productId === id); if (alt) add(alt); }}
+                >{(infoButton) => (
                 <button
                   onClick={() => add(p)}
                   disabled={p.onHand <= 0}
@@ -347,13 +353,14 @@ function Till({ user, shift, sync, synced, onSaleDone, onClosed }: {
                   <span className={`h-1.5 w-full bg-gradient-to-r ${toneFor(p.category)}`} />
                   <span className="flex flex-1 flex-col gap-1 p-3">
                     <span className="line-clamp-2 text-sm font-semibold leading-snug">{p.name}</span>
-                    <span className="flex flex-wrap items-center gap-1 text-xs text-slate-500">{p.category}{p.prescriptionOnly ? ' · Rx' : ''}{p.shelfCode && <ShelfChip code={p.shelfCode} />}</span>
+                    <span className="flex flex-wrap items-center gap-1 text-xs text-slate-500">{p.category}{p.prescriptionOnly ? ' · Rx' : ''}{p.shelfCode && <ShelfChip code={p.shelfCode} />}<span className="ml-auto">{infoButton}</span></span>
                     <span className="mt-auto pt-1">
                       <span className="block text-base font-bold text-teal-800">{naira(p.packPriceKobo)}{p.packSize > 1 && <span className="text-xs font-normal text-slate-500"> /pack</span>}</span>
                       <span className={`block text-xs ${p.onHand <= 0 ? 'text-red-600' : 'text-slate-500'}`}>{p.onHand <= 0 ? 'Out of stock' : `${packs(p.onHand, p.packSize, p.unitName)} here`}</span>
                     </span>
                   </span>
                 </button>
+                )}</HoverInfo>
               </li>
             ))}
             {shown.length === 0 && <li className="col-span-full rounded-xl bg-white p-6 text-sm text-slate-500">No products to show.</li>}

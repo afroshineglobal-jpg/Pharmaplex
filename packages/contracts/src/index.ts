@@ -483,6 +483,11 @@ export interface TillProductDto {
   onHand: number;
   /** Where it is kept here: "A-2" */
   shelfCode: string | null;
+  strength: string | null;
+  dosageForm: string;
+  manufacturer: string | null;
+  description: string | null;
+  uses: string | null;
 }
 
 // ---- M6: investor overview ----
@@ -758,6 +763,10 @@ export const createProductSchema = z.object({
   prescriptionOnly: yesNo,
   /** Low stock below this many base units at a location */
   reorderLevel: z.number().int().min(0).max(10_000_000).default(0),
+  /** General characteristics */
+  description: optText(z.string().trim().max(800)),
+  /** Major uses */
+  uses: optText(z.string().trim().max(500)),
 });
 export type CreateProductRequest = z.input<typeof createProductSchema>;
 
@@ -806,9 +815,53 @@ export const STOCK_IMPORT_COLUMNS = [
   ['sell_loose', 'Sell single units out of a pack: yes or no (default no)'],
   ['vat_exempt', 'yes or no (default yes: most medicines are exempt)'],
   ['reorder_level_packs', 'Optional: low stock below this many packs'],
+  ['description', 'Optional: general characteristics, shown when staff hover over the product'],
+  ['uses', 'Optional: major uses'],
   ['location', 'Where the stock is: Central Warehouse, Ikeja Branch… Leave empty to add the product with no stock'],
   ['batch', 'Batch number from the carton'],
   ['expiry', 'Expiry date: YYYY-MM-DD or DD/MM/YYYY'],
   ['packs', 'Whole packs'],
   ['loose_units', 'Optional: extra single units'],
 ] as const;
+
+const blankToNull = <T extends z.ZodTypeAny>(t: T) => z.preprocess((v) => (typeof v === 'string' && v.trim() === '' ? null : v), t.nullable().optional());
+export const updateProductInfoSchema = z.object({
+  description: blankToNull(z.string().trim().max(800)),
+  uses: blankToNull(z.string().trim().max(500)),
+  manufacturer: blankToNull(z.string().trim().max(120)),
+});
+export type UpdateProductInfoRequest = z.input<typeof updateProductInfoSchema>;
+
+/** Another product with the same active ingredients, in stock. */
+export interface SimilarProductDto {
+  productId: string;
+  name: string;
+  manufacturer: string | null;
+  strength: string | null;
+  dosageForm: string;
+  packSize: number;
+  unitName: string;
+  packPriceKobo: string;
+  /** Unexpired units on hand: at the location asked for, or everywhere */
+  onHand: number;
+}
+
+/** What staff see when they hover over a product. */
+export interface ProductInfoDto {
+  productId: string;
+  name: string;
+  genericName: string;
+  /** The active ingredients, from the generic name */
+  salts: string[];
+  strength: string | null;
+  dosageForm: string;
+  category: string;
+  manufacturer: string | null;
+  description: string | null;
+  uses: string | null;
+  prescriptionOnly: boolean;
+  packSize: number;
+  unitName: string;
+  packPriceKobo: string;
+  similar: SimilarProductDto[];
+}

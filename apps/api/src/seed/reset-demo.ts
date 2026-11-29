@@ -4,6 +4,7 @@ import { seedDemoProcurement } from './seed-procurement';
 import { seedDemoSales } from './seed-sales';
 import { seedDemoShelves } from './seed-shelves';
 import { seedDemoLoyalty } from './seed-loyalty';
+import { seedDemoProductInfo } from './product-info';
 import { seedDemoStock } from './seed-stock';
 
 /** Children before parents, so nothing points at a deleted row. */
@@ -35,5 +36,6 @@ export async function resetDemo(prisma: PrismaService, password: string): Promis
   await seedDemoProcurement(prisma);
   await seedDemoShelves(prisma);
   await seedDemoLoyalty(prisma);
+  await seedDemoProductInfo(prisma);
   await seedDemoSales(prisma);
 }
