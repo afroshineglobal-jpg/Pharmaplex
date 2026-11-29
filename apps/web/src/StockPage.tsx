@@ -5,7 +5,8 @@ import { packs } from './format';
 import { go } from './router';
 import { toneFor } from './categories';
 import { ShelfChip } from './ui';
-import { Badge, Card, ExpiryBadge, field, Loading, PageTitle } from './ui';
+import { Badge, Card, ExpiryBadge, field, Loading, PageTitle, primaryBtn, secondaryBtn } from './ui';
+import { AddProductForm, AddStockDialog, ImportStock } from './StockActions';
 
 export function useLocations() {
   const [locations, setLocations] = useState<LocationDto[]>([]);
@@ -28,6 +29,10 @@ export function StockPage({ user, initialLocation }: { user: SessionUser; initia
   const [filter, setFilter] = useState<'all' | 'low' | 'out'>('all');
   const [rows, setRows] = useState<StockRowDto[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [action, setAction] = useState<'none' | 'stock' | 'product' | 'import'>('none');
+  const [notice, setNotice] = useState('');
+  const [reload, setReload] = useState(0);
+  const canStock = user.role === 'OWNER' || user.role === 'PHARMACIST' || user.role === 'STOREKEEPER';
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -35,7 +40,7 @@ export function StockPage({ user, initialLocation }: { user: SessionUser; initia
       api.stock(locationId || undefined, search || undefined).then(setRows).catch(() => setError('Could not load stock.'));
     }, search ? 250 : 0);
     return () => clearTimeout(t);
-  }, [locationId, search]);
+  }, [locationId, search, reload]);
 
   const perLocation = locationId !== '';
   const isOut = (r: StockRowDto) => r.onHand === 0;
@@ -45,7 +50,21 @@ export function StockPage({ user, initialLocation }: { user: SessionUser; initia
 
   return (
     <>
-      <PageTitle title="Stock" subtitle="What is on the shelves, by batch and expiry, in every location" />
+      <PageTitle
+        title="Stock"
+        subtitle="What is on the shelves, by batch and expiry, in every location"
+        actions={canStock ? (
+          <>
+            <button className={primaryBtn} onClick={() => setAction('stock')}>Add stock</button>
+            <button className={secondaryBtn} onClick={() => setAction('product')}>Add product</button>
+            <button className={secondaryBtn} onClick={() => setAction('import')}>Import spreadsheet</button>
+          </>
+        ) : undefined}
+      />
+      {notice && <p className="rounded-md bg-emerald-50 px-3 py-2 text-sm text-emerald-800" role="status">{notice}</p>}
+      {action === 'stock' && <AddStockDialog onClose={() => setAction('none')} onNewProduct={() => setAction('product')} />}
+      {action === 'product' && <AddProductForm onCancel={() => setAction('none')} />}
+      {action === 'import' && <ImportStock onCancel={() => setAction('none')} onDone={(m) => { setAction('none'); setNotice(m); setReload((n) => n + 1); }} />}
       {rows && (
         <div className="grid grid-cols-3 gap-3">
           {([

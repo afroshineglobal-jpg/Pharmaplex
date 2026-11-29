@@ -14,7 +14,8 @@
     "@pharmaplex/domain": "workspace:*",
     "qrcode": "^1.5.4",
     "react": "19.1.10",
-    "react-dom": "19.1.10"
+    "react-dom": "19.1.10",
+    "read-excel-file": "^9.3.20"
   },
   "devDependencies": {
     "@tailwindcss/vite": "4.3.5",

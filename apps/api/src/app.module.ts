@@ -19,6 +19,7 @@ import { SalesService } from './sales/sales.service';
 import { ShiftsService } from './sales/shifts.service';
 import { StockController } from './stock/stock.controller';
 import { StockService } from './stock/stock.service';
+import { CatalogueService } from './stock/catalogue.service';
 
 @Module({})
 export class AppModule {
@@ -28,7 +29,7 @@ export class AppModule {
       global: true,
       imports: [PrismaModule, AuthModule],
       controllers: [DashboardController, HealthController, StockController, ProcurementController, SalesController, EventsController, InvestorController, DemoController, ShelvesController, CustomersController, PrescriptionsController, DiscountCodesController],
-      providers: [{ provide: APP_CONFIG, useValue: config }, StockService, ProcurementService, SalesService, ShiftsService, EventsService],
+      providers: [{ provide: APP_CONFIG, useValue: config }, StockService, CatalogueService, ProcurementService, SalesService, ShiftsService, EventsService],
       exports: [APP_CONFIG],
     };
   }

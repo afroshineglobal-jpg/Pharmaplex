@@ -51,6 +51,17 @@ NAFDAC numbers (prefixed `DEMO-`), barcodes and prices are made up.
 Demo customers use the made-up range `0700 000 0101` to `0700 000 0112`. Funmilayo Adebayo (`0700 000 0101`) has points
 and a prescription on file. Demo codes: `WELCOME10`, `SAVE500`, `MALARIA15`, `LEKKI1000`, `XMAS2026`.
 
+## Adding products and stock
+
+On the **Stock** page (owner, pharmacists, storekeeper):
+
+- **Add stock**: find a product, then enter the batch number, expiry date and quantity.
+- **Add product**: a new product in the catalogue; saving opens it to receive its first stock.
+- **Import spreadsheet**: products and opening stock from an .xlsx or .csv file. Download the template from the
+  page; one row per batch per location. Every row is checked first and nothing is imported if any row has a problem.
+
+Stock bought from a supplier should come in through **Purchase orders → Receive goods**, so the delivery is matched to the order.
+
 ## Develop without Docker
 
 Needs Node 22+, pnpm 10 and a PostgreSQL 16+ server.

@@ -9,6 +9,7 @@ import type {
   AdjustPointsRequest, BulkDiscountCodesRequest, CreateCustomerRequest, CreateDiscountCodeRequest, CreatePrescriptionRequest,
   CustomerDetailDto, CustomerDto, CustomerLookupDto, DiscountCheckDto, DiscountCodeDto, LoyaltySettingsDto, PharmacistDto,
   PrescriptionDto, TillLoyaltyDto, UpdateCustomerRequest, UpdateDiscountCodeRequest,
+  CreateProductRequest, ProductCreatedDto, StockImportRequest, StockImportResultDto,
 } from '@pharmaplex/contracts';
 import { useEffect, useRef, useState } from 'react';
 
@@ -94,6 +95,8 @@ export const api = {
   receive: (body: ReceiveStockRequest) => post<{ batchId: string }>('/stock/receipts', body),
   adjust: (body: AdjustStockRequest) => post<{ ok: true }>('/stock/adjustments', body),
   transfer: (body: TransferStockRequest) => post<TransferResultDto>('/stock/transfers', body),
+  createProduct: (body: CreateProductRequest) => post<ProductCreatedDto>('/products', body),
+  importStock: (body: StockImportRequest) => post<StockImportResultDto>('/stock/import', body),
 
   suppliers: () => request<SupplierDto[]>('/suppliers'),
   createSupplier: (body: CreateSupplierRequest) => post<SupplierDto>('/suppliers', body),

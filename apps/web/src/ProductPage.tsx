@@ -9,10 +9,10 @@ import { Card, ErrorText, ExpiryBadge, field, Loading, primaryBtn, secondaryBtn 
 
 type Panel = 'none' | 'receive' | 'transfer';
 
-export function ProductPage({ user, productId }: { user: SessionUser; productId: string }) {
+export function ProductPage({ user, productId, openReceive = false }: { user: SessionUser; productId: string; openReceive?: boolean }) {
   const locations = useLocations();
   const [data, setData] = useState<ProductStockDto | null>(null);
-  const [panel, setPanel] = useState<Panel>('none');
+  const [panel, setPanel] = useState<Panel>(openReceive ? 'receive' : 'none');
   const [notice, setNotice] = useState<string | null>(null);
 
   const load = useCallback(() => {
