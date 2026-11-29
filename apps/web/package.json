@@ -12,11 +12,13 @@
   "dependencies": {
     "@pharmaplex/contracts": "workspace:*",
     "@pharmaplex/domain": "workspace:*",
+    "qrcode": "^1.5.4",
     "react": "19.1.10",
     "react-dom": "19.1.10"
   },
   "devDependencies": {
     "@tailwindcss/vite": "4.3.5",
+    "@types/qrcode": "^1.5.6",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
     "@vitejs/plugin-react": "5.2.0",

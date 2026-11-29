@@ -1,9 +1,20 @@
-import type { CreateSaleRequest, SaleDto } from '@pharmaplex/contracts';
+import type { CreatePrescriptionRequest, CreateSaleRequest, SaleDto } from '@pharmaplex/contracts';
 import type { KeyValueStore } from './store';
+
+/**
+ * A prescription a pharmacist checked at this till while it was offline, sent
+ * before the sale that needs it. The file is kept as bytes so any store can hold it.
+ */
+export interface PendingPrescription {
+  request: CreatePrescriptionRequest;
+  file?: { mime: string; data: ArrayBuffer };
+}
 
 /** A sale rung up at the till that the server has not stored yet. */
 export interface OutboxEntry {
   request: CreateSaleRequest;
+  /** Sent first, in order; both calls are safe to repeat */
+  prescriptions?: PendingPrescription[];
   queuedAt: string;
   status: 'pending' | 'failed';
   /** Why the server refused it, for a failed entry */
@@ -56,11 +67,11 @@ export class Outbox {
     return () => this.listeners.delete(listener);
   }
 
-  add(request: CreateSaleRequest, totalKobo: string, now = new Date()) {
+  add(request: CreateSaleRequest, totalKobo: string, prescriptions: PendingPrescription[] = [], now = new Date()) {
     return this.change((list) =>
       list.some((e) => e.request.id === request.id)
         ? list
-        : [...list, { request, queuedAt: now.toISOString(), status: 'pending', attempts: 0, totalKobo }],
+        : [...list, { request, queuedAt: now.toISOString(), status: 'pending', attempts: 0, totalKobo, ...(prescriptions.length ? { prescriptions } : {}) }],
     );
   }
 
@@ -77,14 +88,14 @@ export class Outbox {
    * leaves the outbox; one it refuses is kept as failed for a person to look at;
    * if the server can't be reached, stop and try again later.
    */
-  sync(send: (r: CreateSaleRequest) => Promise<SaleDto>, classify: (err: unknown) => SendOutcome): Promise<SyncResult> {
+  sync(send: (entry: OutboxEntry) => Promise<SaleDto>, classify: (err: unknown) => SendOutcome): Promise<SyncResult> {
     this.syncing ??= (async () => {
       const result: SyncResult = { sent: [], refused: 0, stopped: false };
       try {
         for (const entry of await this.list()) {
           if (entry.status !== 'pending') continue;
           try {
-            const sale = await send(entry.request);
+            const sale = await send(entry);
             result.sent.push(sale);
             await this.change((list) => list.filter((e) => e.request.id !== entry.request.id));
           } catch (err) {

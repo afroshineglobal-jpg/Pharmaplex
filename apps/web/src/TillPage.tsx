@@ -1,13 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { PaymentMethod, SaleDto, SessionUser, ShiftDto, TillProductDto } from '@pharmaplex/contracts';
-import { looseUnitPriceKobo, priceLine } from '@pharmaplex/domain';
+import type { CreateSaleRequest, PaymentMethod, SaleDto, SessionUser, ShiftDto, TillDiscountCodeDto, TillLoyaltyDto, TillProductDto } from '@pharmaplex/contracts';
+import { codeDiscountKobo, DiscountCodeError, displayPhone, looseUnitPriceKobo, maxRedeemablePoints, pointsEarned, priceBasket, priceLine, type PricedBasket } from '@pharmaplex/domain';
 import { api, ApiError, isTemporary } from './api';
-import { pendingUnits, type OutboxEntry } from './offline/outbox';
-import { tillCache, useTillSync } from './offline/till';
+import { pendingUnits, type OutboxEntry, type PendingPrescription } from './offline/outbox';
+import { sendPrescriptions, tillCache, useTillSync } from './offline/till';
+import {
+  checkCode, codeRuleOf, CustomerHistory, CustomerPanel, DiscountPanel, lagosToday, PrescriptionDialog, QrScanDialog, rulesOf, rxLabel,
+  type AttachedRx, type TillCustomer,
+} from './TillCustomer';
 import { formatDateTime, naira, packs } from './format';
 import { useLocations } from './StockPage';
 import { toneFor } from './categories';
 import { ShelfChip } from './ui';
+import { Modal } from './Modal';
 
 const ROLE_CAN_SELL = ['OWNER', 'PHARMACIST', 'CASHIER'];
 
@@ -169,7 +174,35 @@ function Till({ user, shift, sync, synced, onSaleDone, onClosed }: {
   const [receipt, setReceipt] = useState<{ sale: SaleDto; pending: boolean } | null>(null);
   const [closing, setClosing] = useState(false);
   const [reviewing, setReviewing] = useState(false);
+  const [customer, setCustomer] = useState<TillCustomer | null>(null);
+  const [rxFor, setRxFor] = useState<Record<string, AttachedRx>>({});
+  const [code, setCode] = useState<TillDiscountCodeDto | null>(null);
+  const [redeem, setRedeem] = useState(0);
+  const [loyalty, setLoyalty] = useState<TillLoyaltyDto | null>(null);
+  const [historyOf, setHistoryOf] = useState<string | null>(null);
+  const [checkingRx, setCheckingRx] = useState(false);
+  const [scanning, setScanning] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
+
+  // Loyalty rules and discount codes, kept on the device for offline use.
+  useEffect(() => {
+    api.tillLoyalty(shift.locationId)
+      .then((l) => { setLoyalty(l); tillCache.saveLoyalty(user, shift.locationId, l); })
+      .catch(async () => setLoyalty((await tillCache.loyalty(user, shift.locationId)) ?? null));
+  }, [shift.locationId, synced]);
+
+  const changeCustomer = (c: TillCustomer | null) => {
+    setCustomer(c);
+    setRedeem(0);
+    // Prescriptions belong to a customer: a different customer needs their own.
+    setRxFor((r) => Object.fromEntries(Object.entries(r).filter(([, x]) => !!c && x.pending?.request.customer.phone === c.phone)));
+  };
+  const applyCode = async (text: string) => {
+    const r = await checkCode(text, loyalty, shift.locationId, customer, sync.online);
+    if ('problem' in r) return r.problem;
+    setCode(r.code);
+    return null;
+  };
 
   // The product list comes from the server when it can, else from the copy kept on this device.
   const loadProducts = () =>
@@ -218,21 +251,63 @@ function Till({ user, shift, sync, synced, onSaleDone, onClosed }: {
     const exact = (products ?? []).find((p) => p.barcode === q || p.sku.toLowerCase() === q.toLowerCase());
     if (exact) return add(exact);
     if (shown.length === 1 && shown[0]) return add(shown[0]);
+    // A scanned or typed discount code (a QR code read by the scanner arrives here too).
+    if (!shown.length && /^[A-Za-z0-9][A-Za-z0-9_-]{2,31}$/.test(q) && /[A-Za-z]/.test(q)) {
+      applyCode(q).then((problem) => {
+        if (problem) setNotice(problem);
+        else { setSearch(''); setNotice(`Discount code ${q.toUpperCase()} applied.`); }
+      });
+      return;
+    }
     setNotice(shown.length ? 'Several products match. Tap the one you want.' : `Nothing matches “${q}”.`);
   };
 
   const update = (i: number, change: Partial<CartLine>) => setCart((c) => c.map((l, j) => (j === i ? { ...l, ...change } : l)).filter((l) => l.count > 0));
 
   const priced = cart.map((l) => ({ line: l, price: priceOf(l), over: units(l) > onHandOf(l.product.productId) }));
-  const subtotal = priced.reduce((t, x) => t + x.price.amountKobo, 0n);
-  const vat = priced.reduce((t, x) => t + x.price.vatKobo, 0n);
-  const total = subtotal + vat;
-  const blocked = priced.some((x) => x.over);
+  const rules = rulesOf(loyalty);
+  const basketLines = priced.map(({ line: l, price }) => ({
+    amountKobo: price.amountKobo, vatExempt: l.product.vatExempt,
+    eligible: !l.product.prescriptionOnly || rules.prescriptionItemsEligible,
+    codeApplies: !code || !code.productIds.length || code.productIds.includes(l.product.productId),
+  }));
+  let codeKobo = 0n;
+  let codeError = '';
+  if (code && cart.length) {
+    const base = basketLines.reduce((t, b) => t + (b.eligible && b.codeApplies ? b.amountKobo : 0n), 0n);
+    try { codeKobo = codeDiscountKobo(codeRuleOf(code), base); } catch (e) { codeError = e instanceof DiscountCodeError ? e.message : 'The code can’t be used'; }
+  }
+  const room = priceBasket(basketLines, { codeKobo, pointsKobo: 0n }).pointsRoomKobo;
+  const balance = customer?.known?.pointsBalance ?? null;
+  const maxPoints = balance ? maxRedeemablePoints(balance, room, rules) : 0;
+  const points = sync.online ? Math.min(redeem, maxPoints) : 0;
+  const basket: PricedBasket = priceBasket(basketLines, { codeKobo, pointsKobo: BigInt(points) * rules.pointValueKobo });
+  const { subtotalKobo: subtotal, vatKobo: vat, totalKobo: total } = basket;
+  const needsRx = priced.filter(({ line: l }) => l.product.prescriptionOnly && !rxFor[l.product.productId]).map(({ line: l }) => l.product);
+  const blockReason = priced.some((x) => x.over) ? 'Some items are more than the shelf holds'
+    : needsRx.length ? `${needsRx.map((p) => p.name).join(', ')} ${needsRx.length === 1 ? 'needs' : 'need'} a prescription check`
+      : codeError ? `${codeError}. Remove the code to go on.`
+        : points > 0 && points < rules.minRedeemPoints ? `Use at least ${rules.minRedeemPoints} points, or none` : '';
+  const blocked = !!blockReason;
+  const onFile = (productId: string) =>
+    (customer?.known?.prescriptions ?? []).find((p) => p.productIds.includes(productId) && p.validUntil >= lagosToday() && (p.kind === 'OVERRIDE' || p.hasFile));
+  const extras: SaleExtras = {
+    customer: customer ? { phone: customer.phone, fullName: customer.fullName } : undefined,
+    customerName: customer?.fullName ?? null,
+    discountCode: code && codeKobo > 0n ? code.code : undefined,
+    codeLimited: !!code?.limited,
+    redeemPoints: points > 0 ? points : undefined,
+    prescriptionIds: Object.fromEntries(Object.entries(rxFor).map(([k, v]) => [k, v.id])),
+    pending: [...new Map(Object.values(rxFor).filter((x) => x.pending).map((x) => [x.id, x.pending!])).values()],
+    basket,
+    earnEstimate: customer ? pointsEarned(basket.earnBaseKobo, rules) : 0,
+  };
 
   const completed = (sale: SaleDto, pending: boolean) => {
     setPaying(false);
     setCart([]);
     setReceipt({ sale, pending });
+    setCustomer(null); setRxFor({}); setCode(null); setRedeem(0);
     if (!pending) { loadProducts(); onSaleDone(); }
   };
 
@@ -285,6 +360,7 @@ function Till({ user, shift, sync, synced, onSaleDone, onClosed }: {
           <h2 className="font-semibold">Current sale</h2>
           {cart.length > 0 && <button className="text-sm text-slate-500 hover:text-red-600" onClick={() => setCart([])}>Clear</button>}
         </div>
+        <CustomerPanel customer={customer} onChange={changeCustomer} online={sync.online} onHistory={setHistoryOf} />
         <ul className="flex-1 divide-y divide-slate-100 overflow-y-auto">
           {priced.map(({ line: l, price, over }, i) => (
             <li key={l.product.productId} className="px-4 py-3">
@@ -318,16 +394,49 @@ function Till({ user, shift, sync, synced, onSaleDone, onClosed }: {
                     : `${naira(l.product.packPriceKobo)} ${l.product.packSize > 1 ? 'a pack' : 'each'}`}
                 {price.vatKobo > 0n && ' · plus VAT'}
               </div>
+              {l.product.prescriptionOnly && (rxFor[l.product.productId] ? (
+                <div className="mt-1.5 flex items-start justify-between gap-2 rounded-md bg-emerald-50 px-2 py-1 text-xs text-emerald-800 ring-1 ring-emerald-200">
+                  <span>℞ {rxFor[l.product.productId]!.label}</span>
+                  <button className="shrink-0 underline" onClick={() => setRxFor((r) => { const { [l.product.productId]: _gone, ...rest } = r; return rest; })}>Remove</button>
+                </div>
+              ) : (
+                <div className="mt-1.5 space-y-1 rounded-md bg-rose-50 px-2 py-1.5 text-xs text-rose-800 ring-1 ring-rose-200">
+                  <div className="font-semibold">℞ Prescription required</div>
+                  {!customer ? <div>Add the customer’s phone number first.</div> : (
+                    <div className="flex flex-wrap gap-1.5">
+                      {(() => {
+                        const rx = onFile(l.product.productId);
+                        return rx && (
+                          <button onClick={() => setRxFor((r) => ({ ...r, [l.product.productId]: { id: rx.id, label: `On file: ${rxLabel(rx)}` } }))} className="rounded bg-white px-2 py-0.5 font-medium ring-1 ring-rose-300 hover:bg-rose-100">
+                            Use prescription on file ({rx.prescriber ?? 'valid'} to {rx.validUntil})
+                          </button>
+                        );
+                      })()}
+                      <button onClick={() => setCheckingRx(true)} className="rounded bg-rose-600 px-2 py-0.5 font-semibold text-white hover:bg-rose-700">Check prescription</button>
+                    </div>
+                  )}
+                </div>
+              ))}
             </li>
           ))}
           {cart.length === 0 && <li className="px-4 py-10 text-center text-sm text-slate-500">Scan or tap a product to start a sale.</li>}
         </ul>
+        <DiscountPanel
+          code={code} codeError={codeError} onApply={applyCode} onRemove={() => setCode(null)} onScan={() => setScanning(true)}
+          pointsBalance={balance} maxPoints={maxPoints} minPoints={rules.minRedeemPoints} redeem={points} setRedeem={setRedeem}
+          pointValueKobo={rules.pointValueKobo} online={sync.online} hasCustomer={!!customer?.known}
+        />
         <dl className="space-y-1 border-t border-slate-100 px-4 py-3 text-sm">
+          {(basket.codeKobo > 0n || basket.pointsKobo > 0n) && <div className="flex justify-between text-slate-600"><dt>Items</dt><dd>{naira(basket.grossKobo)}</dd></div>}
+          {basket.codeKobo > 0n && <div className="flex justify-between text-fuchsia-700"><dt>Code {code?.code}</dt><dd>−{naira(basket.codeKobo)}</dd></div>}
+          {basket.pointsKobo > 0n && <div className="flex justify-between text-teal-700"><dt>{points.toLocaleString()} points</dt><dd>−{naira(basket.pointsKobo)}</dd></div>}
           <div className="flex justify-between text-slate-600"><dt>Subtotal</dt><dd>{naira(subtotal)}</dd></div>
           <div className="flex justify-between text-slate-600"><dt>VAT 7.5%</dt><dd>{naira(vat)}</dd></div>
           <div className="flex items-baseline justify-between pt-1"><dt className="font-semibold">Total</dt><dd className="text-3xl font-black tracking-tight text-teal-800">{naira(total)}</dd></div>
         </dl>
         <div className="p-4 pt-0">
+          {cart.length > 0 && blockReason && <p className="mb-2 text-xs text-rose-700">{blockReason}</p>}
+          {cart.length > 0 && !blocked && extras.earnEstimate > 0 && <p className="mb-2 text-xs text-teal-700">{customer?.fullName.split(' ')[0]} earns about {extras.earnEstimate.toLocaleString()} points on this sale.</p>}
           <button
             disabled={cart.length === 0 || blocked}
             onClick={() => setPaying(true)}
@@ -347,7 +456,16 @@ function Till({ user, shift, sync, synced, onSaleDone, onClosed }: {
           <button disabled={blocked} onClick={() => setPaying(true)} className="rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 px-5 py-3 font-bold text-white shadow disabled:opacity-50">Take payment</button>
         </div>
       )}
-      {paying && <PayDialog shift={shift} sync={sync} cart={cart} subtotal={subtotal} vat={vat} onCancel={() => setPaying(false)} onDone={completed} />}
+      {paying && <PayDialog shift={shift} sync={sync} cart={cart} extras={extras} onCancel={() => setPaying(false)} onDone={completed} />}
+      {checkingRx && customer && (
+        <PrescriptionDialog
+          user={user} locationId={shift.locationId} customer={customer} products={needsRx}
+          onCancel={() => setCheckingRx(false)}
+          onAttached={(ids, rx) => { setRxFor((r) => ({ ...r, ...Object.fromEntries(ids.map((id) => [id, rx])) })); setCheckingRx(false); }}
+        />
+      )}
+      {historyOf && <CustomerHistory customerId={historyOf} onClose={() => setHistoryOf(null)} />}
+      {scanning && <QrScanDialog onClose={() => setScanning(false)} onCode={(t) => { setScanning(false); applyCode(t).then((p) => setNotice(p ?? `Discount code ${t.toUpperCase()} applied.`)); }} />}
       {receipt && <Receipt sale={receipt.sale} pending={receipt.pending} tenantName={user.tenant.name} onNext={() => { setReceipt(null); searchRef.current?.focus(); }} />}
       {reviewing && <NeedsAttention sync={sync} products={serverProducts ?? []} onClose={() => setReviewing(false)} />}
       {closing && <CloseShift shift={shift} onCancel={() => setClosing(false)} onClosed={(s) => { setClosing(false); onClosed(s); }} />}
@@ -426,50 +544,53 @@ function NeedsAttention({ sync, products, onClose }: { sync: TillSync; products:
   );
 }
 
-function Modal({ title, children, onClose }: { title: string; children: React.ReactNode; onClose?: () => void }) {
-  return (
-    <div className="fixed inset-0 z-20 grid place-items-center bg-slate-900/50 p-4 print:static print:block print:bg-white print:p-0" role="dialog" aria-modal="true" aria-label={title}>
-      <div className="max-h-[92vh] w-full max-w-md overflow-y-auto rounded-2xl bg-white shadow-xl print:max-h-none print:shadow-none">
-        <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3 print:hidden">
-          <h2 className="text-lg font-semibold">{title}</h2>
-          {onClose && <button aria-label="Close" onClick={onClose} className="text-2xl leading-none text-slate-400 hover:text-slate-700">×</button>}
-        </div>
-        {children}
-      </div>
-    </div>
-  );
-}
-
 type PayMode = PaymentMethod | 'SPLIT';
+
+/** What the sale carries besides its lines: the customer, prescriptions, code and points. */
+interface SaleExtras {
+  customer?: { phone: string; fullName: string };
+  customerName: string | null;
+  discountCode?: string;
+  /** The code has use limits, so only the server can accept it */
+  codeLimited: boolean;
+  redeemPoints?: number;
+  prescriptionIds: Record<string, string>;
+  /** Prescriptions checked while offline, sent before the sale */
+  pending: PendingPrescription[];
+  basket: PricedBasket;
+  earnEstimate: number;
+}
 
 /** The receipt for a sale kept on the device: the server gives the receipt number and batches when it arrives. */
 function localSale(
-  shift: ShiftDto, cart: CartLine[], subtotal: bigint, vat: bigint,
+  shift: ShiftDto, cart: CartLine[], x: SaleExtras,
   r: { id: string; soldAt: string; payments: { method: PaymentMethod; amountKobo: string; reference?: string }[] },
 ): SaleDto {
-  const total = subtotal + vat;
+  const b = x.basket;
   const paid = r.payments.reduce((t, p) => t + BigInt(p.amountKobo), 0n);
   return {
     id: r.id, number: `OFFLINE-${r.id.slice(0, 8).toUpperCase()}`, shiftId: shift.id, madeOffline: true, source: 'POS',
     locationId: shift.locationId, locationName: shift.locationName, cashierName: shift.cashierName, soldAt: r.soldAt,
-    itemCount: cart.length, totalKobo: total.toString(), methods: [...new Set(r.payments.map((p) => p.method))],
-    subtotalKobo: subtotal.toString(), vatKobo: vat.toString(), changeKobo: (paid - total).toString(),
-    lines: cart.map((l) => {
-      const price = priceOf(l);
-      return {
-        productId: l.product.productId, productName: l.product.name, unitName: l.product.unitName, packSize: l.product.packSize,
-        batchId: null, batchNumber: null, expiryDate: null, quantity: units(l),
-        amountKobo: price.amountKobo.toString(), vatKobo: price.vatKobo.toString(),
-      };
-    }),
+    itemCount: cart.length, totalKobo: b.totalKobo.toString(), methods: [...new Set(r.payments.map((p) => p.method))],
+    customer: x.customer ? { id: '', phone: x.customer.phone, fullName: x.customer.fullName } : null,
+    subtotalKobo: b.subtotalKobo.toString(), vatKobo: b.vatKobo.toString(), changeKobo: (paid - b.totalKobo).toString(),
+    lines: cart.map((l, i) => ({
+      productId: l.product.productId, productName: l.product.name, unitName: l.product.unitName, packSize: l.product.packSize,
+      batchId: null, batchNumber: null, expiryDate: null, quantity: units(l),
+      amountKobo: b.lines[i]!.amountKobo.toString(), vatKobo: b.lines[i]!.vatKobo.toString(), discountKobo: b.lines[i]!.discountKobo.toString(),
+      prescriptionId: x.prescriptionIds[l.product.productId] ?? null,
+    })),
     payments: r.payments.map((p) => ({ method: p.method, amountKobo: p.amountKobo, reference: p.reference ?? null })),
+    grossKobo: b.grossKobo.toString(), discountCode: x.discountCode ?? null, discountKobo: b.codeKobo.toString(),
+    pointsRedeemed: 0, pointsKobo: '0', pointsEarned: 0, pointsBalance: null,
   };
 }
 
-function PayDialog({ shift, sync, cart, subtotal, vat, onCancel, onDone }: {
-  shift: ShiftDto; sync: TillSync; cart: CartLine[]; subtotal: bigint; vat: bigint; onCancel: () => void; onDone: (s: SaleDto, pending: boolean) => void;
+function PayDialog({ shift, sync, cart, extras, onCancel, onDone }: {
+  shift: ShiftDto; sync: TillSync; cart: CartLine[]; extras: SaleExtras; onCancel: () => void; onDone: (s: SaleDto, pending: boolean) => void;
 }) {
-  const total = subtotal + vat;
+  const total = extras.basket.totalKobo;
+  const free = total === 0n;
   const [mode, setMode] = useState<PayMode>('CASH');
   const [tendered, setTendered] = useState(toNairaInput(total));
   const [reference, setReference] = useState('');
@@ -487,7 +608,9 @@ function PayDialog({ shift, sync, cart, subtotal, vat, onCancel, onDone }: {
 
   let payments: { method: PaymentMethod; amountKobo: string; reference?: string }[] = [];
   let problem = '';
-  if (mode === 'CASH') {
+  if (free) {
+    payments = [];
+  } else if (mode === 'CASH') {
     if (tenderedKobo === null || tenderedKobo < total) problem = 'Cash received must cover the total';
     else payments = [{ method: 'CASH', amountKobo: tenderedKobo.toString() }];
   } else if (mode === 'SPLIT') {
@@ -506,19 +629,32 @@ function PayDialog({ shift, sync, cart, subtotal, vat, onCancel, onDone }: {
     setBusy(true);
     setError('');
     soldAt.current ??= new Date().toISOString();
-    const request = {
+    const request: CreateSaleRequest = {
       id: saleId.current, locationId: shift.locationId, shiftId: shift.id, soldAt: soldAt.current,
-      lines: cart.map((l) => ({ productId: l.product.productId, quantity: units(l) })),
+      lines: cart.map((l) => ({
+        productId: l.product.productId, quantity: units(l),
+        ...(extras.prescriptionIds[l.product.productId] ? { prescriptionId: extras.prescriptionIds[l.product.productId] } : {}),
+      })),
       payments,
+      ...(extras.customer ? { customer: extras.customer } : {}),
+      ...(extras.discountCode ? { discountCode: extras.discountCode } : {}),
+      ...(extras.redeemPoints ? { redeemPoints: extras.redeemPoints } : {}),
     };
     try {
+      await sendPrescriptions(extras.pending);
       onDone(await api.createSale(request), false);
     } catch (e) {
       if (isTemporary(e)) {
-        // No connection: keep the sale on this device and send it when the till is back online.
         sync.setOnline(false);
-        await sync.box.add({ ...request, offline: true }, total.toString());
-        onDone(localSale(shift, cart, subtotal, vat, request), true);
+        // Points and limited codes are checked by the server, so they can't be used offline.
+        if (extras.redeemPoints || (extras.discountCode && extras.codeLimited)) {
+          setError('The connection dropped. Points and limited codes need the internet: take them off to finish the sale offline.');
+          setBusy(false);
+          return;
+        }
+        // No connection: keep the sale on this device and send it when the till is back online.
+        await sync.box.add({ ...request, offline: true }, total.toString(), extras.pending);
+        onDone(localSale(shift, cart, extras, { ...request, soldAt: soldAt.current }), true);
         return;
       }
       setError(e instanceof ApiError || e instanceof Error ? e.message : 'The sale did not go through');
@@ -530,18 +666,22 @@ function PayDialog({ shift, sync, cart, subtotal, vat, onCancel, onDone }: {
     <Modal title="Take payment" onClose={busy ? undefined : onCancel}>
       <div className="space-y-4 p-5">
         <div className="rounded-xl bg-gradient-to-br from-teal-700 to-emerald-600 px-4 py-3 text-white">
-          <div className="text-sm text-teal-50">To pay</div>
+          <div className="text-sm text-teal-50">To pay{extras.customerName ? ` · ${extras.customerName}` : ''}</div>
           <div className="text-3xl font-black">{naira(total)}</div>
+          {(extras.basket.codeKobo > 0n || extras.basket.pointsKobo > 0n) && (
+            <div className="text-xs text-teal-50">{naira(extras.basket.grossKobo)} less {naira(extras.basket.codeKobo + extras.basket.pointsKobo)} off</div>
+          )}
         </div>
-        <div className="grid grid-cols-4 gap-1 rounded-xl bg-slate-100 p-1 text-sm" role="group" aria-label="Payment method">
+        {free && <p className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800 ring-1 ring-emerald-200">Points cover the whole sale. Nothing to pay.</p>}
+        {!free && <div className="grid grid-cols-4 gap-1 rounded-xl bg-slate-100 p-1 text-sm" role="group" aria-label="Payment method">
           {(['CASH', 'TRANSFER', 'CARD', 'SPLIT'] as const).map((m) => (
             <button key={m} onClick={() => { setMode(m); setError(''); }} className={`rounded-lg py-2 ${mode === m ? 'bg-white font-semibold text-teal-800 shadow-sm' : 'text-slate-600'}`}>
               {m === 'SPLIT' ? 'Split' : METHOD_LABEL[m]}
             </button>
           ))}
-        </div>
+        </div>}
 
-        {mode === 'CASH' && (
+        {!free && mode === 'CASH' && (
           <>
             <label className="block text-sm font-medium">Cash received
               <div className="mt-1 flex items-center rounded-lg border border-slate-300 focus-within:ring-2 focus-within:ring-teal-600/30">
@@ -562,12 +702,12 @@ function PayDialog({ shift, sync, cart, subtotal, vat, onCancel, onDone }: {
             </div>
           </>
         )}
-        {(mode === 'TRANSFER' || mode === 'CARD') && (
+        {!free && (mode === 'TRANSFER' || mode === 'CARD') && (
           <label className="block text-sm font-medium">{mode === 'TRANSFER' ? 'Transfer reference (optional)' : 'Card slip or terminal reference (optional)'}
             <input autoFocus className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2.5" value={reference} onChange={(e) => setReference(e.target.value)} maxLength={60} />
           </label>
         )}
-        {mode === 'SPLIT' && (
+        {!free && mode === 'SPLIT' && (
           <div className="space-y-3">
             <label className="block text-sm font-medium">Cash part
               <div className="mt-1 flex items-center rounded-lg border border-slate-300">
@@ -623,18 +763,21 @@ function Receipt({ sale, pending, tenantName, onNext }: { sale: SaleDto; pending
           <div>{formatDateTime(sale.soldAt)}</div>
           <div>{pending ? `Ref ${sale.number}` : `Receipt ${sale.number}`} · {sale.cashierName}</div>
           {pending && <div>(offline sale)</div>}
+          {sale.customer && <div>Customer: {sale.customer.fullName} · {displayPhone(sale.customer.phone)}</div>}
         </div>
         <div className="my-2 border-t border-dashed border-black" />
         {sale.lines.map((l, i) => (
           <div key={i} className="mb-1">
             <div>{l.productName}</div>
             <div className="flex justify-between pl-2">
-              <span>{packs(l.quantity, l.packSize, l.unitName)}{l.batchNumber ? ` · ${l.batchNumber}` : ''}</span>
-              <span>{naira((BigInt(l.amountKobo) + BigInt(l.vatKobo)).toString())}</span>
+              <span>{packs(l.quantity, l.packSize, l.unitName)}{l.batchNumber ? ` · ${l.batchNumber}` : ''}{l.prescriptionId ? ' · Rx' : ''}</span>
+              <span>{naira((BigInt(l.amountKobo) + BigInt(l.discountKobo) + BigInt(l.vatKobo)).toString())}</span>
             </div>
           </div>
         ))}
         <div className="my-2 border-t border-dashed border-black" />
+        {BigInt(sale.discountKobo) > 0n && <div className="flex justify-between"><span>Code {sale.discountCode}</span><span>-{naira(sale.discountKobo)}</span></div>}
+        {BigInt(sale.pointsKobo) > 0n && <div className="flex justify-between"><span>{sale.pointsRedeemed} points</span><span>-{naira(sale.pointsKobo)}</span></div>}
         <div className="flex justify-between"><span>Subtotal</span><span>{naira(sale.subtotalKobo)}</span></div>
         <div className="flex justify-between"><span>VAT 7.5%</span><span>{naira(sale.vatKobo)}</span></div>
         <div className="flex justify-between text-[14px] font-bold"><span>TOTAL</span><span>{naira(sale.totalKobo)}</span></div>
@@ -642,6 +785,17 @@ function Receipt({ sale, pending, tenantName, onNext }: { sale: SaleDto; pending
           <div key={i} className="flex justify-between"><span>{METHOD_LABEL[p.method]}{p.reference ? ` ${p.reference}` : ''}</span><span>{naira(p.amountKobo)}</span></div>
         ))}
         {BigInt(sale.changeKobo) > 0n && <div className="flex justify-between"><span>Change</span><span>{naira(sale.changeKobo)}</span></div>}
+        {sale.customer && (
+          <>
+            <div className="my-2 border-t border-dashed border-black" />
+            {pending ? <div>Points are added when this sale reaches the server.</div> : (
+              <>
+                <div className="flex justify-between"><span>Points earned</span><span>{sale.pointsEarned}</span></div>
+                {sale.pointsBalance !== null && <div className="flex justify-between font-bold"><span>Points balance</span><span>{sale.pointsBalance}</span></div>}
+              </>
+            )}
+          </>
+        )}
         <div className="my-2 border-t border-dashed border-black" />
         <div className="text-center">Thank you. Get well soon!<br />Keep this receipt for returns.</div>
       </div>

@@ -6,6 +6,9 @@ import type {
   CloseShiftRequest, OpenShiftRequest, ShiftDto, TillProductDto,
   InvestorOverviewDto, CreateShelfRequest, SetPlacementRequest, ShelfDetailDto, ShelfDto,
   CreateSaleRequest, LiveEvent, SaleDto, SaleSummaryDto, SalesReportDto,
+  AdjustPointsRequest, BulkDiscountCodesRequest, CreateCustomerRequest, CreateDiscountCodeRequest, CreatePrescriptionRequest,
+  CustomerDetailDto, CustomerDto, CustomerLookupDto, DiscountCheckDto, DiscountCodeDto, LoyaltySettingsDto, PharmacistDto,
+  PrescriptionDto, TillLoyaltyDto, UpdateCustomerRequest, UpdateDiscountCodeRequest,
 } from '@pharmaplex/contracts';
 import { useEffect, useRef, useState } from 'react';
 
@@ -45,7 +48,7 @@ export class NetworkError extends Error {
 export const isTemporary = (e: unknown) =>
   e instanceof NetworkError || (e instanceof ApiError && (e.status >= 500 || e.status === 408 || e.status === 429 || e.status === 401));
 
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+async function send(path: string, init: RequestInit = {}): Promise<Response> {
   const token = getToken();
   let res: Response;
   try {
@@ -65,7 +68,11 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     const issue = Array.isArray(body.issues) && body.issues[0]?.message;
     throw new ApiError(res.status, issue || (typeof body.message === 'string' ? body.message : `Request failed (${res.status})`));
   }
-  return res.json() as Promise<T>;
+  return res;
+}
+
+async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  return (await send(path, init)).json() as Promise<T>;
 }
 
 const post = <T>(path: string, body: unknown = {}) => request<T>(path, { method: 'POST', body: JSON.stringify(body) });
@@ -118,6 +125,27 @@ export const api = {
   investorOverview: () => request<InvestorOverviewDto>('/investor/overview'),
   resetDemo: () => post<{ ok: true }>('/demo/reset', { confirm: 'RESET' }),
   salesReport: (days: number, locationId?: string) => request<SalesReportDto>(`/reports/sales${qs({ days, locationId })}`),
+
+  customers: (search?: string) => request<CustomerDto[]>(`/customers${qs({ search })}`),
+  lookupCustomer: (phone: string) => request<CustomerLookupDto | null>(`/customers/lookup${qs({ phone })}`),
+  createCustomer: (body: CreateCustomerRequest) => post<CustomerDto>('/customers', body),
+  customer: (id: string) => request<CustomerDetailDto>(`/customers/${id}`),
+  updateCustomer: (id: string, body: UpdateCustomerRequest) => patch<CustomerDto>(`/customers/${id}`, body),
+  adjustPoints: (id: string, body: AdjustPointsRequest) => post<{ pointsBalance: number }>(`/customers/${id}/points`, body),
+  loyaltySettings: () => request<LoyaltySettingsDto>('/loyalty/settings'),
+  saveLoyaltySettings: (body: LoyaltySettingsDto) => request<LoyaltySettingsDto>('/loyalty/settings', { method: 'PUT', body: JSON.stringify(body) }),
+  tillLoyalty: (locationId: string) => request<TillLoyaltyDto>(`/till/loyalty${qs({ locationId })}`),
+  pharmacists: () => request<PharmacistDto[]>('/till/pharmacists'),
+  createPrescription: (body: CreatePrescriptionRequest) => post<PrescriptionDto>('/prescriptions', body),
+  uploadPrescriptionFile: (id: string, file: { mime: string; data: ArrayBuffer }) =>
+    request<{ ok: true }>(`/prescriptions/${id}/file`, { method: 'PUT', body: file.data, headers: { 'content-type': file.mime } }),
+  /** The prescription image or PDF, as a blob the page can show (only for pharmacists and the owner). */
+  prescriptionFile: async (id: string) => (await send(`/prescriptions/${id}/file`)).blob(),
+  discountCodes: () => request<DiscountCodeDto[]>('/discount-codes'),
+  createDiscountCode: (body: CreateDiscountCodeRequest) => post<DiscountCodeDto>('/discount-codes', body),
+  bulkDiscountCodes: (body: BulkDiscountCodesRequest) => post<{ created: number }>('/discount-codes/bulk', body),
+  updateDiscountCode: (id: string, body: UpdateDiscountCodeRequest) => patch<DiscountCodeDto>(`/discount-codes/${id}`, body),
+  checkDiscount: (code: string, locationId: string, phone?: string) => request<DiscountCheckDto>(`/discount-codes/check${qs({ code, locationId, phone })}`),
 };
 
 /**

@@ -1,7 +1,11 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import type { CreateSaleRequest, PaymentMethod, SaleDto, SaleSummaryDto, SalesReportDto } from '@pharmaplex/contracts';
-import { formatNaira, InsufficientStockError, LooseUnitsNotAllowedError, pickFefo, priceLine } from '@pharmaplex/domain';
+import {
+  codeDiscountKobo, codeProblem, DiscountCodeError, formatNaira, InsufficientStockError, LooseUnitsNotAllowedError, pickFefo,
+  pointsEarned, pointsToKobo, priceBasket, priceLine,
+} from '@pharmaplex/domain';
 import type { AuthContext } from '../auth/auth.types';
+import { codeRule, codeUses, findOrCreateCustomer, limitProblem, loyaltyRules, pointsBalance } from '../customers/customers.lib';
 import { EventsService } from '../events/events.service';
 import { Prisma } from '../generated/prisma/client';
 import { PrismaService, TenantTx } from '../prisma/prisma.service';
@@ -11,6 +15,8 @@ import { applyMovement } from '../stock/ledger';
 const saleInclude = {
   location: true,
   cashier: true,
+  customer: true,
+  discount: { include: { code: true } },
   lines: { include: { product: true, batch: true } },
   payments: true,
 } satisfies Prisma.SaleInclude;
@@ -29,18 +35,28 @@ function isDuplicateKey(err: unknown): boolean {
   return e?.code === '23505' || e?.cause?.code === '23505';
 }
 
-function toDto(s: SaleWithAll): SaleDto {
+function toDto(s: SaleWithAll, pointsBalanceNow: number | null = null): SaleDto {
+  const sum = (f: (l: SaleWithAll['lines'][number]) => bigint) => s.lines.reduce((t, l) => t + f(l), 0n);
   return {
     id: s.id, number: s.number, shiftId: s.shiftId, madeOffline: s.madeOffline, source: s.source, locationId: s.locationId, locationName: s.location.name,
     cashierName: s.cashier.fullName, soldAt: s.soldAt.toISOString(), itemCount: s.lines.length,
     totalKobo: s.totalKobo.toString(), methods: [...new Set(s.payments.map((p) => p.method))],
+    customer: s.customer ? { id: s.customer.id, phone: s.customer.phone, fullName: s.customer.fullName } : null,
     subtotalKobo: s.subtotalKobo.toString(), vatKobo: s.vatKobo.toString(), changeKobo: s.changeKobo.toString(),
     lines: s.lines.map((l) => ({
       productId: l.productId, productName: l.product.name, unitName: l.product.unitName, packSize: l.product.packSize,
       batchId: l.batchId, batchNumber: l.batch?.batchNumber ?? null, expiryDate: l.batch ? toIsoDate(l.batch.expiryDate) : null,
       quantity: l.quantity, amountKobo: l.amountKobo.toString(), vatKobo: l.vatKobo.toString(),
+      discountKobo: l.discountKobo.toString(), prescriptionId: l.prescriptionId,
     })),
     payments: s.payments.map((p) => ({ method: p.method, amountKobo: p.amountKobo.toString(), reference: p.reference })),
+    grossKobo: (sum((l) => l.amountKobo) + sum((l) => l.discountKobo)).toString(),
+    discountCode: s.discount?.code.code ?? null,
+    discountKobo: s.discountKobo.toString(),
+    pointsRedeemed: s.pointsRedeemed,
+    pointsKobo: s.pointsKobo.toString(),
+    pointsEarned: s.pointsEarned,
+    pointsBalance: s.customerId ? pointsBalanceNow : null,
   };
 }
 
@@ -55,11 +71,17 @@ export class SalesService {
     return `${prefix}-${String(row!.n).padStart(6, '0')}`;
   }
 
+  private async dto(tx: TenantTx, s: SaleWithAll): Promise<SaleDto> {
+    return toDto(s, s.customerId ? await pointsBalance(tx, s.customerId) : null);
+  }
+
   /**
-   * Record a till sale: price each line, take the units from the location's
+   * Record a till sale: price each line, take off a discount code and any
+   * points spent, check prescriptions, take the units from the location's
    * unexpired batches earliest expiry first, write SALE movements to the
-   * ledger and store the payments, all in one transaction. The same sale id
-   * sent again returns the stored sale instead of selling twice.
+   * ledger, store the payments and the customer's points, all in one
+   * transaction. The same sale id sent again returns the stored sale instead
+   * of selling twice.
    */
   async create(auth: AuthContext, input: CreateSaleRequest): Promise<SaleDto> {
     if (auth.role !== 'OWNER' && auth.locationId !== input.locationId) {
@@ -73,25 +95,38 @@ export class SalesService {
       // The same sale sent twice at once (a till retrying while the first try is still running):
       // the second insert loses the race on the id, so answer with the sale the first one stored.
       if (isDuplicateKey(err)) {
-        const stored = await this.prisma.withTenant(auth.tenantId, (tx) => tx.sale.findUnique({ where: { id: input.id }, include: saleInclude }));
-        if (stored) return toDto(stored);
+        const stored = await this.prisma.withTenant(auth.tenantId, async (tx) => {
+          const s = await tx.sale.findUnique({ where: { id: input.id }, include: saleInclude });
+          return s ? this.dto(tx, s) : null;
+        });
+        if (stored) return stored;
       }
       throw err;
     }
     if (result.created) this.events.publish(auth.tenantId, { type: 'sale.created', locationId: input.locationId });
-    return toDto(result.sale);
+    return result.sale;
   }
 
   private saveSale(auth: AuthContext, input: CreateSaleRequest, today: string) {
     return this.prisma.withTenant(auth.tenantId, async (tx) => {
       const existing = await tx.sale.findUnique({ where: { id: input.id }, include: saleInclude });
-      if (existing) return { sale: existing, created: false };
+      if (existing) return { sale: await this.dto(tx, existing), created: false };
 
       const location = await tx.location.findUnique({ where: { id: input.locationId } });
       if (!location) throw new NotFoundException('Location not found');
       const products = await tx.product.findMany({ where: { id: { in: input.lines.map((l) => l.productId) }, active: true } });
       if (products.length !== input.lines.length) throw new BadRequestException('One of the products was not found');
       const byId = new Map(products.map((p) => [p.id, p]));
+      const soldAt = input.soldAt ? new Date(input.soldAt) : new Date();
+      // Codes and prescriptions are judged on the day the sale happened, which for an offline sale may be before today.
+      const saleDay = lagosToday(soldAt) > today ? today : lagosToday(soldAt);
+      const rules = await loyaltyRules(tx);
+
+      const customer = input.customer ? await findOrCreateCustomer(tx, auth.tenantId, input.customer, location.id) : null;
+      if (customer && input.redeemPoints) {
+        // One spend of points at a time per customer, across every till.
+        await tx.$queryRaw`SELECT id FROM customers WHERE id = ${customer.id}::uuid FOR UPDATE`;
+      }
 
       // Price every line first, so a bad line fails before any stock moves.
       const priced = input.lines.map((l) => {
@@ -103,9 +138,54 @@ export class SalesService {
           throw err;
         }
       });
-      const subtotal = priced.reduce((t, x) => t + x.price.amountKobo, 0n);
-      const vat = priced.reduce((t, x) => t + x.price.vatKobo, 0n);
-      const total = subtotal + vat;
+
+      await this.checkPrescriptions(tx, priced, customer?.id ?? null, saleDay);
+
+      // Discount code
+      let code: Awaited<ReturnType<typeof tx.discountCode.findUnique>> = null;
+      let codeKobo = 0n;
+      const eligible = priced.map((x) => !x.product.prescriptionOnly || rules.prescriptionItemsEligible);
+      let codeApplies = priced.map(() => false);
+      if (input.discountCode) {
+        const [locked] = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM discount_codes WHERE code = ${input.discountCode} FOR UPDATE`;
+        code = locked ? await tx.discountCode.findUnique({ where: { id: locked.id } }) : null;
+        if (!code || !code.active) throw new BadRequestException(`${input.discountCode} is not a code we know`);
+        const rule = codeRule(code);
+        const problem = codeProblem(rule, { date: saleDay, locationId: location.id })
+          ?? limitProblem(code, await codeUses(tx, code.id, customer?.id ?? null), customer?.id ?? null);
+        if (problem) throw new BadRequestException(problem);
+        codeApplies = priced.map((x) => !rule.productIds.length || rule.productIds.includes(x.product.id));
+        const base = priced.reduce((t, x, i) => t + (eligible[i] && codeApplies[i] ? x.price.amountKobo : 0n), 0n);
+        try {
+          codeKobo = codeDiscountKobo(rule, base);
+        } catch (err) {
+          if (err instanceof DiscountCodeError) throw new BadRequestException(err.message);
+          throw err;
+        }
+      }
+
+      // Points spent
+      let pointsKobo = 0n;
+      const redeem = input.redeemPoints ?? 0;
+      if (redeem) {
+        if (!customer) throw new BadRequestException('Points need the customer’s phone number');
+        if (redeem < rules.minRedeemPoints) throw new BadRequestException(`At least ${rules.minRedeemPoints} points can be spent at a time`);
+        const balance = await pointsBalance(tx, customer.id);
+        if (redeem > balance) throw new ConflictException(`${customer.fullName} has only ${balance} points`);
+        pointsKobo = pointsToKobo(redeem, rules);
+      }
+
+      let basket;
+      try {
+        basket = priceBasket(
+          priced.map((x, i) => ({ amountKobo: x.price.amountKobo, vatExempt: x.product.vatExempt, eligible: eligible[i]!, codeApplies: codeApplies[i]! })),
+          { codeKobo, pointsKobo },
+        );
+      } catch (err) {
+        if (err instanceof DiscountCodeError) throw new BadRequestException(err.message);
+        throw err;
+      }
+      const total = basket.totalKobo;
       const cost = priced.reduce((t, x) => t + x.price.costKobo, 0n);
 
       const paid = input.payments.reduce((t, p) => t + BigInt(p.amountKobo), 0n);
@@ -113,6 +193,7 @@ export class SalesService {
       const change = paid - total;
       const cash = input.payments.filter((p) => p.method === 'CASH').reduce((t, p) => t + BigInt(p.amountKobo), 0n);
       if (change > cash) throw new BadRequestException('Only cash can be overpaid and given back as change');
+      const earned = customer ? pointsEarned(basket.earnBaseKobo, rules) : 0;
 
       // The sale belongs to the shift the till says it was in, if that is still this cashier's open shift
       // here; otherwise to the cashier's open shift at this branch, if there is one.
@@ -123,13 +204,15 @@ export class SalesService {
         data: {
           shiftId: shift?.id ?? null,
           id: input.id, tenantId: auth.tenantId, number: await this.nextNumber(tx, auth.tenantId, receiptPrefix(location.name)),
-          locationId: location.id, cashierId: auth.userId, source: 'POS', subtotalKobo: subtotal, vatKobo: vat,
-          totalKobo: total, costKobo: cost, changeKobo: change, soldAt: input.soldAt ? new Date(input.soldAt) : new Date(),
+          locationId: location.id, cashierId: auth.userId, source: 'POS', subtotalKobo: basket.subtotalKobo, vatKobo: basket.vatKobo,
+          totalKobo: total, costKobo: cost, changeKobo: change, soldAt,
           madeOffline: input.offline ?? false,
+          customerId: customer?.id ?? null, discountKobo: codeKobo, pointsKobo, pointsRedeemed: redeem, pointsEarned: earned,
         },
       });
 
-      for (const { line, product, price } of priced) {
+      for (const [index, { line, product }] of priced.entries()) {
+        const price = { ...basket.lines[index]!, costKobo: priced[index]!.price.costKobo };
         const rows = await tx.$queryRaw<{ batch_id: string; batch_number: string; expiry_date: Date; quantity: number }[]>`
           SELECT l.batch_id, b.batch_number, b.expiry_date, l.quantity
           FROM stock_levels l JOIN batches b ON b.id = l.batch_id
@@ -150,16 +233,20 @@ export class SalesService {
           throw err;
         }
         // Split the line's money across the batches it came from, in proportion; the last batch takes the rounding.
-        let amountLeft = price.amountKobo, vatLeft = price.vatKobo, costLeft = price.costKobo;
+        let amountLeft = price.amountKobo, vatLeft = price.vatKobo, costLeft = price.costKobo, discountLeft = price.discountKobo;
         for (const [i, pick] of picks.entries()) {
           const last = i === picks.length - 1;
           const share = (v: bigint) => (v * BigInt(pick.quantity)) / BigInt(line.quantity);
           const amount = last ? amountLeft : share(price.amountKobo);
           const lineVat = last ? vatLeft : share(price.vatKobo);
           const lineCost = last ? costLeft : share(price.costKobo);
-          amountLeft -= amount; vatLeft -= lineVat; costLeft -= lineCost;
+          const lineDiscount = last ? discountLeft : share(price.discountKobo);
+          amountLeft -= amount; vatLeft -= lineVat; costLeft -= lineCost; discountLeft -= lineDiscount;
           await tx.saleLine.create({
-            data: { tenantId: auth.tenantId, saleId: sale.id, productId: product.id, batchId: pick.batchId, quantity: pick.quantity, amountKobo: amount, vatKobo: lineVat, costKobo: lineCost },
+            data: {
+              tenantId: auth.tenantId, saleId: sale.id, productId: product.id, batchId: pick.batchId, quantity: pick.quantity,
+              amountKobo: amount, vatKobo: lineVat, costKobo: lineCost, discountKobo: lineDiscount, prescriptionId: line.prescriptionId ?? null,
+            },
           });
           await applyMovement(tx, {
             tenantId: auth.tenantId, productId: product.id, batchId: pick.batchId, locationId: location.id,
@@ -167,11 +254,52 @@ export class SalesService {
           });
         }
       }
-      await tx.salePayment.createMany({
-        data: input.payments.map((p) => ({ tenantId: auth.tenantId, saleId: sale.id, method: p.method, amountKobo: BigInt(p.amountKobo), reference: p.reference || null })),
-      });
-      return { sale: await tx.sale.findUniqueOrThrow({ where: { id: sale.id }, include: saleInclude }), created: true };
+      if (input.payments.length) {
+        await tx.salePayment.createMany({
+          data: input.payments.map((p) => ({ tenantId: auth.tenantId, saleId: sale.id, method: p.method, amountKobo: BigInt(p.amountKobo), reference: p.reference || null })),
+        });
+      }
+      if (code && codeKobo > 0n) {
+        await tx.discountRedemption.create({ data: { tenantId: auth.tenantId, codeId: code.id, saleId: sale.id, customerId: customer?.id ?? null, discountKobo: codeKobo } });
+      }
+      if (customer && redeem) {
+        await tx.loyaltyEntry.create({ data: { tenantId: auth.tenantId, customerId: customer.id, saleId: sale.id, kind: 'REDEEM', points: -redeem, createdById: auth.userId, note: `Spent on sale ${sale.number}` } });
+      }
+      if (customer && earned) {
+        await tx.loyaltyEntry.create({ data: { tenantId: auth.tenantId, customerId: customer.id, saleId: sale.id, kind: 'EARN', points: earned, createdById: auth.userId, note: `Earned on sale ${sale.number}` } });
+      }
+      return { sale: await this.dto(tx, await tx.sale.findUniqueOrThrow({ where: { id: sale.id }, include: saleInclude })), created: true };
     });
+  }
+
+  /**
+   * Every prescription-only line needs a prescription on file for this
+   * customer that covers the product and is still valid on the day of sale.
+   * One with an image must have the image stored.
+   */
+  private async checkPrescriptions(
+    tx: TenantTx,
+    priced: { line: CreateSaleRequest['lines'][number]; product: { id: string; name: string; prescriptionOnly: boolean } }[],
+    customerId: string | null,
+    saleDay: string,
+  ) {
+    const needed = priced.filter((x) => x.product.prescriptionOnly);
+    const stray = priced.find((x) => !x.product.prescriptionOnly && x.line.prescriptionId);
+    if (stray) throw new BadRequestException(`${stray.product.name} does not need a prescription`);
+    if (!needed.length) return;
+    const missing = needed.find((x) => !x.line.prescriptionId);
+    if (missing) throw new BadRequestException(`${missing.product.name} needs a prescription checked by a pharmacist`);
+    if (!customerId) throw new BadRequestException('A prescription sale needs the customer’s phone number');
+    const ids = [...new Set(needed.map((x) => x.line.prescriptionId!))];
+    const rows = await tx.prescription.findMany({ where: { id: { in: ids } } });
+    const byId = new Map(rows.map((r) => [r.id, r]));
+    for (const { line, product } of needed) {
+      const rx = byId.get(line.prescriptionId!);
+      if (!rx || rx.customerId !== customerId) throw new BadRequestException(`The prescription for ${product.name} is not on file for this customer`);
+      if (!rx.productIds.includes(product.id)) throw new BadRequestException(`The prescription on file does not cover ${product.name}`);
+      if (toIsoDate(rx.validUntil) < saleDay) throw new BadRequestException(`The prescription for ${product.name} ran out on ${toIsoDate(rx.validUntil)}`);
+      if (rx.kind === 'UPLOAD' && !rx.fileMime) throw new BadRequestException(`The prescription image for ${product.name} has not arrived yet`);
+    }
   }
 
   list(auth: AuthContext, f: { locationId?: string; date?: string }): Promise<SaleSummaryDto[]> {
@@ -187,7 +315,8 @@ export class SalesService {
         take: 300,
       });
       return rows.map((s) => {
-        const { subtotalKobo: _s, vatKobo: _v, changeKobo: _c, lines: _l, payments: _p, ...summary } = toDto(s);
+        const { subtotalKobo: _s, vatKobo: _v, changeKobo: _c, lines: _l, payments: _p, grossKobo: _g, discountCode: _dc, discountKobo: _d,
+          pointsRedeemed: _pr, pointsKobo: _pk, pointsEarned: _pe, pointsBalance: _pb, ...summary } = toDto(s);
         return summary;
       });
     });
@@ -197,7 +326,7 @@ export class SalesService {
     return this.prisma.withTenant(auth.tenantId, async (tx) => {
       const s = await tx.sale.findUnique({ where: { id }, include: saleInclude });
       if (!s) throw new NotFoundException('Sale not found');
-      return toDto(s);
+      return this.dto(tx, s);
     });
   }
 

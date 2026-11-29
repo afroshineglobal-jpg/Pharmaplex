@@ -9,6 +9,8 @@ const ROLE_LABEL: Record<SessionUser['role'], string> = {
 const NAV = [
   ['', 'Dashboard'],
   ['sales', 'Sales'],
+  ['customers', 'Customers'],
+  ['codes', 'Discount codes'],
   ['stock', 'Stock'],
   ['shelves', 'Shelves'],
   ['expiring', 'Expiring soon'],
@@ -22,7 +24,9 @@ const INVESTOR_NAV = ['investor', 'Investor overview'] as const;
 const navFor = (role: SessionUser['role']) =>
   role === 'INVESTOR'
     ? [INVESTOR_NAV, ...NAV.filter(([p]) => ['', 'sales', 'stock', 'shelves', 'expiring'].includes(p))]
-    : role === 'OWNER' ? [...NAV, INVESTOR_NAV] : NAV;
+    : role === 'OWNER' ? [...NAV, INVESTOR_NAV]
+      : role === 'STOREKEEPER' ? NAV.filter(([p]) => p !== 'customers' && p !== 'codes')
+        : role === 'CASHIER' ? NAV.filter(([p]) => p !== 'codes') : NAV;
 
 export function Layout({ user, section, onSignOut, children }: { user: SessionUser; section: string; onSignOut: () => void; children: ReactNode }) {
   return (

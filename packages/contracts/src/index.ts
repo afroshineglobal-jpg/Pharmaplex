@@ -318,6 +318,16 @@ export interface ReorderSuggestionDto {
 
 // ---- M3: sales ----
 
+/** A phone number as typed; the server puts it in +234… form. */
+export const phoneText = z.string().trim().min(7, 'Enter the phone number').max(24).regex(/^[+\d][\d\s().-]*$/, 'Use digits only, such as 0803 123 4567');
+export const customerRefSchema = z.object({
+  phone: phoneText,
+  /** Needed the first time a phone number is used */
+  fullName: z.string().trim().min(2, 'Enter the customer’s name').max(120).optional(),
+});
+export type CustomerRef = z.infer<typeof customerRefSchema>;
+const discountCodeText = z.string().trim().min(3).max(32).transform((c) => c.toUpperCase()).pipe(z.string().regex(/^[A-Z0-9][A-Z0-9_-]{2,31}$/, 'Codes use letters, numbers, dashes and underscores'));
+
 export const PAYMENT_METHODS = ['CASH', 'TRANSFER', 'CARD'] as const;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 
@@ -335,12 +345,20 @@ export const createSaleSchema = z.object({
     productId: uuid,
     /** Base units (tablets, bottles...) */
     quantity: z.number().int().positive().max(100_000),
+    /** Needed for a prescription-only product */
+    prescriptionId: uuid.optional(),
   })).min(1, 'Add at least one product').max(100).refine(uniqueProducts, 'Each product can appear only once'),
+  /** Who is buying, by phone number. Leave out for a walk-in. */
+  customer: customerRefSchema.optional(),
+  /** A discount code typed or scanned at the till */
+  discountCode: discountCodeText.optional(),
+  /** Loyalty points the customer chose to spend */
+  redeemPoints: z.number().int().positive().max(10_000_000).optional(),
   payments: z.array(z.object({
     method: z.enum(PAYMENT_METHODS),
     amountKobo: kobo,
     reference: z.string().trim().max(60).optional(),
-  })).min(1, 'Add a payment').max(5),
+  })).max(5),
 });
 export type CreateSaleRequest = z.infer<typeof createSaleSchema>;
 
@@ -357,6 +375,7 @@ export interface SaleSummaryDto {
   itemCount: number;
   totalKobo: string;
   methods: PaymentMethod[];
+  customer: { id: string; phone: string; fullName: string } | null;
 }
 
 export interface SaleDto extends SaleSummaryDto {
@@ -372,10 +391,22 @@ export interface SaleDto extends SaleSummaryDto {
     batchNumber: string | null;
     expiryDate: string | null;
     quantity: number;
+    /** After discounts, before VAT */
     amountKobo: string;
     vatKobo: string;
+    discountKobo: string;
+    prescriptionId: string | null;
   }[];
   payments: { method: PaymentMethod; amountKobo: string; reference: string | null }[];
+  /** Before discounts and VAT */
+  grossKobo: string;
+  discountCode: string | null;
+  discountKobo: string;
+  pointsRedeemed: number;
+  pointsKobo: string;
+  pointsEarned: number;
+  /** The customer's points after this sale, when there is a customer */
+  pointsBalance: number | null;
 }
 
 export interface SalesReportDto {
@@ -519,4 +550,175 @@ export interface ShelfDto {
 export interface ShelfDetailDto extends ShelfDto {
   locationName: string;
   products: { productId: string; name: string; sku: string; barcode: string | null; category: string; unitName: string; packSize: number; packPriceKobo: string; onHand: number }[];
+}
+
+// ---- M4b: customers, prescriptions, loyalty and discount codes ----
+
+export const createCustomerSchema = z.object({
+  phone: phoneText,
+  fullName: z.string().trim().min(2, 'Enter the customer’s name').max(120),
+  email: z.string().trim().email().max(160).optional().or(z.literal('').transform(() => undefined)),
+});
+export type CreateCustomerRequest = z.input<typeof createCustomerSchema>;
+
+export const updateCustomerSchema = z.object({
+  fullName: z.string().trim().min(2).max(120).optional(),
+  email: z.string().trim().email().max(160).nullable().optional().or(z.literal('').transform(() => null)),
+});
+export type UpdateCustomerRequest = z.input<typeof updateCustomerSchema>;
+
+export const adjustPointsSchema = z.object({
+  points: z.number().int().min(-1_000_000).max(1_000_000).refine((p) => p !== 0, 'Points cannot be zero'),
+  note: z.string().trim().min(3, 'Say why').max(200),
+});
+export type AdjustPointsRequest = z.infer<typeof adjustPointsSchema>;
+
+/** A prescription on file that can still be used. */
+export interface PrescriptionDto {
+  id: string;
+  kind: 'UPLOAD' | 'OVERRIDE';
+  prescriber: string | null;
+  facility: string | null;
+  issuedOn: string | null;
+  validUntil: string;
+  productIds: string[];
+  productNames: string[];
+  overrideReason: string | null;
+  approvedByName: string;
+  recordedByName: string;
+  locationName: string;
+  hasFile: boolean;
+  fileMime: string | null;
+  createdAt: string;
+}
+
+export interface CustomerDto {
+  id: string;
+  phone: string;
+  fullName: string;
+  email: string | null;
+  createdAt: string;
+  pointsBalance: number;
+  visits: number;
+  spentKobo: string;
+  lastVisit: string | null;
+}
+
+/** What the till gets back when it looks up a phone number. */
+export interface CustomerLookupDto extends CustomerDto {
+  /** Prescriptions still valid today */
+  prescriptions: PrescriptionDto[];
+}
+
+export interface CustomerDetailDto extends CustomerDto {
+  firstLocationName: string | null;
+  sales: (SaleSummaryDto & {
+    lines: { productId: string; productName: string; quantity: number; unitName: string; packSize: number; batchNumber: string | null; prescriptionOnly: boolean }[];
+    discountKobo: string; pointsKobo: string; pointsEarned: number; pointsRedeemed: number; discountCode: string | null;
+  })[];
+  prescriptions: PrescriptionDto[];
+  points: { id: string; kind: 'EARN' | 'REDEEM' | 'ADJUST'; points: number; note: string | null; saleId: string | null; saleNumber: string | null; byName: string; at: string }[];
+}
+
+export const loyaltySettingsSchema = z.object({
+  earnEveryKobo: kobo.refine((k) => BigInt(k) > 0n, 'Must be more than zero'),
+  pointValueKobo: kobo.refine((k) => BigInt(k) > 0n, 'Must be more than zero'),
+  minRedeemPoints: z.number().int().min(0).max(1_000_000),
+  prescriptionItemsEligible: z.boolean(),
+});
+export type LoyaltySettingsDto = z.infer<typeof loyaltySettingsSchema>;
+
+export const PRESCRIPTION_MIME = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'] as const;
+export const PRESCRIPTION_MAX_BYTES = 10 * 1024 * 1024;
+
+export const createPrescriptionSchema = z.object({
+  /** Made by the till, so sending it twice stores it once */
+  id: uuid,
+  locationId: uuid,
+  customer: customerRefSchema,
+  kind: z.enum(['UPLOAD', 'OVERRIDE']),
+  prescriber: z.string().trim().max(120).optional(),
+  facility: z.string().trim().max(160).optional(),
+  issuedOn: isoDate.optional(),
+  validUntil: isoDate,
+  productIds: z.array(uuid).min(1, 'Choose the products it covers').max(50),
+  overrideReason: z.string().trim().max(300).optional(),
+  /** A pharmacist other than the person signed in checks it with their password. Leave out when a pharmacist is signed in. */
+  approval: z.object({ pharmacistId: uuid, password: z.string().min(1).max(200) }).optional(),
+}).refine((p) => p.kind !== 'OVERRIDE' || (p.overrideReason ?? '').length >= 10, { message: 'Write why the sale goes ahead without a prescription (at least 10 characters)', path: ['overrideReason'] });
+export type CreatePrescriptionRequest = z.infer<typeof createPrescriptionSchema>;
+
+export interface PharmacistDto {
+  id: string;
+  fullName: string;
+  locationId: string | null;
+  locationName: string | null;
+}
+
+const optionalDate = isoDate.nullable().optional().or(z.literal('').transform(() => null));
+export const discountCodeSchema = z.object({
+  code: discountCodeText,
+  description: z.string().trim().max(120).optional().or(z.literal('').transform(() => undefined)),
+  kind: z.enum(['PERCENT', 'FIXED']),
+  /** For PERCENT: 1000 = 10% */
+  percentBps: z.number().int().min(1).max(10_000).nullable().optional(),
+  amountKobo: kobo.nullable().optional(),
+  maxDiscountKobo: kobo.nullable().optional(),
+  minSpendKobo: kobo.default('0'),
+  startsOn: optionalDate,
+  endsOn: optionalDate,
+  maxUses: z.number().int().positive().max(10_000_000).nullable().optional(),
+  maxUsesPerCustomer: z.number().int().positive().max(10_000).nullable().optional(),
+  locationIds: z.array(uuid).max(200).default([]),
+  productIds: z.array(uuid).max(500).default([]),
+})
+  .refine((c) => (c.kind === 'PERCENT' ? !!c.percentBps : !!c.amountKobo && BigInt(c.amountKobo) > 0n), { message: 'Give the percent or the naira amount off', path: ['kind'] })
+  .refine((c) => !c.startsOn || !c.endsOn || c.startsOn <= c.endsOn, { message: 'The end date is before the start date', path: ['endsOn'] });
+export type CreateDiscountCodeRequest = z.input<typeof discountCodeSchema>;
+
+export const bulkDiscountCodesSchema = z.object({ codes: z.array(discountCodeSchema).min(1).max(500) });
+export type BulkDiscountCodesRequest = z.input<typeof bulkDiscountCodesSchema>;
+
+export const updateDiscountCodeSchema = z.object({ active: z.boolean().optional(), endsOn: optionalDate });
+export type UpdateDiscountCodeRequest = z.input<typeof updateDiscountCodeSchema>;
+
+/** A discount code, as the till needs it to work out the discount. */
+export interface TillDiscountCodeDto {
+  id: string;
+  code: string;
+  description: string | null;
+  kind: 'PERCENT' | 'FIXED';
+  percentBps: number | null;
+  amountKobo: string | null;
+  maxDiscountKobo: string | null;
+  minSpendKobo: string;
+  startsOn: string | null;
+  endsOn: string | null;
+  locationIds: string[];
+  productIds: string[];
+  /** Has a total or per-customer limit, so the server must check it: needs a connection */
+  limited: boolean;
+  maxUsesPerCustomer: number | null;
+}
+
+export interface DiscountCodeDto extends TillDiscountCodeDto {
+  active: boolean;
+  maxUses: number | null;
+  uses: number;
+  discountGivenKobo: string;
+  createdAt: string;
+  createdByName: string;
+}
+
+/** Can this code be used now, on this sale, by this customer? */
+export interface DiscountCheckDto {
+  ok: boolean;
+  problem: string | null;
+  code: TillDiscountCodeDto | null;
+  usesLeft: number | null;
+}
+
+/** What the till needs for loyalty, cached for offline use. */
+export interface TillLoyaltyDto extends LoyaltySettingsDto {
+  codes: TillDiscountCodeDto[];
 }
