@@ -82,7 +82,8 @@ export function SalePage({ saleId }: { saleId: string }) {
               <div>
                 <a href={`#/stock/${l.productId}`} className="font-medium hover:text-teal-700">{l.productName}</a>
                 <div className="text-xs text-slate-500">
-                  {l.prescriptionId && <Badge tone="red">℞ prescription on file</Badge>}{' '}
+                  {l.prescriptionId && <Badge tone="red">℞ prescription on file</Badge>}
+                  {l.prescriptionBypassed && <Badge tone="amber">⚠ prescription bypassed by {s.cashierName}{l.bypassReason ? `: ${l.bypassReason}` : ''}</Badge>}{' '}
                   {packs(l.quantity, l.packSize, l.unitName)}
                   {l.batchId && <> · batch <a href={`#/batch/${l.batchId}`} className="font-mono text-teal-700 hover:underline">{l.batchNumber}</a>, expires {formatDate(l.expiryDate!)}</>}
                 </div>

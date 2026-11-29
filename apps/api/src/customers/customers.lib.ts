@@ -7,8 +7,8 @@ import { toIsoDate } from '../stock/lagos-date';
 
 /** People who serve customers at the counter. */
 export const SERVES_CUSTOMERS = ['OWNER', 'PHARMACIST', 'CASHIER'] as const;
-/** People who may see prescription images. */
-export const SEES_PRESCRIPTIONS = ['OWNER', 'PHARMACIST'] as const;
+/** People who may see prescription images: everyone who serves customers. */
+export const SEES_PRESCRIPTIONS = SERVES_CUSTOMERS;
 
 export function phoneOrThrow(text: string): string {
   const phone = normalisePhone(text);

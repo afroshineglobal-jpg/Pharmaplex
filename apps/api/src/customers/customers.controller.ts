@@ -106,6 +106,7 @@ export class CustomersController {
           lines: s.lines.map((l) => ({
             productId: l.productId, productName: l.product.name, quantity: l.quantity, unitName: l.product.unitName, packSize: l.product.packSize,
             batchNumber: l.batch?.batchNumber ?? null, prescriptionOnly: l.product.prescriptionOnly,
+            prescriptionBypassed: l.prescriptionBypassed, bypassReason: l.bypassReason,
           })),
           discountKobo: s.discountKobo.toString(), pointsKobo: s.pointsKobo.toString(), pointsEarned: s.pointsEarned, pointsRedeemed: s.pointsRedeemed,
           discountCode: s.discount?.code.code ?? null,

@@ -48,6 +48,7 @@ function toDto(s: SaleWithAll, pointsBalanceNow: number | null = null): SaleDto 
       batchId: l.batchId, batchNumber: l.batch?.batchNumber ?? null, expiryDate: l.batch ? toIsoDate(l.batch.expiryDate) : null,
       quantity: l.quantity, amountKobo: l.amountKobo.toString(), vatKobo: l.vatKobo.toString(),
       discountKobo: l.discountKobo.toString(), prescriptionId: l.prescriptionId,
+      prescriptionBypassed: l.prescriptionBypassed, bypassReason: l.bypassReason,
     })),
     payments: s.payments.map((p) => ({ method: p.method, amountKobo: p.amountKobo.toString(), reference: p.reference })),
     grossKobo: (sum((l) => l.amountKobo) + sum((l) => l.discountKobo)).toString(),
@@ -246,6 +247,8 @@ export class SalesService {
             data: {
               tenantId: auth.tenantId, saleId: sale.id, productId: product.id, batchId: pick.batchId, quantity: pick.quantity,
               amountKobo: amount, vatKobo: lineVat, costKobo: lineCost, discountKobo: lineDiscount, prescriptionId: line.prescriptionId ?? null,
+              prescriptionBypassed: !!(product.prescriptionOnly && line.bypassPrescription),
+              bypassReason: product.prescriptionOnly && line.bypassPrescription ? line.bypassReason || null : null,
             },
           });
           await applyMovement(tx, {
@@ -274,8 +277,9 @@ export class SalesService {
 
   /**
    * Every prescription-only line needs a prescription on file for this
-   * customer that covers the product and is still valid on the day of sale.
-   * One with an image must have the image stored.
+   * customer that covers the product and is still valid on the day of sale
+   * (one with an image must have the image stored), or the cashier's choice
+   * to sell it without one, which the line then records.
    */
   private async checkPrescriptions(
     tx: TenantTx,
@@ -283,12 +287,12 @@ export class SalesService {
     customerId: string | null,
     saleDay: string,
   ) {
-    const needed = priced.filter((x) => x.product.prescriptionOnly);
+    const needed = priced.filter((x) => x.product.prescriptionOnly && !x.line.bypassPrescription);
     const stray = priced.find((x) => !x.product.prescriptionOnly && x.line.prescriptionId);
     if (stray) throw new BadRequestException(`${stray.product.name} does not need a prescription`);
     if (!needed.length) return;
     const missing = needed.find((x) => !x.line.prescriptionId);
-    if (missing) throw new BadRequestException(`${missing.product.name} needs a prescription checked by a pharmacist`);
+    if (missing) throw new BadRequestException(`${missing.product.name} needs a prescription: upload it, or choose to sell without one`);
     if (!customerId) throw new BadRequestException('A prescription sale needs the customer’s phone number');
     const ids = [...new Set(needed.map((x) => x.line.prescriptionId!))];
     const rows = await tx.prescription.findMany({ where: { id: { in: ids } } });

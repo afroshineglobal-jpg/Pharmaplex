@@ -1,15 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import type {
-  CreatePrescriptionRequest, CustomerDetailDto, CustomerLookupDto, PharmacistDto, PrescriptionDto, SessionUser, TillDiscountCodeDto,
+  CreatePrescriptionRequest, CustomerDetailDto, CustomerLookupDto, PrescriptionDto, SessionUser, TillDiscountCodeDto,
   TillLoyaltyDto, TillProductDto,
 } from '@pharmaplex/contracts';
 import { PRESCRIPTION_MAX_BYTES } from '@pharmaplex/contracts';
 import { codeProblem, displayPhone, normalisePhone, type DiscountCodeRule, type LoyaltyRules } from '@pharmaplex/domain';
-import { api, isTemporary } from './api';
+import { api, ApiError, isTemporary } from './api';
 import { formatDate, formatDateTime, naira, packs } from './format';
 import { Modal } from './Modal';
 import type { PendingPrescription } from './offline/outbox';
-import { tillCache } from './offline/till';
 
 /** The customer on the current sale, by phone number. `known` is what the server had on file (null if new, or offline). */
 export interface TillCustomer {
@@ -57,12 +56,13 @@ export function CustomerPanel({ customer, onChange, online, onHistory }: {
   customer: TillCustomer | null; onChange: (c: TillCustomer | null) => void; online: boolean; onHistory: (id: string) => void;
 }) {
   const [phone, setPhone] = useState('');
-  const [state, setState] = useState<'idle' | 'looking' | 'new' | 'offline'>('idle');
+  const [state, setState] = useState<'idle' | 'looking' | 'new' | 'register' | 'offline'>('idle');
   const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
   const [error, setError] = useState('');
   const nameRef = useRef<HTMLInputElement>(null);
-  useEffect(() => { if (!customer) { setPhone(''); setState('idle'); setName(''); setError(''); } }, [customer]);
-  useEffect(() => { if (state === 'new' || state === 'offline') nameRef.current?.focus(); }, [state]);
+  useEffect(() => { if (!customer) { setPhone(''); setState('idle'); setName(''); setEmail(''); setError(''); } }, [customer]);
+  useEffect(() => { if (state === 'new' || state === 'register' || state === 'offline') nameRef.current?.focus(); }, [state]);
 
   const find = async () => {
     setError('');
@@ -80,16 +80,20 @@ export function CustomerPanel({ customer, onChange, online, onHistory }: {
   };
 
   const signUp = async () => {
-    const normal = normalisePhone(phone)!;
+    const normal = normalisePhone(phone);
+    if (!normal) return setError('Enter the phone number above, like 0803 123 4567');
     if (name.trim().length < 2) return setError('Enter the customer’s name');
     setError('');
     if (state === 'offline') return onChange({ phone: normal, fullName: name.trim(), known: null, unchecked: true });
     try {
-      const made = await api.createCustomer({ phone: normal, fullName: name.trim() });
+      const made = await api.createCustomer({ phone: normal, fullName: name.trim(), email: email.trim() });
       onChange({ phone: made.phone, fullName: made.fullName, known: { ...made, prescriptions: [] } });
     } catch (e) {
       // Lost the connection between the lookup and the sign-up: the sale signs them up when it is sent.
-      if (isTemporary(e)) onChange({ phone: normal, fullName: name.trim(), known: null, unchecked: true });
+      if (isTemporary(e)) return onChange({ phone: normal, fullName: name.trim(), known: null, unchecked: true });
+      // Already a customer: use the one on file.
+      const found = e instanceof ApiError && e.status === 409 ? await api.lookupCustomer(normal).catch(() => null) : null;
+      if (found) onChange({ phone: found.phone, fullName: found.fullName, known: found });
       else setError(e instanceof Error ? e.message : 'Could not sign up the customer');
     }
   };
@@ -123,15 +127,20 @@ export function CustomerPanel({ customer, onChange, online, onHistory }: {
         <button onClick={find} disabled={state === 'looking' || !phone.trim()} className="rounded-lg bg-teal-700 px-3 text-sm font-semibold text-white disabled:opacity-50">
           {state === 'looking' ? '…' : 'Find'}
         </button>
+        <button onClick={() => { setState(online ? 'register' : 'offline'); setError(''); }} title="Register a new customer" className="whitespace-nowrap rounded-lg px-2.5 text-sm font-medium text-sky-800 ring-1 ring-sky-300 hover:bg-sky-50">+ New</button>
       </div>
-      {(state === 'new' || state === 'offline') && (
+      {(state === 'new' || state === 'register' || state === 'offline') && (
         <div className="space-y-1.5 rounded-lg bg-sky-50 p-2.5 ring-1 ring-sky-200">
           <p className="text-xs text-sky-900">
-            {state === 'new' ? 'First time here. Add their name to sign them up and start earning points.' : 'Offline, so the number can’t be checked. Enter the name; if they are already a customer, the name on file is kept.'}
+            {state === 'new' ? 'First time here. Add their name to sign them up and start earning points.'
+              : state === 'register' ? 'New customer: enter the phone number above, their name, and an email if they have one.'
+                : 'Offline, so the number can’t be checked. Enter the name; if they are already a customer, the name on file is kept.'}
           </p>
+          <input ref={nameRef} className={input} placeholder="Full name" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && signUp()} maxLength={120} />
+          {state !== 'offline' && <input className={input} type="email" placeholder="Email (optional)" value={email} onChange={(e) => setEmail(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && signUp()} maxLength={160} />}
           <div className="flex gap-2">
-            <input ref={nameRef} className={input} placeholder="Full name" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && signUp()} maxLength={120} />
-            <button onClick={signUp} className="rounded-lg bg-sky-700 px-3 text-sm font-semibold text-white">{state === 'new' ? 'Sign up' : 'Use'}</button>
+            <button onClick={signUp} className="rounded-lg bg-sky-700 px-3 py-1.5 text-sm font-semibold text-white">{state === 'offline' ? 'Use' : 'Register customer'}</button>
+            <button onClick={() => { setState('idle'); setError(''); }} className="rounded-lg px-3 py-1.5 text-sm text-slate-600 ring-1 ring-slate-300">Cancel</button>
           </div>
         </div>
       )}
@@ -235,36 +244,23 @@ async function shrink(file: File): Promise<{ mime: string; data: ArrayBuffer; pr
 }
 
 /**
- * A pharmacist checks the prescription for the prescription-only items in the
- * sale: a photo or PDF of it, or a written reason to sell without one (today only).
+ * Upload the prescription for the prescription-only items in the sale: a photo
+ * or PDF, kept on file for this customer. Whoever serves the customer can do
+ * it; offline it is kept with the sale and sent first when the connection returns.
  */
 export function PrescriptionDialog({ user, locationId, customer, products, onCancel, onAttached }: {
   user: SessionUser; locationId: string; customer: TillCustomer; products: TillProductDto[];
   onCancel: () => void; onAttached: (productIds: string[], rx: AttachedRx) => void;
 }) {
-  const isPharmacist = user.role === 'PHARMACIST';
   const [covers, setCovers] = useState(() => products.map((p) => p.productId));
-  const [kind, setKind] = useState<'UPLOAD' | 'OVERRIDE'>('UPLOAD');
   const [file, setFile] = useState<{ mime: string; data: ArrayBuffer; preview: string; name: string } | null>(null);
   const [prescriber, setPrescriber] = useState('');
   const [facility, setFacility] = useState('');
   const [issuedOn, setIssuedOn] = useState('');
   const [validDays, setValidDays] = useState(30);
-  const [reason, setReason] = useState('');
-  const [pharmacists, setPharmacists] = useState<PharmacistDto[]>([]);
-  const [pharmacistId, setPharmacistId] = useState('');
-  const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const id = useRef(crypto.randomUUID());
-
-  useEffect(() => {
-    if (isPharmacist) return;
-    api.pharmacists()
-      .then((rows) => { setPharmacists(rows); tillCache.savePharmacists(user, rows); })
-      .catch(async () => setPharmacists((await tillCache.pharmacists(user)) ?? []));
-  }, []);
-  useEffect(() => { if (!pharmacistId && pharmacists[0]) setPharmacistId(pharmacists[0].id); }, [pharmacists]);
 
   const pick = async (f: File | undefined) => {
     setError('');
@@ -282,41 +278,36 @@ export function PrescriptionDialog({ user, locationId, customer, products, onCan
   const save = async () => {
     setError('');
     if (!covers.length) return setError('Tick the products it covers');
-    if (kind === 'UPLOAD' && !file) return setError('Take a photo of the prescription, or choose the file');
-    if (kind === 'OVERRIDE' && reason.trim().length < 10) return setError('Write why the sale goes ahead without a prescription');
-    if (!isPharmacist && (!pharmacistId || !password)) return setError('The pharmacist chooses their name and types their password');
+    if (!file) return setError('Take a photo of the prescription, or choose the file');
     const today = lagosToday();
     const request: CreatePrescriptionRequest = {
-      id: id.current, locationId, customer: { phone: customer.phone, fullName: customer.fullName }, kind, productIds: covers,
-      validUntil: kind === 'OVERRIDE' ? today : addDays(today, validDays),
-      ...(kind === 'UPLOAD' ? { prescriber: prescriber.trim() || undefined, facility: facility.trim() || undefined, issuedOn: issuedOn || undefined } : { overrideReason: reason.trim() }),
-      ...(!isPharmacist ? { approval: { pharmacistId, password } } : {}),
+      id: id.current, locationId, customer: { phone: customer.phone, fullName: customer.fullName }, kind: 'UPLOAD', productIds: covers,
+      validUntil: addDays(today, validDays),
+      prescriber: prescriber.trim() || undefined, facility: facility.trim() || undefined, issuedOn: issuedOn || undefined,
     };
-    const pendingFile = file ? { mime: file.mime, data: file.data } : undefined;
-    const label = rxLabel({ kind, prescriber: prescriber.trim() || null, facility: facility.trim() || null, validUntil: request.validUntil });
+    const pendingFile = { mime: file.mime, data: file.data };
+    const label = rxLabel({ kind: 'UPLOAD', prescriber: prescriber.trim() || null, facility: facility.trim() || null, validUntil: request.validUntil });
     setBusy(true);
     try {
       await api.createPrescription(request);
-      if (pendingFile) await api.uploadPrescriptionFile(request.id, pendingFile);
+      await api.uploadPrescriptionFile(request.id, pendingFile);
       onAttached(covers, { id: request.id, label });
     } catch (e) {
-      if (isTemporary(e) && isPharmacist) {
-        // Offline at a pharmacist's till: keep it with the sale, and send it first when the connection returns.
+      if (isTemporary(e)) {
+        // Offline: keep it with the sale, and send it first when the connection returns.
         onAttached(covers, { id: request.id, label: `${label} · sends when back online`, pending: { request, file: pendingFile } });
         return;
       }
-      setError(isTemporary(e)
-        ? 'A pharmacist’s password can only be checked online. Ask the pharmacist to sell this at their own till, or wait for the connection.'
-        : e instanceof Error ? e.message : 'Could not save the prescription');
+      setError(e instanceof Error ? e.message : 'Could not save the prescription');
       setBusy(false);
     }
   };
 
   return (
-    <Modal title="Prescription check" onClose={busy ? undefined : onCancel}>
+    <Modal title="Upload prescription" onClose={busy ? undefined : onCancel}>
       <div className="space-y-4 p-5 text-sm">
         <p className="rounded-lg bg-rose-50 px-3 py-2 text-rose-800 ring-1 ring-rose-200">
-          For <b>{customer.fullName}</b> ({displayPhone(customer.phone)}). A pharmacist must check every prescription-only item.
+          For <b>{customer.fullName}</b> ({displayPhone(customer.phone)}). It is kept on file, so it can be used for repeats.
         </p>
         <fieldset className="space-y-1">
           <legend className="font-medium">It covers</legend>
@@ -327,57 +318,29 @@ export function PrescriptionDialog({ user, locationId, customer, products, onCan
             </label>
           ))}
         </fieldset>
-        <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1" role="group" aria-label="Prescription">
-          {(['UPLOAD', 'OVERRIDE'] as const).map((k) => (
-            <button key={k} onClick={() => setKind(k)} className={`rounded-lg py-2 ${kind === k ? 'bg-white font-semibold text-teal-800 shadow-sm' : 'text-slate-600'}`}>
-              {k === 'UPLOAD' ? 'Prescription seen' : 'Sell without one'}
-            </button>
-          ))}
-        </div>
-        {kind === 'UPLOAD' ? (
-          <div className="space-y-3">
-            <label className="block font-medium">Photo or PDF of the prescription
-              <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" capture="environment" className="mt-1 block w-full text-sm" onChange={(e) => pick(e.target.files?.[0])} />
-            </label>
-            {file && (file.preview
-              ? <img src={file.preview} alt="Prescription" className="max-h-48 rounded-lg ring-1 ring-slate-200" />
-              : <p className="text-xs text-slate-600">PDF: {file.name} ({Math.round(file.data.byteLength / 1024)} KB)</p>)}
-            <div className="grid grid-cols-2 gap-2">
-              <label className="block">Prescriber<input className={input} value={prescriber} onChange={(e) => setPrescriber(e.target.value)} placeholder="Dr …" maxLength={120} /></label>
-              <label className="block">Hospital or clinic<input className={input} value={facility} onChange={(e) => setFacility(e.target.value)} maxLength={160} /></label>
-              <label className="block">Date written<input type="date" className={input} value={issuedOn} max={lagosToday()} onChange={(e) => setIssuedOn(e.target.value)} /></label>
-              <label className="block">Use for repeats
-                <select className={input} value={validDays} onChange={(e) => setValidDays(Number(e.target.value))}>
-                  <option value={0}>This sale only</option>
-                  <option value={30}>30 days</option>
-                  <option value={90}>90 days</option>
-                  <option value={180}>6 months</option>
-                </select>
-              </label>
-            </div>
-          </div>
-        ) : (
-          <label className="block font-medium">Why the sale goes ahead without a prescription
-            <textarea className={`${input} mt-1`} rows={3} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} placeholder="For example: known patient, repeat of last month’s course, doctor called the pharmacy" />
-            <span className="text-xs font-normal text-slate-500">Covers today only, and is kept in the audit trail.</span>
+        <label className="block font-medium">Photo or PDF of the prescription
+          <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" capture="environment" className="mt-1 block w-full text-sm" onChange={(e) => pick(e.target.files?.[0])} />
+        </label>
+        {file && (file.preview
+          ? <img src={file.preview} alt="Prescription" className="max-h-48 rounded-lg ring-1 ring-slate-200" />
+          : <p className="text-xs text-slate-600">PDF: {file.name} ({Math.round(file.data.byteLength / 1024)} KB)</p>)}
+        <div className="grid grid-cols-2 gap-2">
+          <label className="block">Prescriber<input className={input} value={prescriber} onChange={(e) => setPrescriber(e.target.value)} placeholder="Dr …" maxLength={120} /></label>
+          <label className="block">Hospital or clinic<input className={input} value={facility} onChange={(e) => setFacility(e.target.value)} maxLength={160} /></label>
+          <label className="block">Date written<input type="date" className={input} value={issuedOn} max={lagosToday()} onChange={(e) => setIssuedOn(e.target.value)} /></label>
+          <label className="block">Use for repeats
+            <select className={input} value={validDays} onChange={(e) => setValidDays(Number(e.target.value))}>
+              <option value={0}>This sale only</option>
+              <option value={30}>30 days</option>
+              <option value={90}>90 days</option>
+              <option value={180}>6 months</option>
+            </select>
           </label>
-        )}
-        {isPharmacist ? (
-          <p className="rounded-lg bg-emerald-50 px-3 py-2 text-emerald-800 ring-1 ring-emerald-200">Checked by you, {user.fullName}.</p>
-        ) : (
-          <div className="space-y-2 rounded-lg bg-amber-50 p-3 ring-1 ring-amber-200">
-            <p className="font-medium text-amber-900">Pharmacist’s approval</p>
-            {pharmacists.length === 0 ? <p className="text-xs text-amber-900">No pharmacists found.</p> : (
-              <select className={input} value={pharmacistId} onChange={(e) => setPharmacistId(e.target.value)} aria-label="Pharmacist">
-                {pharmacists.map((p) => <option key={p.id} value={p.id}>{p.fullName}{p.locationName ? ` · ${p.locationName}` : ''}</option>)}
-              </select>
-            )}
-            <input type="password" className={input} placeholder="Pharmacist’s password" aria-label="Pharmacist’s password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="off" />
-          </div>
-        )}
+        </div>
+        <p className="text-xs text-slate-500">Uploaded by {user.fullName}.</p>
         {error && <p className="rounded-md bg-red-50 px-3 py-2 text-red-700">{error}</p>}
         <button disabled={busy} onClick={save} className="w-full rounded-xl bg-gradient-to-r from-rose-600 to-pink-600 py-3 text-base font-bold text-white shadow hover:brightness-110 disabled:opacity-60">
-          {busy ? 'Saving…' : 'Approve and attach'}
+          {busy ? 'Saving…' : 'Save and attach'}
         </button>
       </div>
     </Modal>
@@ -405,16 +368,27 @@ export function CustomerHistory({ customerId, onClose }: { customerId: string; o
                     <li key={s.id} className="px-3 py-2">
                       <div className="flex justify-between"><span className="font-medium">{formatDateTime(s.soldAt)} · {s.locationName}</span><span className="font-semibold">{naira(s.totalKobo)}</span></div>
                       <div className="text-xs text-slate-500">{s.lines.map((l) => `${l.productName} (${packs(l.quantity, l.packSize, l.unitName)})${l.prescriptionOnly ? ' ℞' : ''}`).join(', ')}</div>
+                      {s.lines.some((l) => l.prescriptionBypassed) && <BypassNote lines={s.lines} cashier={s.cashierName} />}
                     </li>
                   ))}
                 </ul>
               )}
             </section>
-            <PrescriptionList items={c.prescriptions} canView={false} />
+            <PrescriptionList items={c.prescriptions} canView />
           </>
         )}
       </div>
     </Modal>
+  );
+}
+
+/** "Prescription bypassed" on a sale: which items, who sold them, and why. */
+export function BypassNote({ lines, cashier }: { lines: { productName: string; prescriptionBypassed: boolean; bypassReason: string | null }[]; cashier: string }) {
+  const bypassed = lines.filter((l) => l.prescriptionBypassed);
+  return (
+    <div className="mt-1 rounded bg-amber-50 px-2 py-1 text-xs text-amber-900 ring-1 ring-amber-200">
+      ⚠ Prescription bypassed by {cashier}: {bypassed.map((l) => `${l.productName}${l.bypassReason ? ` (${l.bypassReason})` : ''}`).join(', ')}
+    </div>
   );
 }
 
@@ -442,7 +416,7 @@ export function PrescriptionList({ items, canView }: { items: PrescriptionDto[];
                 <div className="font-medium">{p.productNames.join(', ')}</div>
                 <div className="text-xs text-slate-500">
                   {p.kind === 'OVERRIDE' ? `Without a prescription: ${p.overrideReason}` : `${p.prescriber ?? 'Prescriber not given'}${p.facility ? `, ${p.facility}` : ''}`}
-                  {' · '}checked by {p.approvedByName} at {p.locationName}, {formatDateTime(p.createdAt)}
+                  {' · '}{p.approvedByName === p.recordedByName ? `uploaded by ${p.recordedByName}` : `uploaded by ${p.recordedByName}, confirmed by ${p.approvedByName}`} at {p.locationName}, {formatDateTime(p.createdAt)}
                 </div>
                 <div className={`text-xs ${p.validUntil >= today ? 'text-emerald-700' : 'text-slate-400'}`}>{p.validUntil >= today ? `Valid to ${formatDate(p.validUntil)}` : `Ran out ${formatDate(p.validUntil)}`}</div>
               </div>

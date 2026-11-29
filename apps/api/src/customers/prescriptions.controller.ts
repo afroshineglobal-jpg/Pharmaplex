@@ -31,8 +31,8 @@ const MAX_VALID_DAYS = 366;
 interface Reply { header(name: string, value: string): unknown }
 
 /**
- * Prescriptions on file. A pharmacist checks each one: the pharmacist signed
- * in at the till, or one who confirms with their password at a cashier's till.
+ * Prescriptions on file, uploaded at the till by whoever serves the customer.
+ * A pharmacist can confirm one with their password; otherwise the uploader is on record.
  */
 @Controller()
 export class PrescriptionsController {
@@ -64,17 +64,16 @@ export class PrescriptionsController {
       const existing = await tx.prescription.findUnique({ where: { id: body.id }, include: prescriptionInclude });
       if (existing) return (await prescriptionDtos(tx, [existing]))[0]!;
 
-      // Who checked it: the pharmacist signed in, or a pharmacist who typed their password here.
-      let approvedById: string;
+      // Who checked it: a pharmacist who confirmed with their password, or else the person who uploaded it.
+      // A sale without a prescription (OVERRIDE) still needs a pharmacist; a cashier bypasses at the till instead.
+      let approvedById = auth.userId;
       if (body.approval) {
         const p = await tx.user.findUnique({ where: { id: body.approval.pharmacistId } });
         const ok = p && p.active && p.role === 'PHARMACIST' && (await argon2.verify(p.passwordHash, body.approval.password));
         if (!ok) throw new UnauthorizedException('That pharmacist’s password is not right');
         approvedById = p.id;
-      } else if (auth.role === 'PHARMACIST') {
-        approvedById = auth.userId;
-      } else {
-        throw new ForbiddenException('A pharmacist has to check this prescription');
+      } else if (body.kind === 'OVERRIDE' && auth.role !== 'PHARMACIST') {
+        throw new ForbiddenException('Only a pharmacist can record a sale without a prescription here');
       }
 
       const location = await tx.location.findUnique({ where: { id: body.locationId } });
@@ -123,7 +122,7 @@ export class PrescriptionsController {
     }, { timeout: 30_000 });
   }
 
-  /** Only pharmacists and the owner may look at a prescription. */
+  /** The people who serve customers (owner, pharmacists, cashiers) may look at a prescription. */
   @Get('prescriptions/:id/file')
   @Roles(...SEES_PRESCRIPTIONS)
   async file(@Auth() auth: AuthContext, @Param('id', ParseUUIDPipe) id: string, @Res({ passthrough: true }) reply: Reply) {

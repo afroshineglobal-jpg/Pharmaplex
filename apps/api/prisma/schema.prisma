@@ -461,22 +461,25 @@ model Sale {
 
 /// One product (and, for till sales, one batch) on a sale.
 model SaleLine {
-  id             String  @id @default(uuid(7)) @db.Uuid
-  tenantId       String  @map("tenant_id") @db.Uuid
-  saleId         String  @map("sale_id") @db.Uuid
-  productId      String  @map("product_id") @db.Uuid
+  id                   String  @id @default(uuid(7)) @db.Uuid
+  tenantId             String  @map("tenant_id") @db.Uuid
+  saleId               String  @map("sale_id") @db.Uuid
+  productId            String  @map("product_id") @db.Uuid
   /// Null for imported history
-  batchId        String? @map("batch_id") @db.Uuid
+  batchId              String? @map("batch_id") @db.Uuid
   /// Base units sold
-  quantity       Int
+  quantity             Int
   /// Before VAT, in kobo
-  amountKobo     BigInt  @map("amount_kobo")
-  vatKobo        BigInt  @map("vat_kobo")
-  costKobo       BigInt  @map("cost_kobo")
+  amountKobo           BigInt  @map("amount_kobo")
+  vatKobo              BigInt  @map("vat_kobo")
+  costKobo             BigInt  @map("cost_kobo")
   /// Discount code and points taken off this line, before VAT (amountKobo is after them)
-  discountKobo   BigInt  @default(0) @map("discount_kobo")
+  discountKobo         BigInt  @default(0) @map("discount_kobo")
   /// The prescription a prescription-only line was sold against
-  prescriptionId String? @map("prescription_id") @db.Uuid
+  prescriptionId       String? @map("prescription_id") @db.Uuid
+  /// Prescription-only, sold without a prescription after the till warned
+  prescriptionBypassed Boolean @default(false) @map("prescription_bypassed")
+  bypassReason         String? @map("bypass_reason")
 
   tenant       Tenant        @relation(fields: [tenantId], references: [id])
   sale         Sale          @relation(fields: [saleId], references: [id])

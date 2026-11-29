@@ -4,7 +4,7 @@ import { displayPhone, normalisePhone } from '@pharmaplex/domain';
 import { api } from './api';
 import { formatDateTime, naira, packs } from './format';
 import { go } from './router';
-import { CustomerSummary, PrescriptionList } from './TillCustomer';
+import { BypassNote, CustomerSummary, PrescriptionList } from './TillCustomer';
 import { Badge, Card, ErrorText, field, Loading, PageTitle, primaryBtn, secondaryBtn } from './ui';
 
 const KIND: Record<'EARN' | 'REDEEM' | 'ADJUST', [string, 'green' | 'violet' | 'amber']> = {
@@ -146,6 +146,7 @@ export function CustomerPage({ user, customerId }: { user: SessionUser; customer
                     <span className="font-semibold">{naira(s.totalKobo)}</span>
                   </div>
                   <div className="text-xs text-slate-500">{s.lines.map((l) => `${l.productName} (${packs(l.quantity, l.packSize, l.unitName)}${l.batchNumber ? `, ${l.batchNumber}` : ''})${l.prescriptionOnly ? ' ℞' : ''}`).join(' · ')}</div>
+                  {s.lines.some((l) => l.prescriptionBypassed) && <BypassNote lines={s.lines} cashier={s.cashierName} />}
                   <div className="mt-1 flex flex-wrap gap-1">
                     {s.discountCode && <Badge tone="violet">{s.discountCode} −{naira(s.discountKobo)}</Badge>}
                     {s.pointsRedeemed > 0 && <Badge tone="teal">{s.pointsRedeemed} points spent</Badge>}
@@ -157,7 +158,7 @@ export function CustomerPage({ user, customerId }: { user: SessionUser; customer
           </ul>
         )}
       </Card>
-      <Card><div className="p-4"><PrescriptionList items={c.prescriptions} canView={user.role === 'OWNER' || user.role === 'PHARMACIST'} /></div></Card>
+      <Card><div className="p-4"><PrescriptionList items={c.prescriptions} canView={user.role === 'OWNER' || user.role === 'PHARMACIST' || user.role === 'CASHIER'} /></div></Card>
       <Card title="Points">
         {user.role === 'OWNER' && <AdjustPoints customerId={c.id} onDone={load} />}
         <ul className="divide-y divide-slate-100">
