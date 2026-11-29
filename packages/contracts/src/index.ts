@@ -867,3 +867,4 @@ export interface ProductInfoDto {
 }
 
 export * from './api.js';
+export * from './permissions.js';

@@ -9,6 +9,7 @@ import { seedDemoStock } from './seed-stock';
 
 /** Children before parents, so nothing points at a deleted row. */
 const TABLES = [
+  'integration.idempotency_keys', 'integration.outbox',
   'discount_redemptions', 'loyalty_entries', 'sale_payments', 'sale_lines', 'sales', 'shifts',
   'prescription_files', 'prescriptions', 'discount_codes', 'customers', 'loyalty_settings',
   'goods_receipt_lines', 'goods_receipts', 'purchase_order_lines', 'purchase_orders',

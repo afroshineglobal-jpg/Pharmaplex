@@ -9,6 +9,8 @@ generator client {
 
 datasource db {
   provider = "postgresql"
+  // One Postgres schema per bounded context (approved database architecture).
+  schemas  = ["public", "integration"]
 }
 
 enum Role {
@@ -18,11 +20,15 @@ enum Role {
   CASHIER
   /// Read-only seat for investors and board members
   INVESTOR
+
+  @@schema("public")
 }
 
 enum LocationKind {
   WAREHOUSE
   BRANCH
+
+  @@schema("public")
 }
 
 enum MovementKind {
@@ -31,12 +37,16 @@ enum MovementKind {
   TRANSFER_OUT
   TRANSFER_IN
   SALE
+
+  @@schema("public")
 }
 
 enum PaymentMethod {
   CASH
   TRANSFER
   CARD
+
+  @@schema("public")
 }
 
 /// POS: sold at a till and taken from stock by batch.
@@ -44,12 +54,16 @@ enum PaymentMethod {
 enum SaleSource {
   POS
   IMPORT
+
+  @@schema("public")
 }
 
 /// PERCENT takes a share off; FIXED takes a naira amount off.
 enum DiscountKind {
   PERCENT
   FIXED
+
+  @@schema("public")
 }
 
 /// UPLOAD: a prescription image or PDF is on file.
@@ -57,6 +71,8 @@ enum DiscountKind {
 enum PrescriptionKind {
   UPLOAD
   OVERRIDE
+
+  @@schema("public")
 }
 
 /// EARN on a sale, REDEEM spent on a sale, ADJUST by the owner.
@@ -64,6 +80,8 @@ enum LoyaltyEntryKind {
   EARN
   REDEEM
   ADJUST
+
+  @@schema("public")
 }
 
 enum PurchaseOrderStatus {
@@ -72,6 +90,8 @@ enum PurchaseOrderStatus {
   PARTLY_RECEIVED
   RECEIVED
   CANCELLED
+
+  @@schema("public")
 }
 
 /// A customer organisation: a pharmacy chain, and later a distributor.
@@ -108,8 +128,10 @@ model Tenant {
   prescriptionFiles  PrescriptionFile[]
   discountCodes      DiscountCode[]
   discountUses       DiscountRedemption[]
+  idempotencyKeys    IdempotencyKey[]
 
   @@map("tenants")
+  @@schema("public")
 }
 
 /// A warehouse or a branch of a tenant.
@@ -138,6 +160,7 @@ model Location {
   @@unique([tenantId, name])
   @@index([tenantId])
   @@map("locations")
+  @@schema("public")
 }
 
 model User {
@@ -167,6 +190,7 @@ model User {
   @@unique([tenantId, email])
   @@index([tenantId])
   @@map("users")
+  @@schema("public")
 }
 
 /// A sellable product. Stock is counted in base units (tablet, ml, sachet);
@@ -218,6 +242,7 @@ model Product {
   @@unique([tenantId, barcode])
   @@index([tenantId, genericName])
   @@map("products")
+  @@schema("public")
 }
 
 /// A manufacturer's batch (lot) of one product, with its expiry date.
@@ -239,6 +264,7 @@ model Batch {
   @@unique([tenantId, productId, batchNumber])
   @@index([tenantId, expiryDate])
   @@map("batches")
+  @@schema("public")
 }
 
 /// The stock ledger. One row per change of stock of one batch at one
@@ -269,6 +295,7 @@ model StockMovement {
   @@index([tenantId, locationId, createdAt])
   @@index([reference])
   @@map("stock_movements")
+  @@schema("public")
 }
 
 /// Current quantity of each batch at each location. Kept in step with the
@@ -289,6 +316,7 @@ model StockLevel {
   @@id([batchId, locationId])
   @@index([tenantId, locationId, productId])
   @@map("stock_levels")
+  @@schema("public")
 }
 
 /// A company the tenant buys stock from.
@@ -315,6 +343,7 @@ model Supplier {
   @@unique([tenantId, name])
   @@index([tenantId])
   @@map("suppliers")
+  @@schema("public")
 }
 
 /// An order to a supplier for delivery to one location.
@@ -343,6 +372,7 @@ model PurchaseOrder {
   @@unique([tenantId, number])
   @@index([tenantId, status])
   @@map("purchase_orders")
+  @@schema("public")
 }
 
 /// One product on a purchase order. Ordered and received in whole packs.
@@ -364,6 +394,7 @@ model PurchaseOrderLine {
   @@unique([purchaseOrderId, productId])
   @@index([tenantId])
   @@map("purchase_order_lines")
+  @@schema("public")
 }
 
 /// A delivery received against a purchase order (goods received note).
@@ -388,6 +419,7 @@ model GoodsReceipt {
   @@unique([tenantId, number])
   @@index([tenantId, purchaseOrderId])
   @@map("goods_receipts")
+  @@schema("public")
 }
 
 /// One batch received on a goods received note.
@@ -409,6 +441,7 @@ model GoodsReceiptLine {
   @@index([tenantId])
   @@index([batchId])
   @@map("goods_receipt_lines")
+  @@schema("public")
 }
 
 /// A completed sale at one location. The id can be made by the till, so a
@@ -461,6 +494,7 @@ model Sale {
   @@index([tenantId, locationId, soldAt])
   @@index([customerId, soldAt])
   @@map("sales")
+  @@schema("public")
 }
 
 /// One product (and, for till sales, one batch) on a sale.
@@ -494,6 +528,7 @@ model SaleLine {
   @@index([tenantId, productId])
   @@index([saleId])
   @@map("sale_lines")
+  @@schema("public")
 }
 
 model SalePayment {
@@ -510,6 +545,7 @@ model SalePayment {
 
   @@index([saleId])
   @@map("sale_payments")
+  @@schema("public")
 }
 
 /// A cashier's turn at a till: opened with a cash float, closed with a cash count.
@@ -533,6 +569,7 @@ model Shift {
 
   @@index([tenantId, locationId, openedAt])
   @@map("shifts")
+  @@schema("public")
 }
 
 /// A place inside a location where stock sits: a rack and shelf such as "A-2", or a bay or fridge.
@@ -555,6 +592,7 @@ model Shelf {
   @@unique([tenantId, locationId, code])
   @@index([tenantId, locationId])
   @@map("shelves")
+  @@schema("public")
 }
 
 /// Where a product is kept at one location: its home shelf.
@@ -573,6 +611,7 @@ model ProductPlacement {
   @@id([productId, locationId])
   @@index([tenantId, shelfId])
   @@map("product_placements")
+  @@schema("public")
 }
 
 /// A customer, known by phone number across every branch of the chain.
@@ -597,6 +636,7 @@ model Customer {
   @@unique([tenantId, phone])
   @@index([tenantId, fullName])
   @@map("customers")
+  @@schema("public")
 }
 
 /// The owner's loyalty rules. No row means the defaults.
@@ -614,6 +654,7 @@ model LoyaltySettings {
   tenant Tenant @relation(fields: [tenantId], references: [id])
 
   @@map("loyalty_settings")
+  @@schema("public")
 }
 
 /// The points ledger: one row per change to a customer's points. Never updated or deleted.
@@ -637,6 +678,7 @@ model LoyaltyEntry {
   @@index([tenantId, customerId, createdAt])
   @@index([saleId])
   @@map("loyalty_entries")
+  @@schema("public")
 }
 
 /// A prescription on file for a customer, checked by a pharmacist. The id can
@@ -673,6 +715,7 @@ model Prescription {
 
   @@index([tenantId, customerId, validUntil])
   @@map("prescriptions")
+  @@schema("public")
 }
 
 /// The image or PDF of a prescription, kept apart so lists never load it.
@@ -687,6 +730,7 @@ model PrescriptionFile {
   prescription Prescription @relation(fields: [prescriptionId], references: [id])
 
   @@map("prescription_files")
+  @@schema("public")
 }
 
 /// A discount code the owner made. Typed at the till or scanned from its QR code.
@@ -723,6 +767,7 @@ model DiscountCode {
 
   @@unique([tenantId, code])
   @@map("discount_codes")
+  @@schema("public")
 }
 
 /// One use of a discount code on a sale.
@@ -742,4 +787,58 @@ model DiscountRedemption {
 
   @@index([codeId, customerId])
   @@map("discount_redemptions")
+  @@schema("public")
+}
+
+// ---------------------------------------------------------------------------
+// integration schema: outbox, inbox and idempotency keys
+// (migration 20261130090000_integration_outbox; outbox is partitioned by day)
+// ---------------------------------------------------------------------------
+
+/// Events written in the same transaction as the change they describe.
+model OutboxEvent {
+  id               String    @db.Uuid
+  tenantId         String    @map("tenant_id") @db.Uuid
+  aggregateType    String    @map("aggregate_type")
+  aggregateId      String    @map("aggregate_id") @db.Uuid
+  aggregateVersion Int       @map("aggregate_version")
+  eventType        String    @map("event_type")
+  payload          Json
+  occurredAt       DateTime  @default(now()) @map("occurred_at") @db.Timestamptz(6)
+  publishedAt      DateTime? @map("published_at") @db.Timestamptz(6)
+  attempts         Int       @default(0) @db.SmallInt
+
+  @@id([id, occurredAt])
+  @@index([tenantId, aggregateType, aggregateId, aggregateVersion], map: "outbox_aggregate_idx")
+  @@map("outbox")
+  @@schema("integration")
+}
+
+/// One row per (consumer, event) already handled.
+model InboxEntry {
+  consumer    String
+  eventId     String   @map("event_id") @db.Uuid
+  processedAt DateTime @default(now()) @map("processed_at") @db.Timestamptz(6)
+
+  @@id([consumer, eventId])
+  @@map("inbox")
+  @@schema("integration")
+}
+
+/// The first response to a request with an Idempotency-Key, kept until it expires.
+model IdempotencyKey {
+  tenantId    String   @map("tenant_id") @db.Uuid
+  key         String
+  route       String
+  requestHash String   @map("request_hash")
+  response    Json?
+  statusCode  Int?     @map("status_code") @db.SmallInt
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  expiresAt   DateTime @map("expires_at") @db.Timestamptz(6)
+  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([tenantId, key])
+  @@index([expiresAt], map: "idempotency_keys_expiry_idx")
+  @@map("idempotency_keys")
+  @@schema("integration")
 }

@@ -92,3 +92,23 @@ export const readinessSchema = z.object({
   checks: z.record(z.enum(['up', 'down', 'not_configured'])),
 });
 export type Readiness = z.infer<typeof readinessSchema>;
+
+/** POST /api/v1/diagnostics/pings */
+export const recordPingSchema = z.object({
+  note: z.string().trim().min(1).max(200).optional(),
+});
+export type RecordPing = z.infer<typeof recordPingSchema>;
+
+export const pingRecordedSchema = z.object({
+  pingId: z.string().uuid(),
+  eventId: z.string().uuid(),
+});
+export type PingRecorded = z.infer<typeof pingRecordedSchema>;
+
+/** GET /api/v1/diagnostics/outbox */
+export const outboxStatsSchema = z.object({
+  unpublished: z.number().int(),
+  oldestUnpublishedAt: z.string().nullable(),
+  recentPings: z.array(z.object({ eventId: z.string().uuid(), note: z.string().nullable(), occurredAt: z.string() })),
+});
+export type OutboxStats = z.infer<typeof outboxStatsSchema>;
