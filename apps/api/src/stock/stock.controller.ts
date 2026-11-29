@@ -1,8 +1,10 @@
 import { Body, Controller, Get, Param, ParseIntPipe, ParseUUIDPipe, Post, Query, DefaultValuePipe } from '@nestjs/common';
 import {
-  adjustStockSchema, receiveStockSchema, transferStockSchema,
-  type AdjustStockRequest, type ReceiveStockRequest, type TransferStockRequest,
+  adjustStockSchema, createProductSchema, receiveStockSchema, stockImportSchema, transferStockSchema,
+  type AdjustStockRequest, type ReceiveStockRequest, type StockImportRequest, type TransferStockRequest,
 } from '@pharmaplex/contracts';
+import { z } from 'zod';
+import { CatalogueService } from './catalogue.service';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth, Roles } from '../auth/decorators';
 import { ZodPipe } from '../common/zod.pipe';
@@ -13,7 +15,7 @@ const optionalUuid = new ParseUUIDPipe({ optional: true });
 
 @Controller()
 export class StockController {
-  constructor(private readonly stock: StockService, private readonly events: EventsService) {}
+  constructor(private readonly stock: StockService, private readonly events: EventsService, private readonly catalogue: CatalogueService) {}
 
   private async changed<T>(auth: AuthContext, locationId: string, work: Promise<T>): Promise<T> {
     const result = await work;
@@ -66,5 +68,21 @@ export class StockController {
   @Roles('OWNER', 'PHARMACIST', 'STOREKEEPER')
   transfer(@Auth() auth: AuthContext, @Body(new ZodPipe(transferStockSchema)) body: TransferStockRequest) {
     return this.changed(auth, body.toLocationId, this.stock.transfer(auth, body));
+  }
+
+  /** A new product in the catalogue, with no stock yet. */
+  @Post('products')
+  @Roles('OWNER', 'PHARMACIST', 'STOREKEEPER')
+  createProduct(@Auth() auth: AuthContext, @Body(new ZodPipe(createProductSchema)) body: z.output<typeof createProductSchema>) {
+    return this.catalogue.createProduct(auth, body);
+  }
+
+  /** Products and opening stock from a spreadsheet: check first with dryRun, then import. */
+  @Post('stock/import')
+  @Roles('OWNER', 'PHARMACIST', 'STOREKEEPER')
+  async importStock(@Auth() auth: AuthContext, @Body(new ZodPipe(stockImportSchema)) body: StockImportRequest) {
+    const result = await this.catalogue.importStock(auth, body);
+    if (result.ok && !body.dryRun) this.events.publish(auth.tenantId, { type: 'stock.changed' });
+    return result;
   }
 }

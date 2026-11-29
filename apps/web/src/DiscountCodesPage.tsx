@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import type { CreateDiscountCodeRequest, DiscountCodeDto, SessionUser, TillProductDto } from '@pharmaplex/contracts';
 import { api } from './api';
+import { splitCsv } from './csv';
 import { formatDate, naira } from './format';
 import { Modal } from './Modal';
 import { useLocations } from './StockPage';
@@ -180,21 +181,6 @@ function NewCode({ onDone }: { onDone: (ok: boolean) => void }) {
 const CSV_TEMPLATE = 'code,description,type,value,max_discount,min_spend,starts,ends,max_uses,max_uses_per_customer\n'
   + 'SAVE10,10% off everything,percent,10,2000,,,,,1\n'
   + 'SAVE500,N500 off N5000,naira,500,,5000,2026-12-01,2026-12-31,,\n';
-
-/** Split one CSV line, allowing "quoted, values". */
-function splitCsv(line: string): string[] {
-  const out: string[] = [];
-  let cur = '', quoted = false;
-  for (let i = 0; i < line.length; i++) {
-    const ch = line[i]!;
-    if (quoted) {
-      if (ch === '"' && line[i + 1] === '"') { cur += '"'; i++; } else if (ch === '"') quoted = false; else cur += ch;
-    } else if (ch === '"') quoted = true;
-    else if (ch === ',') { out.push(cur); cur = ''; } else cur += ch;
-  }
-  out.push(cur);
-  return out.map((v) => v.trim());
-}
 
 /** Read a codes CSV into requests, or the first problem found with its row number. */
 export function parseCodesCsv(text: string): { codes: CreateDiscountCodeRequest[] } | { problem: string } {

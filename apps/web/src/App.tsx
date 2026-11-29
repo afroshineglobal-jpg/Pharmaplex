@@ -49,7 +49,7 @@ export function App() {
   // The till is full screen; cashiers start there.
   if (section === 'till') return <TillPage user={user} onSignOut={signOut} />;
   let page;
-  if (section === 'stock' && id) page = <ProductPage key={id} user={user} productId={id} />;
+  if (section === 'stock' && id) page = <ProductPage key={id} user={user} productId={id} openReceive={query.get('receive') === '1'} />;
   else if (section === 'stock') page = <StockPage key={query.get('location') ?? ''} user={user} initialLocation={query.get('location')} />;
   else if (section === 'batch' && id) page = <BatchPage key={id} batchId={id} />;
   else if (section === 'expiring') page = <ExpiringPage />;

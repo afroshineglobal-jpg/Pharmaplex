@@ -731,3 +731,84 @@ export interface DiscountCheckDto {
 export interface TillLoyaltyDto extends LoyaltySettingsDto {
   codes: TillDiscountCodeDto[];
 }
+
+// ---- Products and spreadsheet import ----
+
+const yesNo = z.boolean();
+/** An optional text field: blank means not given. */
+const optText = <T extends z.ZodTypeAny>(t: T) => z.preprocess((v) => (typeof v === 'string' && v.trim() === '' ? undefined : v), t.optional());
+export const createProductSchema = z.object({
+  /** Left out: the next PX-0000 number */
+  sku: optText(z.string().trim().max(40).regex(/^[A-Za-z0-9._-]*$/, 'Use letters, numbers, dots and dashes')),
+  name: z.string().trim().min(2, 'Give the product a name').max(160),
+  genericName: z.string().trim().min(2, 'Give the generic name').max(160),
+  strength: optText(z.string().trim().max(60)),
+  dosageForm: z.string().trim().min(2, 'Give the form, such as Tablet').max(60),
+  category: z.string().trim().min(2, 'Give a category').max(60),
+  manufacturer: optText(z.string().trim().max(120)),
+  nafdacNumber: optText(z.string().trim().max(40)),
+  barcode: optText(z.string().trim().max(40).regex(/^[0-9A-Za-z-]*$/, 'A barcode is digits and letters only')),
+  /** The smallest unit sold: tablet, bottle, tube */
+  unitName: z.string().trim().min(2, 'Give the unit, such as tablet').max(30),
+  packSize: z.number().int().min(1).max(10_000),
+  packPriceKobo: kobo,
+  packCostKobo: kobo,
+  sellLooseUnits: yesNo,
+  vatExempt: yesNo,
+  prescriptionOnly: yesNo,
+  /** Low stock below this many base units at a location */
+  reorderLevel: z.number().int().min(0).max(10_000_000).default(0),
+});
+export type CreateProductRequest = z.input<typeof createProductSchema>;
+
+export interface ProductCreatedDto {
+  productId: string;
+  sku: string;
+  name: string;
+}
+
+/** One spreadsheet row, as text, keyed by the column name in the header row. */
+export const stockImportSchema = z.object({
+  rows: z.array(z.record(z.string().max(40), z.string().max(300))).min(1, 'The file has no rows').max(3000, 'Import at most 3,000 rows at a time'),
+  /** Check everything and report, but change nothing */
+  dryRun: z.boolean(),
+});
+export type StockImportRequest = z.infer<typeof stockImportSchema>;
+
+export interface StockImportResultDto {
+  ok: boolean;
+  dryRun: boolean;
+  /** Spreadsheet row numbers, counting the header as row 1 */
+  errors: { row: number; message: string }[];
+  newProducts: number;
+  existingProducts: number;
+  stockLines: number;
+  /** By location name */
+  units: { locationName: string; lines: number; valueKobo: string }[];
+}
+
+/** The import's columns, for the template and the help text. Money is in naira. */
+export const STOCK_IMPORT_COLUMNS = [
+  ['sku', 'Your product code. Matches an existing product; left empty, a new one gets the next PX- number'],
+  ['barcode', 'Matches an existing product if there is no SKU'],
+  ['name', 'Product name, with strength: Amoxil 500mg. Matches an existing product if there is no SKU or barcode'],
+  ['generic_name', 'New products: Amoxicillin'],
+  ['strength', 'Optional: 500mg'],
+  ['dosage_form', 'New products: Tablet, Capsule, Syrup…'],
+  ['category', 'New products: Antibiotic, Antimalarial…'],
+  ['manufacturer', 'Optional'],
+  ['nafdac_number', 'Optional'],
+  ['unit', 'New products: the smallest unit sold, such as tablet'],
+  ['pack_size', 'New products: units in one pack'],
+  ['pack_price', 'New products: selling price of one pack, naira'],
+  ['pack_cost', 'New products: cost of one pack, naira'],
+  ['prescription_only', 'yes or no (default no)'],
+  ['sell_loose', 'Sell single units out of a pack: yes or no (default no)'],
+  ['vat_exempt', 'yes or no (default yes: most medicines are exempt)'],
+  ['reorder_level_packs', 'Optional: low stock below this many packs'],
+  ['location', 'Where the stock is: Central Warehouse, Ikeja Branch… Leave empty to add the product with no stock'],
+  ['batch', 'Batch number from the carton'],
+  ['expiry', 'Expiry date: YYYY-MM-DD or DD/MM/YYYY'],
+  ['packs', 'Whole packs'],
+  ['loose_units', 'Optional: extra single units'],
+] as const;
