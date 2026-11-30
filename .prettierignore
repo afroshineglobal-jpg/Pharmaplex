@@ -28,3 +28,8 @@ packages/contracts/src/*
 deploy
 ops
 docs/*.docx
+
+# nginx files (Prettier would read .inc files as HTML and break them)
+*.inc
+infra/nginx
+infra/docker/gateway/conf
