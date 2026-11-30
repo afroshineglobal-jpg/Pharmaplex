@@ -43,7 +43,11 @@ cp -n /root/p0a-audit-*.txt "$ROOT/audit/" 2>/dev/null || true
 say "3. Data folders (/srv/pharmaplex)"
 install -d -o root -g root -m 0755 "$DATA" "$DATA/prod" "$DATA/staging" "$DATA/backups"
 for env in prod staging; do
-  install -d -o root -g root -m 0700 "$DATA/$env/postgres" "$DATA/$env/postgres-wal" "$DATA/$env/redis"
+  # postgres:18-alpine runs as uid 70 and must be able to enter its own folder
+  # (the image only fixes the owner of the 18/docker folder inside it).
+  install -d -o 70 -g 70 -m 0700 "$DATA/$env/postgres" "$DATA/$env/postgres-wal"
+  # redis:7-alpine fixes its own folder's owner (uid 999) on start.
+  install -d -o root -g root -m 0700 "$DATA/$env/redis"
   # The MinIO image runs as user 65532 and does not fix its own folder's owner.
   install -d -o 65532 -g 65532 -m 0700 "$DATA/$env/minio"
 done
