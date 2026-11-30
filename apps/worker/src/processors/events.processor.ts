@@ -2,9 +2,7 @@ import { eventEnvelopeSchema } from '@pharmaplex/contracts';
 import { type Job, Worker } from 'bullmq';
 import type { Logger } from 'pino';
 import type { Database } from '../db/database';
-import type { SubscriberRegistry } from '../events/subscribers';
-import type { Queues } from '../queues/queues';
-import type { EventJob } from '../relay/outbox-relay';
+import type { EventJob, Queues, SubscriberRegistry } from '@pharmaplex/platform';
 
 export type EventOutcome = 'handled' | 'duplicate';
 

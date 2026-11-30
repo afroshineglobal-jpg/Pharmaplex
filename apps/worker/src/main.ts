@@ -1,7 +1,7 @@
 import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
 import { loadWorkerConfig } from './config/config';
-import { createWorkerLogger, NestPinoLogger } from './logging/logger';
+import { NestPinoLogger, createLogger } from '@pharmaplex/platform';
 import { WorkerModule } from './worker.module';
 
 /**
@@ -10,10 +10,12 @@ import { WorkerModule } from './worker.module';
  */
 async function main() {
   const config = loadWorkerConfig();
-  const logger = createWorkerLogger({
+  const logger = createLogger({
+    service: 'pharmaplex-worker',
     level: config.logLevel,
     version: config.serviceVersion,
     environment: config.environment,
+    sync: true,
   });
   const app = await NestFactory.createApplicationContext(WorkerModule.forRoot(config, logger), {
     logger: new NestPinoLogger(logger),

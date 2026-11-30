@@ -6,7 +6,7 @@ import type {
 } from '@pharmaplex/contracts';
 import { suggestReorderPacks } from '@pharmaplex/domain';
 import type { AuthContext } from '../auth/auth.types';
-import { Prisma } from '../generated/prisma/client';
+import { Prisma } from '@pharmaplex/db';
 import { PrismaService, TenantTx } from '../prisma/prisma.service';
 import { addDays, lagosToday, toIsoDate } from '../stock/lagos-date';
 import { applyMovement, findOrCreateBatch } from '../stock/ledger';

@@ -1,0 +1,14 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "build": {
+      "inputs": ["$TURBO_DEFAULT$", "prisma/**", "!src/generated/**"],
+      "outputs": ["dist/**", "src/generated/**"]
+    },
+    "typecheck": {
+      "inputs": ["$TURBO_DEFAULT$", "prisma/**", "!src/generated/**"],
+      "outputs": ["src/generated/**"]
+    }
+  }
+}

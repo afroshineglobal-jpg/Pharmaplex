@@ -2,7 +2,7 @@ import { Get, Inject } from '@nestjs/common';
 import type { RequestContextInfo, ServiceInfo } from '@pharmaplex/contracts';
 import { Public } from '../../auth/decorators';
 import { APP_CONFIG, type AppConfig } from '../../config';
-import { RequestContext } from '../context/request-context';
+import { RequestContext } from '@pharmaplex/platform';
 import { ApiController } from './api-version';
 
 /**

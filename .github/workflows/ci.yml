@@ -47,6 +47,8 @@ jobs:
         run: pnpm lint
       - name: Formatting
         run: pnpm format:check
+      - name: Development compose file is valid
+        run: docker compose -f infra/docker/compose.dev.yml --env-file .env.dev.example config --quiet
       # Turborepo's local cache: unchanged packages are not rebuilt or retested.
       - uses: actions/cache@v4
         with:
@@ -56,7 +58,7 @@ jobs:
       - name: Type-check (builds shared packages first)
         run: pnpm typecheck
       - name: Apply migrations
-        run: pnpm --filter @pharmaplex/api exec prisma migrate deploy
+        run: pnpm --filter @pharmaplex/db exec prisma migrate deploy
       # One package at a time: the API and worker tests share the CI database and Redis.
       - name: Test
         run: pnpm turbo run test --concurrency=1

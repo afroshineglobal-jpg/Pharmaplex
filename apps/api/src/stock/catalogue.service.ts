@@ -6,7 +6,7 @@ import {
 import { saltKey, saltsOf } from '@pharmaplex/domain';
 import { z } from 'zod';
 import type { AuthContext } from '../auth/auth.types';
-import { Prisma } from '../generated/prisma/client';
+import { Prisma } from '@pharmaplex/db';
 import { PrismaService, type TenantTx } from '../prisma/prisma.service';
 import { lagosToday } from './lagos-date';
 import { applyMovement, findOrCreateBatch } from './ledger';

@@ -1,6 +1,6 @@
 import { ConflictException } from '@nestjs/common';
 import { toIsoDate } from './lagos-date';
-import type { MovementKind } from '../generated/prisma/enums';
+import type { MovementKind } from '@pharmaplex/db';
 import type { TenantTx } from '../prisma/prisma.service';
 
 export interface MovementInput {

@@ -6,8 +6,7 @@ import type { IncomingMessage } from 'node:http';
 import { AppModule } from './app.module';
 import type { AppConfig } from './config';
 import { PRESCRIPTION_MAX_BYTES, PRESCRIPTION_MIME } from '@pharmaplex/contracts';
-import { uuidv7 } from './platform/ids';
-import { createRootLogger, NestPinoLogger } from './platform/logging/logger';
+import { createLogger, NestPinoLogger, uuidv7 } from '@pharmaplex/platform';
 
 // Money is bigint (kobo); send it as a string in JSON.
 (BigInt.prototype as unknown as { toJSON: () => string }).toJSON = function (this: bigint) {
@@ -22,7 +21,7 @@ export const requestIdFor = (req: IncomingMessage) => {
 };
 
 export async function createApp(config: AppConfig): Promise<NestFastifyApplication> {
-  const logger = createRootLogger({
+  const logger = createLogger({
     level: config.logLevel,
     service: 'pharmaplex-api',
     version: config.serviceVersion,

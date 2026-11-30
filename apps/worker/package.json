@@ -6,7 +6,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "dev": "tsc -p tsconfig.build.json && node --enable-source-maps dist/main.js",
+    "dev": "node --watch -r @swc-node/register src/main.ts",
     "start": "node --enable-source-maps dist/main.js",
     "test": "vitest run"
   },
@@ -14,6 +14,7 @@
     "@nestjs/common": "catalog:",
     "@nestjs/core": "catalog:",
     "@pharmaplex/contracts": "workspace:*",
+    "@pharmaplex/platform": "workspace:*",
     "bullmq": "catalog:",
     "ioredis": "catalog:",
     "pg": "catalog:",
@@ -23,6 +24,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@swc-node/register": "catalog:",
     "@swc/core": "catalog:",
     "@types/node": "catalog:",
     "@types/pg": "catalog:",

@@ -7,7 +7,6 @@ One folder per bounded context, added as each phase starts (CD-1 brings
 ```
 modules/<context>/
 ├─ <context>.module.ts          API wiring: controllers, command and query handlers
-├─ <context>.worker.module.ts   worker wiring: event and job handlers (step 6)
 ├─ public/                      the ONLY folder other modules may import
 ├─ domain/                      pure rules: aggregates, value objects, policies, events, errors
 ├─ application/                 commands/, queries/, event-handlers/, jobs/
@@ -47,3 +46,6 @@ permission check, idempotency (`integration.idempotency_keys`), the tenant
 transaction with row-level security, the handler, then an audit log line after
 commit. Queries extend `AppQuery`, carry `@Policy` too, and run in a read-only
 transaction.
+
+The worker side of a context (event subscribers, repeatable jobs) lives in
+`apps/worker/src/contexts/<context>/` (ADR 0008).

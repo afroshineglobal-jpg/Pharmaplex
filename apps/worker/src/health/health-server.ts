@@ -1,6 +1,6 @@
 import { createServer, type Server } from 'node:http';
 import type { Database } from '../db/database';
-import type { Queues } from '../queues/queues';
+import type { Queues } from '@pharmaplex/platform';
 
 /**
  * The worker's only HTTP surface, for Docker health checks:

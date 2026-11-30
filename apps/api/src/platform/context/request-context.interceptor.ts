@@ -2,7 +2,7 @@ import { CallHandler, ExecutionContext, Injectable, NestInterceptor } from '@nes
 import type { FastifyRequest } from 'fastify';
 import { Observable } from 'rxjs';
 import type { AuthContext } from '../../auth/auth.types';
-import { RequestContext } from './request-context';
+import { RequestContext } from '@pharmaplex/platform';
 
 /**
  * Runs each handler inside a RequestContext built from the request id and

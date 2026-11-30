@@ -1,7 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import type { CustomerDto, CustomerRef, LoyaltySettingsDto, PrescriptionDto, TillDiscountCodeDto } from '@pharmaplex/contracts';
 import { DEFAULT_LOYALTY, normalisePhone, type DiscountCodeRule, type LoyaltyRules } from '@pharmaplex/domain';
-import type { Prisma } from '../generated/prisma/client';
+import type { Prisma } from '@pharmaplex/db';
 import type { TenantTx } from '../prisma/prisma.service';
 import { toIsoDate } from '../stock/lagos-date';
 

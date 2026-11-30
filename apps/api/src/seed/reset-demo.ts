@@ -39,4 +39,8 @@ export async function resetDemo(prisma: PrismaService, password: string): Promis
   await seedDemoLoyalty(prisma);
   await seedDemoProductInfo(prisma);
   await seedDemoSales(prisma);
+  // Thousands of rows were just deleted and loaded again. Refresh the planner's
+  // statistics now rather than waiting for autovacuum, or reports such as the
+  // investor overview can pick a very slow plan for a while after a reset.
+  await prisma.$executeRawUnsafe('ANALYZE');
 }

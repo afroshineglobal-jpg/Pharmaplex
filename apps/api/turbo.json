@@ -3,11 +3,8 @@
   "extends": ["//"],
   "tasks": {
     "build": {
-      "inputs": ["$TURBO_DEFAULT$", "!**/*.test.ts", "!**/*.md", "prisma/**"],
-      "outputs": ["dist/**", "src/generated/**"]
-    },
-    "typecheck": {
-      "outputs": ["src/generated/**"]
+      "inputs": ["$TURBO_DEFAULT$", "!**/*.test.ts", "!**/*.md"],
+      "outputs": ["dist/**"]
     },
     "test": {
       "cache": false,
@@ -20,7 +17,9 @@
         "SEED_DEMO",
         "CORS_ORIGIN",
         "NODE_ENV",
-        "PORT"
+        "PORT",
+        "LOG_LEVEL",
+        "SERVICE_VERSION"
       ]
     },
     "dev": {
@@ -33,7 +32,9 @@
         "SEED_DEMO",
         "CORS_ORIGIN",
         "NODE_ENV",
-        "PORT"
+        "PORT",
+        "LOG_LEVEL",
+        "SERVICE_VERSION"
       ]
     }
   }

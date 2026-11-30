@@ -15,5 +15,6 @@ decisions in a form that lives with the code.
 | [0005](0005-shared-vps-host-nginx-edge.md)              | On the shared VPS, the host Nginx is the only public edge                       | Accepted |
 | [0006](0006-incremental-restructure.md)                 | Restructure the existing code incrementally, not in one rewrite                 | Accepted |
 | [0007](0007-integration-tables-from-database-design.md) | Outbox, inbox and idempotency use the integration tables of the database design | Accepted |
+| [0008](0008-worker-side-of-contexts.md)                 | The worker side of each bounded context lives in apps/worker/src/contexts       | Accepted |
 
 New record: copy [0000-template.md](0000-template.md).

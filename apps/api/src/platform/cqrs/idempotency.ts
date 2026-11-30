@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { createHash } from 'node:crypto';
-import { Prisma } from '../../generated/prisma/client';
-import { RequestContext } from '../context/request-context';
+import { Prisma } from '@pharmaplex/db';
+import { RequestContext } from '@pharmaplex/platform';
 import { TenantDb } from '../db/tenant-db';
 import { AppError } from '../http/app-error';
 

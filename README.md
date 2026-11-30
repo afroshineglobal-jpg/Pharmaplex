@@ -22,11 +22,11 @@ Smart pharmacy ERP for pharmacy chains, starting in Nigeria. This repo holds the
 | `apps/api`            | NestJS API (HTTP and Socket.IO)                                | running         |
 | `apps/web`            | React back office and POS till (admin app)                     | running         |
 | `apps/worker`         | NestJS background worker: outbox relay, BullMQ jobs, schedules | running         |
-| `apps/portal`         | React storefront for customers and B2B buyers                  | P0 step 8       |
+| `apps/portal`         | React storefront for customers and B2B buyers                  | running         |
 | `packages/domain`     | Pure business rules shared with the offline till               | running         |
 | `packages/contracts`  | Zod schemas, DTOs, event payloads, error codes                 | running         |
-| `packages/db`         | Prisma schema, migrations, RLS SQL, seeds, `withTenant()`      | P0              |
-| `packages/platform`   | Shared NestJS infrastructure (CQRS, outbox, queues, storage)   | P0              |
+| `packages/db`         | Prisma schema, migrations, RLS SQL, seeds, `withTenant()`      | running         |
+| `packages/platform`   | Shared NestJS infrastructure (CQRS, outbox, queues, storage)   | running         |
 | `packages/ui`         | Shadcn components and composites                               | running         |
 | `packages/api-client` | Typed client and TanStack Query hooks                          | running         |
 | `packages/config`     | TypeScript, ESLint, Prettier and Vitest presets                | P0              |
@@ -53,6 +53,7 @@ changed since the last run.
 | `pnpm dev`                                         | Start every app that has a `dev` script                                     |
 | `pnpm dev:api` / `pnpm dev:web`                    | Start one app (shared packages are built first)                             |
 | `pnpm dev:worker`                                  | Start the worker (needs `DATABASE_URL` and `REDIS_URL`)                     |
+| `pnpm dev:portal`                                  | Start the storefront on port 5174                                           |
 | `pnpm turbo run build --filter=@pharmaplex/web...` | Build one app and what it depends on                                        |
 
 Set `TURBO_TELEMETRY_DISABLED=1` in your shell profile to turn off Turborepo's
@@ -76,7 +77,10 @@ bundle and is left alone.
 | Upgrade a shared dependency | Change the version in the catalog, `pnpm install`, commit both files                                         |
 | Use a workspace package     | `pnpm --filter @pharmaplex/<pkg> add @pharmaplex/<other>@workspace:*`                                        |
 
-## Run it with Docker
+## Run the demo stack with Docker
+
+The whole app in containers, as the current server runs it (for local
+development use the section below instead).
 
 ```sh
 cp .env.example .env      # then change every secret
@@ -129,19 +133,32 @@ The demo products come with general reference text.
 
 Stock bought from a supplier should come in through **Purchase orders → Receive goods**, so the delivery is matched to the order.
 
-## Develop without Docker
+## Local development
 
-Needs Node 22+, pnpm 10 and a PostgreSQL 16+ server.
+Needs Node 22+, pnpm 10 and Docker (Docker Desktop on Windows and macOS). Only
+PostgreSQL, Redis, Mailpit and MinIO run in Docker (`infra/docker/compose.dev.yml`,
+ports on 127.0.0.1 and off the usual numbers); the apps run on your machine and
+reload when you save.
 
 ```sh
 pnpm install
-pnpm --filter "./packages/*" build
-export DATABASE_URL=postgresql://pharmaplex:pharmaplex@localhost:5432/pharmaplex
-pnpm db:migrate
-pnpm test                 # API tests need DATABASE_URL
-pnpm dev:api              # http://localhost:3000/api
-pnpm dev:web              # http://localhost:5173
+pnpm dev:setup     # first time: .env.dev, Docker services, build, migrations, demo data
+pnpm dev           # API :3000, worker :3001, admin :5173, storefront :5174
 ```
+
+| Command                         | Does                                                                                                 |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `pnpm dev:setup`                | Creates `.env.dev` from `.env.dev.example`, starts the services, builds, migrates and loads the demo |
+| `pnpm dev`                      | Runs the API, worker, admin app and storefront together with live reload                             |
+| `pnpm dev:up` / `pnpm dev:down` | Start or stop the Docker services (data is kept)                                                     |
+| `pnpm dev:reset`                | Delete the local data and run setup again                                                            |
+| `pnpm dev:status`               | Show the services and every local address                                                            |
+| `pnpm test:local`               | Run every test against the local services                                                            |
+
+Sign in at http://localhost:5173 to organisation `demo-pharmacy` as
+`owner@demo.pharmaplex.ng`, password `Demo@2026!`. Emails the apps send appear
+at http://localhost:8025. To use your own PostgreSQL and Redis instead of
+Docker, set `DEV_USE_OWN_SERVICES=true` and the two URLs in `.env.dev`.
 
 ## Tenant isolation
 

@@ -1,7 +1,7 @@
 import { type Job, Worker } from 'bullmq';
 import type { Logger } from 'pino';
 import type { Database } from '../db/database';
-import type { Queues } from '../queues/queues';
+import type { Queues } from '@pharmaplex/platform';
 import { maintainOutboxPartitions } from './outbox-partitions';
 
 /**

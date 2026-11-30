@@ -1,28 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import type { DomainEvent } from '@pharmaplex/domain';
-import type { Prisma } from '../../generated/prisma/client';
-import { RequestContext } from '../context/request-context';
+import type { Prisma } from '@pharmaplex/db';
+import { OUTBOX_CHANNEL, type OutboxPayload, RequestContext, uuidv7 } from '@pharmaplex/platform';
 import { TenantDb } from '../db/tenant-db';
-import { uuidv7 } from '../ids';
-
-/** Channel the worker's outbox relay listens on; NOTIFY is delivered only on commit. */
-export const OUTBOX_CHANNEL = 'ppx_outbox';
-
-/**
- * What is stored in integration.outbox.payload: the event's own data plus the
- * envelope fields the table has no column for (implementation architecture,
- * section 7). The relay rebuilds the full envelope from the row and this.
- */
-export interface OutboxPayload {
-  data: object;
-  meta: {
-    version: number;
-    actor: string;
-    locationId: string | null;
-    correlationId: string;
-    causationId: string | null;
-  };
-}
 
 /**
  * Writes domain events to integration.outbox inside the current tenant

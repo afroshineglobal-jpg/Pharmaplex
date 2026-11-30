@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { PrismaService, type TenantTx } from '../../prisma/prisma.service';
-import { RequestContext } from '../context/request-context';
-import { UUID_RE } from '../ids';
+import { applyTenantContext, type TenantTx, UUID_RE } from '@pharmaplex/db';
+import { PrismaService } from '../../prisma/prisma.service';
+import { RequestContext } from '@pharmaplex/platform';
 
 interface ActiveTx {
   tx: TenantTx;
@@ -63,11 +63,7 @@ export class TenantDb {
 
     return this.prisma.$transaction(
       async (tx) => {
-        if (readOnly) await tx.$executeRawUnsafe('SET TRANSACTION READ ONLY');
-        await tx.$executeRawUnsafe('SET LOCAL ROLE pharmaplex_app');
-        await tx.$queryRaw`SELECT set_config('app.tenant_id', ${ctx.tenantId}, true),
-                                  set_config('app.user_id', ${ctx.userId}, true),
-                                  set_config('app.location_id', ${ctx.locationId ?? ''}, true)`;
+        await applyTenantContext(tx, ctx, { readOnly });
         return active.run({ tx, tenantId: ctx.tenantId, readOnly }, () => work(tx));
       },
       { timeout: opts?.timeoutMs ?? 15_000, maxWait: 10_000 },

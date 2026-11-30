@@ -53,6 +53,10 @@ export const typescript = [
     rules: { '@typescript-eslint/consistent-type-imports': 'off' },
   },
   {
+    files: ['infra/scripts/**/*.{js,mjs}', 'packages/config/bin/**/*.mjs'],
+    rules: { 'no-console': 'off' },
+  },
+  {
     files: ['**/*.{test,spec}.{ts,tsx}', '**/test/**/*.{ts,tsx}'],
     rules: { '@typescript-eslint/no-explicit-any': 'off', '@typescript-eslint/no-non-null-assertion': 'off' },
   },

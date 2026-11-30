@@ -1,0 +1,31 @@
+{
+  "name": "@pharmaplex/platform",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Backend infrastructure shared by the API and the worker: request context, ids, logging, queues, events",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@pharmaplex/contracts": "workspace:*",
+    "bullmq": "catalog:",
+    "pino": "catalog:"
+  },
+  "peerDependencies": {
+    "@nestjs/common": "^11.0.0"
+  },
+  "devDependencies": {
+    "@nestjs/common": "catalog:",
+    "@types/node": "catalog:",
+    "@types/pg": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  },
+  "files": [
+    "dist"
+  ]
+}

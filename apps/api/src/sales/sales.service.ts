@@ -7,7 +7,7 @@ import {
 import type { AuthContext } from '../auth/auth.types';
 import { codeRule, codeUses, findOrCreateCustomer, limitProblem, loyaltyRules, pointsBalance } from '../customers/customers.lib';
 import { EventsService } from '../events/events.service';
-import { Prisma } from '../generated/prisma/client';
+import { Prisma } from '@pharmaplex/db';
 import { PrismaService, TenantTx } from '../prisma/prisma.service';
 import { addDays, lagosToday, toIsoDate } from '../stock/lagos-date';
 import { applyMovement } from '../stock/ledger';

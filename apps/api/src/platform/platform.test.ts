@@ -8,11 +8,10 @@ import { createApp } from '../bootstrap';
 import { loadConfig } from '../config';
 import { PrismaService } from '../prisma/prisma.service';
 import { DEMO_TENANT_SLUG, seedDemo } from '../seed/seed-demo';
-import { RequestContext } from './context/request-context';
+import { RequestContext, UUID_RE, uuidv7 } from '@pharmaplex/platform';
 import { AppError } from './http/app-error';
 import { toApiError } from './http/to-api-error';
 import { ZodValidationPipe } from './http/zod-validation.pipe';
-import { UUID_RE, uuidv7 } from './ids';
 
 const config = loadConfig({ ...process.env, NODE_ENV: 'test', REDIS_URL: '' });
 let app: NestFastifyApplication;
