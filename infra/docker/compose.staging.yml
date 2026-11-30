@@ -1,0 +1,195 @@
+# PharmaPlex staging (P0A design, section 4), on the shared VPS.
+# Installed as /opt/pharmaplex/staging/compose.yml and run only through
+#   sudo ppx staging <up|down|ps|logs|...>
+# Settings and secrets come from /opt/pharmaplex/staging/.env (made by init-env.sh).
+#
+# Sized for the 3.8 GB server: about 0.9 GB of limits in total. Staging is
+# started for testing and stopped afterwards (sudo ppx staging down).
+# Nothing publishes a public port: the gateway listens on 127.0.0.1:18180 only,
+# and the host nginx is the only way in.
+
+name: ppx-staging
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: '10m', max-file: '5' }
+
+x-labels: &labels
+  com.pharmaplex.project: staging
+
+x-app-env: &app-env
+  NODE_ENV: production
+  DATABASE_URL: postgresql://pharmaplex:${POSTGRES_PASSWORD:?set in .env}@postgres:5432/pharmaplex
+  REDIS_URL: redis://:${REDIS_PASSWORD:?set in .env}@redis:6379
+  SERVICE_VERSION: ${PHARMAPLEX_TAG:-main}
+  LOG_LEVEL: ${LOG_LEVEL:-info}
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: pharmaplex
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in .env}
+      POSTGRES_DB: pharmaplex
+    command:
+      - postgres
+      - -c
+      - shared_buffers=64MB
+      - -c
+      - max_connections=40
+      - -c
+      - work_mem=4MB
+      - -c
+      - shared_preload_libraries=pg_stat_statements
+      - -c
+      - log_min_duration_statement=500
+    volumes: ['/srv/pharmaplex/staging/postgres:/var/lib/postgresql']
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U pharmaplex -d pharmaplex']
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    mem_limit: 256m
+    cpus: 0.5
+    labels: *labels
+    logging: *logging
+    networks: [data]
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    # Through the image's entrypoint, so Redis fixes its folder's owner and runs as the redis user.
+    command:
+      [
+        'sh',
+        '-c',
+        'exec docker-entrypoint.sh redis-server --requirepass "$$REDIS_PASSWORD" --maxmemory 48mb --maxmemory-policy noeviction --appendonly yes',
+      ]
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?set in .env}
+    volumes: ['/srv/pharmaplex/staging/redis:/data']
+    healthcheck:
+      test: ['CMD-SHELL', 'redis-cli -a "$$REDIS_PASSWORD" --no-auth-warning ping | grep PONG']
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    mem_limit: 64m
+    cpus: 0.25
+    labels: *labels
+    logging: *logging
+    networks: [data]
+
+  # One-shot: applies migrations and loads the demo pharmacy, then exits.
+  migrate:
+    image: ghcr.io/afroshineglobal-jpg/pharmaplex-api:${PHARMAPLEX_TAG:-main}
+    command: ['sh', '-c', 'npx prisma migrate deploy && node dist/seed/run-seed.js']
+    environment:
+      <<: *app-env
+      SEED_DEMO: 'true'
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-Demo@2026!}
+      JWT_SECRET: ${JWT_SECRET:?set in .env}
+    depends_on:
+      postgres: { condition: service_healthy }
+    restart: 'no'
+    mem_limit: 256m
+    labels: *labels
+    logging: *logging
+    networks: [data]
+
+  api:
+    image: ghcr.io/afroshineglobal-jpg/pharmaplex-api:${PHARMAPLEX_TAG:-main}
+    restart: unless-stopped
+    command: ['node', '--enable-source-maps', 'dist/main.js']
+    environment:
+      <<: *app-env
+      PORT: '3000'
+      JWT_SECRET: ${JWT_SECRET:?set in .env}
+      SEED_DEMO: 'true'
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-Demo@2026!}
+      NODE_OPTIONS: --max-old-space-size=192
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -qO- http://127.0.0.1:3000/health/ready || exit 1']
+      interval: 15s
+      timeout: 5s
+      start_period: 30s
+      retries: 5
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ['no-new-privileges:true']
+    mem_limit: 256m
+    cpus: 0.75
+    labels: *labels
+    logging: *logging
+    networks: [app, data]
+
+  worker:
+    image: ghcr.io/afroshineglobal-jpg/pharmaplex-worker:${PHARMAPLEX_TAG:-main}
+    restart: unless-stopped
+    environment:
+      <<: *app-env
+      WORKER_PORT: '3001'
+      QUEUE_PREFIX: ppx-staging
+      NODE_OPTIONS: --max-old-space-size=128
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -qO- http://127.0.0.1:3001/health/ready || exit 1']
+      interval: 15s
+      timeout: 5s
+      start_period: 20s
+      retries: 5
+    stop_grace_period: 30s
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ['no-new-privileges:true']
+    mem_limit: 192m
+    cpus: 0.5
+    labels: *labels
+    logging: *logging
+    networks: [app, data]
+
+  gateway:
+    image: ghcr.io/afroshineglobal-jpg/pharmaplex-gateway:${PHARMAPLEX_TAG:-main}
+    restart: unless-stopped
+    environment:
+      PPX_GATEWAY_MODE: staging
+    depends_on:
+      api: { condition: service_healthy }
+    ports: ['127.0.0.1:18180:80']
+    mem_limit: 32m
+    cpus: 0.25
+    labels: *labels
+    logging: *logging
+    networks: [app]
+
+  # File storage: started only with the "storage" profile until code uses it.
+  minio:
+    image: cgr.dev/chainguard/minio:latest
+    profiles: [storage]
+    restart: unless-stopped
+    command: ['server', '/data']
+    environment:
+      MINIO_ROOT_USER: pharmaplex
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?set in .env}
+    volumes: ['/srv/pharmaplex/staging/minio:/data']
+    mem_limit: 128m
+    cpus: 0.25
+    labels: *labels
+    logging: *logging
+    networks: [data]
+
+networks:
+  app:
+    name: ppx-staging-app
+    ipam: { config: [{ subnet: 10.231.11.0/24 }] }
+    labels: *labels
+  data:
+    name: ppx-staging-data
+    internal: true
+    ipam: { config: [{ subnet: 10.231.12.0/24 }] }
+    labels: *labels
