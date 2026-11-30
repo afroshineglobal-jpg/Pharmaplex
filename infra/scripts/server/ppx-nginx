@@ -1,0 +1,94 @@
+#!/usr/bin/env bash
+# ppx-nginx: changes PharmaPlex's own files in the host nginx, and nothing
+# else (P0A design, section 8). Every change is tested with "nginx -t"; a
+# failing test restores the previous files and never reloads.
+#
+#   ppx-nginx list               PharmaPlex files and whether they are enabled
+#   ppx-nginx test               nginx -t only
+#   ppx-nginx install <dir>      install pharmaplex-*.conf from <dir> (root only)
+#   ppx-nginx rollback           put back the files saved before the last install (root only)
+#   ppx-nginx disable-all        kill switch: disable every PharmaPlex site (root only)
+set -euo pipefail
+
+AVAIL=/etc/nginx/sites-available
+ENABLED=/etc/nginx/sites-enabled
+CONFD=/etc/nginx/conf.d
+SAVE=/opt/pharmaplex/nginx/previous
+LOG=/var/log/pharmaplex/nginx-changes.log
+
+[ "$(id -u)" -eq 0 ] || { echo "ppx-nginx must run as root or through sudo" >&2; exit 1; }
+mkdir -p "$SAVE" /var/log/pharmaplex
+note() { echo "$(date -u +%FT%TZ) ${SUDO_USER:-root} $*" | tee -a "$LOG"; }
+
+# Only these names are PharmaPlex's to touch.
+own_files() { ls -1 "$AVAIL"/pharmaplex-*.conf "$CONFD"/pharmaplex-global.conf 2>/dev/null || true; }
+
+snapshot() {
+  local dir="$SAVE/$(date -u +%Y%m%d-%H%M%S)"
+  mkdir -p "$dir/sites-available" "$dir/sites-enabled" "$dir/conf.d"
+  cp -a "$AVAIL"/pharmaplex-*.conf "$dir/sites-available/" 2>/dev/null || true
+  cp -a "$ENABLED"/pharmaplex-*.conf "$dir/sites-enabled/" 2>/dev/null || true
+  cp -a "$CONFD"/pharmaplex-global.conf "$dir/conf.d/" 2>/dev/null || true
+  ln -sfn "$dir" "$SAVE/last"
+  echo "$dir"
+}
+
+restore() {
+  local dir; dir=$(readlink -f "$SAVE/last")
+  rm -f "$AVAIL"/pharmaplex-*.conf "$ENABLED"/pharmaplex-*.conf "$CONFD"/pharmaplex-global.conf
+  cp -a "$dir/sites-available/." "$AVAIL/" 2>/dev/null || true
+  cp -a "$dir/sites-enabled/." "$ENABLED/" 2>/dev/null || true
+  cp -a "$dir/conf.d/." "$CONFD/" 2>/dev/null || true
+}
+
+test_and_reload() {
+  if nginx -t 2>&1; then
+    systemctl reload nginx
+    note "reloaded nginx"
+    /opt/pharmaplex/bin/ppx-guard check || note "WARNING: guard check failed after reload"
+  else
+    note "nginx -t FAILED; restoring the previous PharmaPlex files"
+    restore
+    nginx -t >/dev/null 2>&1 && note "previous files restored; nginx was never reloaded" || note "ALERT: nginx -t still fails after restore"
+    exit 1
+  fi
+}
+
+case "${1:-}" in
+  list)
+    for f in $(own_files); do
+      name=$(basename "$f")
+      state="available"; [ -e "$ENABLED/$name" ] && state="enabled"; [[ "$f" == "$CONFD"/* ]] && state="global"
+      echo "$state  $f"
+    done
+    ;;
+  test) nginx -t ;;
+  install)
+    [ -z "${SUDO_USER:-}" ] || { echo "install is for root only" >&2; exit 1; }
+    src="${2:?usage: ppx-nginx install <dir>}"
+    shopt -s nullglob
+    files=("$src"/pharmaplex-*.conf)
+    [ ${#files[@]} -gt 0 ] || { echo "no pharmaplex-*.conf files in $src" >&2; exit 1; }
+    snap=$(snapshot); note "saved current PharmaPlex files to $snap"
+    for f in "${files[@]}"; do
+      name=$(basename "$f")
+      if [ "$name" = "pharmaplex-global.conf" ]; then install -m 0644 "$f" "$CONFD/$name"
+      else install -m 0644 "$f" "$AVAIL/$name"; ln -sfn "$AVAIL/$name" "$ENABLED/$name"; fi
+      note "installed $name"
+    done
+    test_and_reload
+    ;;
+  rollback)
+    [ -z "${SUDO_USER:-}" ] || { echo "rollback is for root only" >&2; exit 1; }
+    [ -e "$SAVE/last" ] || { echo "nothing to roll back to" >&2; exit 1; }
+    note "rolling back to $(readlink -f "$SAVE/last")"
+    restore; test_and_reload
+    ;;
+  disable-all)
+    [ -z "${SUDO_USER:-}" ] || { echo "disable-all is for root only" >&2; exit 1; }
+    snap=$(snapshot); note "kill switch: saved to $snap, disabling every PharmaPlex site"
+    rm -f "$ENABLED"/pharmaplex-*.conf
+    test_and_reload
+    ;;
+  *) echo "usage: ppx-nginx <list|test|install <dir>|rollback|disable-all>" >&2; exit 2 ;;
+esac

@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# ppx: the only way PharmaPlex users run Docker (P0A design, section 2).
+# Root-owned; allowed through sudo. It acts on the PharmaPlex compose
+# projects only, never on other containers, the Docker daemon or other sites.
+#
+#   sudo ppx <prod|staging|monitoring> <action> [service]
+#   actions: up, down, start, stop, restart, pull, ps, logs, config, migrate, prune
+set -euo pipefail
+
+ROOT=/opt/pharmaplex
+usage() { echo "usage: ppx <prod|staging|monitoring> <up|down|start|stop|restart|pull|ps|logs|config|migrate|prune> [service]" >&2; exit 2; }
+
+[ "$(id -u)" -eq 0 ] || { echo "ppx must run through sudo" >&2; exit 1; }
+ENV="${1:-}"; ACTION="${2:-}"; SERVICE="${3:-}"
+case "$ENV" in prod|staging|monitoring) ;; *) usage ;; esac
+[[ -z "$SERVICE" || "$SERVICE" =~ ^[a-z0-9-]{1,40}$ ]] || { echo "bad service name" >&2; exit 2; }
+
+DIR="$ROOT/$ENV"
+[ -f "$DIR/compose.yml" ] || { echo "$DIR/compose.yml does not exist yet" >&2; exit 1; }
+ENVFILE=()
+[ -f "$DIR/.env" ] && ENVFILE=(--env-file "$DIR/.env")
+dc() { docker compose --project-name "ppx-$ENV" --project-directory "$DIR" -f "$DIR/compose.yml" "${ENVFILE[@]}" "$@"; }
+
+log() { mkdir -p /var/log/pharmaplex; echo "$(date -u +%FT%TZ) ${SUDO_USER:-root} ppx $ENV $ACTION $SERVICE" >> /var/log/pharmaplex/ppx.log; }
+log
+
+case "$ACTION" in
+  up)      dc up -d --remove-orphans --wait ${SERVICE:+"$SERVICE"} ;;
+  down)    dc down ;;
+  start)   dc start ${SERVICE:+"$SERVICE"} ;;
+  stop)    dc stop ${SERVICE:+"$SERVICE"} ;;
+  restart) dc restart ${SERVICE:+"$SERVICE"} ;;
+  pull)    dc pull ${SERVICE:+"$SERVICE"} ;;
+  ps)      dc ps ;;
+  logs)    dc logs --tail 200 --timestamps ${SERVICE:+"$SERVICE"} ;;
+  config)  dc config --quiet && echo "compose file is valid" ;;
+  migrate) dc run --rm migrate ;;
+  # Removes only unused PharmaPlex images; never anything belonging to the other sites.
+  prune)   docker image prune -a -f --filter "label=com.pharmaplex.project" ;;
+  *) usage ;;
+esac
