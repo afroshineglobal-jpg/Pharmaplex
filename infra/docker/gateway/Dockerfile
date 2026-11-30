@@ -22,10 +22,11 @@ COPY packages/api-client packages/api-client
 COPY apps/web apps/web
 COPY apps/portal apps/portal
 # Admin app at "/"; the storefront twice: at "/" (production host) and
-# under "/shop/" (staging, where one host serves everything).
+# under "/shop/" (staging, where one host serves everything). Only the staging
+# copy turns on the commerce preview (apps/portal/src/preview/flag.ts).
 RUN pnpm --filter @pharmaplex/web build \
  && pnpm --filter @pharmaplex/portal build \
- && cd apps/portal && pnpm exec vite build --base=/shop/ --outDir dist-shop
+ && cd apps/portal && VITE_PORTAL_PREVIEW=true pnpm exec vite build --base=/shop/ --outDir dist-shop
 
 FROM nginx:1.29-alpine
 LABEL com.pharmaplex.project="pharmaplex" com.pharmaplex.service="gateway"
