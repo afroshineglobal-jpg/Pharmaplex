@@ -21,3 +21,13 @@ pnpm --filter @pharmaplex/portal build
 
 `nginx.conf` sends `index.html` for unknown paths so deep links work; the
 `Dockerfile` builds the static site. Both are wired into the server in P0 step 10 and P0A.
+
+## Commerce preview (staging only)
+
+`src/preview/` is a clickable walk-through of the online-customer and B2B flows
+(Commerce phases P5 to P7) with sample data kept in the browser tab. It never
+calls the API. It is on only when the build sets `VITE_PORTAL_PREVIEW=true`,
+which the gateway image does for the staging copy under `/shop/`. Production
+builds keep the placeholder pages. Delete the folder when the real flows land.
+
+Try it locally: `VITE_PORTAL_PREVIEW=true pnpm --filter @pharmaplex/portal dev`.
