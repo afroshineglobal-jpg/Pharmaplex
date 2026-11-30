@@ -1,0 +1,40 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "build": {
+      "inputs": ["$TURBO_DEFAULT$", "!**/*.test.ts", "!**/*.md", "prisma/**"],
+      "outputs": ["dist/**", "src/generated/**"]
+    },
+    "typecheck": {
+      "outputs": ["src/generated/**"]
+    },
+    "test": {
+      "cache": false,
+      "passThroughEnv": [
+        "DATABASE_URL",
+        "REDIS_URL",
+        "JWT_SECRET",
+        "JWT_TTL_SECONDS",
+        "DEMO_PASSWORD",
+        "SEED_DEMO",
+        "CORS_ORIGIN",
+        "NODE_ENV",
+        "PORT"
+      ]
+    },
+    "dev": {
+      "passThroughEnv": [
+        "DATABASE_URL",
+        "REDIS_URL",
+        "JWT_SECRET",
+        "JWT_TTL_SECONDS",
+        "DEMO_PASSWORD",
+        "SEED_DEMO",
+        "CORS_ORIGIN",
+        "NODE_ENV",
+        "PORT"
+      ]
+    }
+  }
+}

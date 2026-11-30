@@ -7,13 +7,74 @@ Smart pharmacy ERP for pharmacy chains, starting in Nigeria. This repo holds the
 
 ## What is here (milestone M0)
 
-| Path | What it is |
-| --- | --- |
-| `apps/api` | NestJS 11 API on Fastify, Prisma 7, PostgreSQL row-level security, JWT sign-in |
-| `apps/web` | React 19 + Vite + Tailwind back office (sign-in and dashboard) |
-| `packages/domain` | Shared rules: money in kobo, FEFO batch picking, roles |
-| `packages/contracts` | Zod schemas shared by API and web |
-| `docker-compose.yml` | Postgres 18, Redis 7, API and web, memory-capped, ports on 127.0.0.1 only |
+| Path                 | What it is                                                                     |
+| -------------------- | ------------------------------------------------------------------------------ |
+| `apps/api`           | NestJS 11 API on Fastify, Prisma 7, PostgreSQL row-level security, JWT sign-in |
+| `apps/web`           | React 19 + Vite + Tailwind back office (sign-in and dashboard)                 |
+| `packages/domain`    | Shared rules: money in kobo, FEFO batch picking, roles                         |
+| `packages/contracts` | Zod schemas shared by API and web                                              |
+| `docker-compose.yml` | Postgres 18, Redis 7, API and web, memory-capped, ports on 127.0.0.1 only      |
+
+## Repository layout (P0)
+
+| Path                  | What it is                                                     | Status          |
+| --------------------- | -------------------------------------------------------------- | --------------- |
+| `apps/api`            | NestJS API (HTTP and Socket.IO)                                | running         |
+| `apps/web`            | React back office and POS till (admin app)                     | running         |
+| `apps/worker`         | NestJS background worker: outbox relay, BullMQ jobs, schedules | running         |
+| `apps/portal`         | React storefront for customers and B2B buyers                  | P0 step 8       |
+| `packages/domain`     | Pure business rules shared with the offline till               | running         |
+| `packages/contracts`  | Zod schemas, DTOs, event payloads, error codes                 | running         |
+| `packages/db`         | Prisma schema, migrations, RLS SQL, seeds, `withTenant()`      | P0              |
+| `packages/platform`   | Shared NestJS infrastructure (CQRS, outbox, queues, storage)   | P0              |
+| `packages/ui`         | Shadcn components and composites                               | running         |
+| `packages/api-client` | Typed client and TanStack Query hooks                          | running         |
+| `packages/config`     | TypeScript, ESLint, Prettier and Vitest presets                | P0              |
+| `infra/`              | Docker, Nginx templates and server scripts                     | P0 step 10, P0A |
+| `deploy/vps`, `ops/`  | Current server scripts, kept until P0A replaces them           | running         |
+| `docs/adr`            | Architecture decision records                                  |                 |
+
+Folders marked with a P0 step hold only a README until that step fills them.
+
+## Everyday commands
+
+Run from the repo root. Turborepo runs each task in every package in
+dependency order (shared packages first) and skips work whose inputs have not
+changed since the last run.
+
+| Command                                            | Does                                                                        |
+| -------------------------------------------------- | --------------------------------------------------------------------------- |
+| `pnpm build`                                       | Build every package and app                                                 |
+| `pnpm typecheck`                                   | Type-check everything                                                       |
+| `pnpm test`                                        | Run all tests (API tests need `DATABASE_URL`; they are never cached)        |
+| `pnpm lint`                                        | ESLint, including the package boundary rules                                |
+| `pnpm format`                                      | Format with Prettier                                                        |
+| `pnpm deps:check`                                  | Check every package uses the shared versions (`catalog:`) and `workspace:*` |
+| `pnpm dev`                                         | Start every app that has a `dev` script                                     |
+| `pnpm dev:api` / `pnpm dev:web`                    | Start one app (shared packages are built first)                             |
+| `pnpm dev:worker`                                  | Start the worker (needs `DATABASE_URL` and `REDIS_URL`)                     |
+| `pnpm turbo run build --filter=@pharmaplex/web...` | Build one app and what it depends on                                        |
+
+Set `TURBO_TELEMETRY_DISABLED=1` in your shell profile to turn off Turborepo's
+anonymous usage reporting.
+
+## Dependencies
+
+Shared third-party versions are set once, in the `catalog` block of
+`pnpm-workspace.yaml`; packages declare them as `"catalog:"`. Our own packages
+are declared as `"workspace:*"`.
+
+pnpm rewrites `pnpm-workspace.yaml` (sorted, without comments) whenever it adds a
+dependency, so notes about it live here rather than in the file. Prisma Studio, a
+development tool, brings its own copy of React into `apps/api`; it never reaches a
+bundle and is left alone.
+
+| Task                        | How                                                                                                          |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Add a shared dependency     | Add it to the catalog, then `pnpm --filter @pharmaplex/<pkg> add <name>` (it picks `catalog:` automatically) |
+| Add a one-off dependency    | `pnpm --filter @pharmaplex/<pkg> add <name>`                                                                 |
+| Upgrade a shared dependency | Change the version in the catalog, `pnpm install`, commit both files                                         |
+| Use a workspace package     | `pnpm --filter @pharmaplex/<pkg> add @pharmaplex/<other>@workspace:*`                                        |
 
 ## Run it with Docker
 

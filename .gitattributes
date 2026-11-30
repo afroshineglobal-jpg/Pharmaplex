@@ -1,0 +1,25 @@
+# Keep line endings as LF in the repository on every OS.
+# Windows checkouts get LF too, so shell scripts and Dockerfiles copied to the
+# Linux server never break with "\r: command not found".
+* text=auto eol=lf
+
+*.sh      text eol=lf
+*.ps1     text eol=crlf
+*.cmd     text eol=crlf
+*.bat     text eol=crlf
+
+# Binary files: never touch them.
+*.png     binary
+*.jpg     binary
+*.jpeg    binary
+*.gif     binary
+*.ico     binary
+*.webp    binary
+*.pdf     binary
+*.docx    binary
+*.xlsx    binary
+*.woff    binary
+*.woff2   binary
+
+# Generated files: collapse them in pull request diffs.
+pnpm-lock.yaml linguist-generated=true -diff

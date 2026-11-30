@@ -1,0 +1,13 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "test": {
+      "cache": false,
+      "passThroughEnv": ["DATABASE_URL", "REDIS_URL", "NODE_ENV", "LOG_LEVEL"]
+    },
+    "dev": {
+      "passThroughEnv": ["DATABASE_URL", "REDIS_URL", "NODE_ENV", "LOG_LEVEL", "WORKER_PORT", "SERVICE_VERSION"]
+    }
+  }
+}

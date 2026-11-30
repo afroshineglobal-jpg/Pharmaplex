@@ -19,12 +19,20 @@ jobs:
           POSTGRES_USER: pharmaplex
           POSTGRES_PASSWORD: pharmaplex
           POSTGRES_DB: pharmaplex
-        ports: ["5432:5432"]
+        ports: ['5432:5432']
         options: >-
           --health-cmd "pg_isready -U pharmaplex"
           --health-interval 5s --health-timeout 5s --health-retries 20
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 5s --health-retries 20
     env:
       DATABASE_URL: postgresql://pharmaplex:pharmaplex@localhost:5432/pharmaplex
+      REDIS_URL: redis://localhost:6379
+      TURBO_TELEMETRY_DISABLED: 1
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -33,16 +41,27 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Build shared packages
-        run: pnpm --filter "./packages/*" build
-      - name: Type-check
+      - name: Workspace dependency rules
+        run: pnpm deps:check
+      - name: Lint (including package boundaries)
+        run: pnpm lint
+      - name: Formatting
+        run: pnpm format:check
+      # Turborepo's local cache: unchanged packages are not rebuilt or retested.
+      - uses: actions/cache@v4
+        with:
+          path: .turbo/cache
+          key: turbo-${{ runner.os }}-${{ github.sha }}
+          restore-keys: turbo-${{ runner.os }}-
+      - name: Type-check (builds shared packages first)
         run: pnpm typecheck
       - name: Apply migrations
         run: pnpm --filter @pharmaplex/api exec prisma migrate deploy
+      # One package at a time: the API and worker tests share the CI database and Redis.
       - name: Test
-        run: pnpm test
-      - name: Build apps
-        run: pnpm --filter "./apps/*" build
+        run: pnpm turbo run test --concurrency=1
+      - name: Build
+        run: pnpm build
 
   images:
     runs-on: ubuntu-24.04

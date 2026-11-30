@@ -10,22 +10,27 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@pharmaplex/api-client": "workspace:*",
     "@pharmaplex/contracts": "workspace:*",
     "@pharmaplex/domain": "workspace:*",
+    "@pharmaplex/ui": "workspace:*",
+    "@tanstack/react-query": "catalog:",
+    "@tanstack/react-router": "catalog:",
+    "lucide-react": "catalog:",
     "qrcode": "^1.5.4",
-    "react": "19.1.10",
-    "react-dom": "19.1.10",
+    "react": "catalog:",
+    "react-dom": "catalog:",
     "read-excel-file": "^9.3.20"
   },
   "devDependencies": {
-    "@tailwindcss/vite": "4.3.5",
+    "@tailwindcss/vite": "catalog:",
     "@types/qrcode": "^1.5.6",
-    "@types/react": "^19.1.0",
-    "@types/react-dom": "^19.1.0",
-    "@vitejs/plugin-react": "5.2.0",
-    "tailwindcss": "4.3.5",
-    "typescript": "~5.9.3",
-    "vite": "7.3.8",
-    "vitest": "3.2.7"
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "@vitejs/plugin-react": "catalog:",
+    "tailwindcss": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
   }
 }

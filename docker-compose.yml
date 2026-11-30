@@ -6,7 +6,7 @@
 
 x-logging: &logging
   driver: json-file
-  options: { max-size: "10m", max-file: "3" }
+  options: { max-size: '10m', max-file: '3' }
 
 services:
   postgres:
@@ -16,30 +16,35 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-pharmaplex}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
       POSTGRES_DB: ${POSTGRES_DB:-pharmaplex}
-    command: ["postgres", "-c", "shared_buffers=128MB", "-c", "max_connections=50", "-c", "work_mem=4MB"]
+    command: ['postgres', '-c', 'shared_buffers=128MB', '-c', 'max_connections=50', '-c', 'work_mem=4MB']
     volumes: [pgdata:/var/lib/postgresql]
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      test: ['CMD-SHELL', 'pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}']
       interval: 10s
       timeout: 5s
       retries: 10
-    deploy: { resources: { limits: { memory: 768m, cpus: "1.0" } } }
+    deploy: { resources: { limits: { memory: 768m, cpus: '1.0' } } }
     logging: *logging
     networks: [internal]
 
   redis:
     image: redis:7-alpine
     restart: unless-stopped
-    command: ["sh", "-c", "exec redis-server --requirepass \"$$REDIS_PASSWORD\" --maxmemory 128mb --maxmemory-policy noeviction --appendonly yes"]
+    command:
+      [
+        'sh',
+        '-c',
+        'exec redis-server --requirepass "$$REDIS_PASSWORD" --maxmemory 128mb --maxmemory-policy noeviction --appendonly yes',
+      ]
     environment:
       REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}
     volumes: [redisdata:/data]
     healthcheck:
-      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" --no-auth-warning ping | grep PONG"]
+      test: ['CMD-SHELL', 'redis-cli -a "$$REDIS_PASSWORD" --no-auth-warning ping | grep PONG']
       interval: 10s
       timeout: 5s
       retries: 10
-    deploy: { resources: { limits: { memory: 192m, cpus: "0.25" } } }
+    deploy: { resources: { limits: { memory: 192m, cpus: '0.25' } } }
     logging: *logging
     networks: [internal]
 
@@ -52,15 +57,15 @@ services:
       redis: { condition: service_healthy }
     environment:
       NODE_ENV: production
-      PORT: "3000"
+      PORT: '3000'
       DATABASE_URL: postgresql://${POSTGRES_USER:-pharmaplex}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-pharmaplex}
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
       SEED_DEMO: ${SEED_DEMO:-true}
       DEMO_PASSWORD: ${DEMO_PASSWORD:-Demo@2026!}
       NODE_OPTIONS: --max-old-space-size=384
-    ports: ["127.0.0.1:4100:3000"]
-    deploy: { resources: { limits: { memory: 512m, cpus: "1.0" } } }
+    ports: ['127.0.0.1:4100:3000']
+    deploy: { resources: { limits: { memory: 512m, cpus: '1.0' } } }
     logging: *logging
     networks: [internal]
 
@@ -69,8 +74,8 @@ services:
     image: pharmaplex-web:local
     restart: unless-stopped
     depends_on: [api]
-    ports: ["127.0.0.1:4101:80"]
-    deploy: { resources: { limits: { memory: 64m, cpus: "0.25" } } }
+    ports: ['127.0.0.1:4101:80']
+    deploy: { resources: { limits: { memory: 64m, cpus: '0.25' } } }
     logging: *logging
     networks: [internal]
 

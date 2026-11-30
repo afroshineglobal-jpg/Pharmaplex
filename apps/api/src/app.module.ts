@@ -1,4 +1,8 @@
 import { DynamicModule, Module } from '@nestjs/common';
+import type { Logger } from 'pino';
+import { PlatformModule } from './platform/platform.module';
+import { DiagnosticsModule } from './modules/diagnostics/diagnostics.module';
+import { ROOT_LOGGER } from './platform/logging/logger.token';
 import { ShelvesController } from './shelves/shelves.controller';
 import { CustomersController } from './customers/customers.controller';
 import { DiscountCodesController } from './customers/discount-codes.controller';
@@ -23,14 +27,16 @@ import { CatalogueService } from './stock/catalogue.service';
 
 @Module({})
 export class AppModule {
-  static forRoot(config: AppConfig): DynamicModule {
+  static forRoot(config: AppConfig, logger: Logger): DynamicModule {
     return {
       module: AppModule,
       global: true,
-      imports: [PrismaModule, AuthModule],
+      // PlatformModule: request context, v1 envelope and errors, probes. New
+      // bounded-context modules from src/modules are added after it.
+      imports: [PrismaModule, AuthModule, PlatformModule, DiagnosticsModule],
       controllers: [DashboardController, HealthController, StockController, ProcurementController, SalesController, EventsController, InvestorController, DemoController, ShelvesController, CustomersController, PrescriptionsController, DiscountCodesController],
-      providers: [{ provide: APP_CONFIG, useValue: config }, StockService, CatalogueService, ProcurementService, SalesService, ShiftsService, EventsService],
-      exports: [APP_CONFIG],
+      providers: [{ provide: APP_CONFIG, useValue: config }, { provide: ROOT_LOGGER, useValue: logger }, StockService, CatalogueService, ProcurementService, SalesService, ShiftsService, EventsService],
+      exports: [APP_CONFIG, ROOT_LOGGER],
     };
   }
 }
