@@ -22,7 +22,7 @@ Smart pharmacy ERP for pharmacy chains, starting in Nigeria. This repo holds the
 | `apps/api`            | NestJS API (HTTP and Socket.IO)                                | running         |
 | `apps/web`            | React back office and POS till (admin app)                     | running         |
 | `apps/worker`         | NestJS background worker: outbox relay, BullMQ jobs, schedules | running         |
-| `apps/portal`         | React storefront for customers and B2B buyers                  | P0 step 8       |
+| `apps/portal`         | React storefront for customers and B2B buyers                  | running         |
 | `packages/domain`     | Pure business rules shared with the offline till               | running         |
 | `packages/contracts`  | Zod schemas, DTOs, event payloads, error codes                 | running         |
 | `packages/db`         | Prisma schema, migrations, RLS SQL, seeds, `withTenant()`      | P0              |
@@ -53,6 +53,7 @@ changed since the last run.
 | `pnpm dev`                                         | Start every app that has a `dev` script                                     |
 | `pnpm dev:api` / `pnpm dev:web`                    | Start one app (shared packages are built first)                             |
 | `pnpm dev:worker`                                  | Start the worker (needs `DATABASE_URL` and `REDIS_URL`)                     |
+| `pnpm dev:portal`                                  | Start the storefront on port 5174                                           |
 | `pnpm turbo run build --filter=@pharmaplex/web...` | Build one app and what it depends on                                        |
 
 Set `TURBO_TELEMETRY_DISABLED=1` in your shell profile to turn off Turborepo's

@@ -1,0 +1,35 @@
+{
+  "name": "@pharmaplex/portal",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Storefront for customers and B2B buyers (pharmaplex.afroshineglobal.com)",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -p tsconfig.json --noEmit && vite build",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "preview": "vite preview",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@pharmaplex/api-client": "workspace:*",
+    "@pharmaplex/contracts": "workspace:*",
+    "@pharmaplex/domain": "workspace:*",
+    "@pharmaplex/ui": "workspace:*",
+    "@tanstack/react-query": "catalog:",
+    "@tanstack/react-router": "catalog:",
+    "lucide-react": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "@vitejs/plugin-react": "catalog:",
+    "tailwindcss": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  }
+}
