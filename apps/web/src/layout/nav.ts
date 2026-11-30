@@ -1,5 +1,6 @@
 import { type Permission, roleCan, type RoleCode } from '@pharmaplex/contracts';
-import { Activity, Boxes, LayoutDashboard, type LucideIcon, Receipt, ShoppingCart, Users } from 'lucide-react';
+import { Activity, Boxes, LayoutDashboard, type LucideIcon, Receipt, ShoppingCart, Ship, Users } from 'lucide-react';
+import { IMPORTS_PREVIEW } from '../features/imports-preview/data';
 
 export interface NavItem {
   label: string;
@@ -33,6 +34,21 @@ export const NAV: NavGroup[] = [
       { label: 'Customers', icon: Users, href: '#/customers', roles: ['OWNER', 'PHARMACIST', 'CASHIER'] },
     ],
   },
+  ...(IMPORTS_PREVIEW
+    ? [
+        {
+          label: 'Preview',
+          items: [
+            {
+              label: 'Imports',
+              icon: Ship,
+              to: '/system/imports',
+              roles: ['OWNER', 'PHARMACIST', 'STOREKEEPER'] as const,
+            },
+          ],
+        },
+      ]
+    : []),
   {
     label: 'System',
     items: [{ label: 'Diagnostics', icon: Activity, to: '/system/diagnostics', permission: 'diagnostics.outbox.read' }],
