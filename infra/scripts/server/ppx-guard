@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+# ppx-guard: checks that soulharb, vms and estatium (and PharmaPlex) still
+# answer normally (P0A design, sections 10 and 12). Read-only.
+#
+#   ppx-guard check      exit 1 if a neighbour site is down or much slower than its baseline
+#   ppx-guard baseline   measure now and save as the new baseline
+#   ppx-guard show       print the saved baseline
+set -uo pipefail
+
+ROOT=/opt/pharmaplex
+BASELINE="$ROOT/guard/baseline.tsv"
+LOG=/var/log/pharmaplex/guard.log
+NEIGHBOURS=(https://soulharb.com https://vms.afroshineglobal.com https://estatium.afroshineglobal.com)
+OWN=(${PPX_GUARD_OWN:-https://pharmaplex.afroshineglobal.com})
+
+mkdir -p "$ROOT/guard" /var/log/pharmaplex 2>/dev/null || true
+
+# Best of three tries: status code and seconds.
+probe() {
+  local url="$1" best_code=000 best_time=99 code time
+  for _ in 1 2 3; do
+    read -r code time < <(curl -s -o /dev/null -m 15 -w '%{http_code} %{time_total}\n' "$url" || echo "000 99")
+    if [[ "$code" =~ ^[23] ]]; then
+      best_code=$code
+      awk -v a="$time" -v b="$best_time" 'BEGIN{exit !(a<b)}' && best_time=$time
+    fi
+  done
+  echo "$best_code $best_time"
+}
+
+case "${1:-check}" in
+  baseline)
+    : > "$BASELINE.tmp"
+    for url in "${NEIGHBOURS[@]}"; do
+      read -r code time < <(probe "$url")
+      printf '%s\t%s\t%s\n' "$url" "$code" "$time" | tee -a "$BASELINE.tmp"
+      if ! [[ "$code" =~ ^[23] ]]; then
+        rm -f "$BASELINE.tmp"
+        echo "$url is not answering now; baseline NOT saved (the previous one is kept)" >&2
+        exit 1
+      fi
+    done
+    mv "$BASELINE.tmp" "$BASELINE"
+    echo "baseline saved to $BASELINE"
+    ;;
+  show)
+    cat "$BASELINE" 2>/dev/null || echo "no baseline yet: run ppx-guard baseline"
+    ;;
+  check)
+    failed=0
+    for url in "${NEIGHBOURS[@]}"; do
+      read -r code time < <(probe "$url")
+      base=$(awk -v u="$url" -F'\t' '$1==u {print $3}' "$BASELINE" 2>/dev/null)
+      base=${base:-0.5}
+      # Slow means more than 3x the baseline and over 1 second.
+      if ! [[ "$code" =~ ^[23] ]]; then status="DOWN"; failed=1
+      elif awk -v t="$time" -v b="$base" 'BEGIN{exit !(t>3*b && t>1)}'; then status="SLOW"; failed=1
+      else status="ok"; fi
+      line="$(date -u +%FT%TZ) $status $url code=$code time=${time}s baseline=${base}s"
+      echo "$line"; echo "$line" >> "$LOG"
+    done
+    for url in "${OWN[@]}"; do
+      read -r code time < <(probe "$url")
+      line="$(date -u +%FT%TZ) info $url code=$code time=${time}s (PharmaPlex, does not fail the check)"
+      echo "$line"; echo "$line" >> "$LOG"
+    done
+    exit $failed
+    ;;
+  *) echo "usage: ppx-guard <check|baseline|show>" >&2; exit 2 ;;
+esac

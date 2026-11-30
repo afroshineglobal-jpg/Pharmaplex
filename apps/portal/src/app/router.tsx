@@ -36,7 +36,11 @@ const trackRoute = createRoute({ getParentRoute: () => rootRoute, path: '/track'
 
 const routeTree = rootRoute.addChildren([homeRoute, shopRoute, cartRoute, accountRoute, b2bRoute, trackRoute]);
 
-export const router = createRouter({ routeTree, defaultPreload: 'intent', scrollRestoration: true });
+// The storefront is served at "/" in production and under "/shop/" on the
+// staging host; Vite's base (set at build time) tells the router which.
+const basepath = import.meta.env.BASE_URL.replace(/\/$/, '') || '/';
+
+export const router = createRouter({ routeTree, basepath, defaultPreload: 'intent', scrollRestoration: true });
 
 declare module '@tanstack/react-router' {
   interface Register {

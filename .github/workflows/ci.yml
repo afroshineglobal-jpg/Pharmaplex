@@ -75,7 +75,11 @@ jobs:
       packages: write
     strategy:
       matrix:
-        app: [api, web]
+        include:
+          - { app: api, file: apps/api/Dockerfile }
+          - { app: web, file: apps/web/Dockerfile }
+          - { app: worker, file: apps/worker/Dockerfile }
+          - { app: gateway, file: infra/docker/gateway/Dockerfile }
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-buildx-action@v3
@@ -88,10 +92,25 @@ jobs:
       - uses: docker/build-push-action@v6
         with:
           context: .
-          file: apps/${{ matrix.app }}/Dockerfile
+          file: ${{ matrix.file }}
           push: ${{ github.event_name == 'push' }}
           tags: |
             ghcr.io/${{ github.repository_owner }}/pharmaplex-${{ matrix.app }}:main
             ghcr.io/${{ github.repository_owner }}/pharmaplex-${{ matrix.app }}:${{ github.sha }}
           cache-from: type=gha,scope=${{ matrix.app }}
           cache-to: type=gha,mode=max,scope=${{ matrix.app }}
+      # The gateway's nginx config must load in both layouts before it is used.
+      - if: matrix.app == 'gateway'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ${{ matrix.file }}
+          load: true
+          tags: ppx-gateway:check
+          cache-from: type=gha,scope=${{ matrix.app }}
+      - if: matrix.app == 'gateway'
+        name: Gateway config loads (production and staging)
+        run: |
+          for mode in production staging; do
+            docker run --rm --add-host api:127.0.0.1 -e PPX_GATEWAY_MODE=$mode ppx-gateway:check nginx -t
+          done
