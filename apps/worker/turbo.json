@@ -4,10 +4,32 @@
   "tasks": {
     "test": {
       "cache": false,
-      "passThroughEnv": ["DATABASE_URL", "REDIS_URL", "NODE_ENV", "LOG_LEVEL"]
+      "passThroughEnv": [
+        "DATABASE_URL",
+        "REDIS_URL",
+        "NODE_ENV",
+        "LOG_LEVEL",
+        "QUEUE_PREFIX",
+        "RELAY_BATCH_SIZE",
+        "RELAY_POLL_MS",
+        "EVENTS_CONCURRENCY",
+        "SCHEDULERS"
+      ]
     },
     "dev": {
-      "passThroughEnv": ["DATABASE_URL", "REDIS_URL", "NODE_ENV", "LOG_LEVEL", "WORKER_PORT", "SERVICE_VERSION"]
+      "passThroughEnv": [
+        "DATABASE_URL",
+        "REDIS_URL",
+        "NODE_ENV",
+        "LOG_LEVEL",
+        "WORKER_PORT",
+        "SERVICE_VERSION",
+        "QUEUE_PREFIX",
+        "RELAY_BATCH_SIZE",
+        "RELAY_POLL_MS",
+        "EVENTS_CONCURRENCY",
+        "SCHEDULERS"
+      ]
     }
   }
 }

@@ -9,6 +9,7 @@ export default [
     'apps/api/**/*.ts',
     'apps/worker/**/*.ts',
     'packages/{db,platform,config}/**/*.{ts,js,mjs}',
+    'infra/scripts/**/*.{js,mjs}',
     '*.{js,mjs,cjs}',
     '**/*.config.{ts,js,mjs}',
   ]),

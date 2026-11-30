@@ -17,7 +17,9 @@
         "SEED_DEMO",
         "CORS_ORIGIN",
         "NODE_ENV",
-        "PORT"
+        "PORT",
+        "LOG_LEVEL",
+        "SERVICE_VERSION"
       ]
     },
     "dev": {
@@ -30,7 +32,9 @@
         "SEED_DEMO",
         "CORS_ORIGIN",
         "NODE_ENV",
-        "PORT"
+        "PORT",
+        "LOG_LEVEL",
+        "SERVICE_VERSION"
       ]
     }
   }
