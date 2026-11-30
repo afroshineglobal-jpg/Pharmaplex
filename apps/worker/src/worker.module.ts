@@ -2,14 +2,13 @@ import { Inject, Module, type OnApplicationBootstrap, type OnApplicationShutdown
 import type { Logger } from 'pino';
 import { WORKER_CONFIG, type WorkerConfig } from './config/config';
 import { Database } from './db/database';
-import { SUBSCRIBER_REGISTRY, SubscriberRegistry } from './events/subscribers';
+import { Queues, SubscriberRegistry, redisConnection } from '@pharmaplex/platform';
+import { SUBSCRIBER_REGISTRY, WORKER_LOGGER } from './tokens';
 import { HealthServer } from './health/health-server';
-import { WORKER_LOGGER } from './logging/logger';
 import { EventsProcessor } from './processors/events.processor';
-import { Queues, redisConnection } from './queues/queues';
 import { OutboxRelay } from './relay/outbox-relay';
 import { Maintenance } from './schedulers/maintenance';
-import { PingLoggerSubscriber } from './subscribers/diagnostics/ping-logger.subscriber';
+import { WORKER_CONTEXTS } from './contexts';
 
 /**
  * Starts and stops the worker's parts in order: health server, processors,
@@ -66,7 +65,7 @@ export class WorkerModule {
         { provide: Queues, useFactory: () => new Queues(redisConnection(config.redisUrl), config.queuePrefix) },
         {
           provide: SUBSCRIBER_REGISTRY,
-          useFactory: () => new SubscriberRegistry([new PingLoggerSubscriber(logger)]),
+          useFactory: () => new SubscriberRegistry(WORKER_CONTEXTS.flatMap((c) => c.subscribers({ logger }))),
         },
         {
           provide: OutboxRelay,

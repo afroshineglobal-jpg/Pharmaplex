@@ -3,11 +3,8 @@
   "extends": ["//"],
   "tasks": {
     "build": {
-      "inputs": ["$TURBO_DEFAULT$", "!**/*.test.ts", "!**/*.md", "prisma/**"],
-      "outputs": ["dist/**", "src/generated/**"]
-    },
-    "typecheck": {
-      "outputs": ["src/generated/**"]
+      "inputs": ["$TURBO_DEFAULT$", "!**/*.test.ts", "!**/*.md"],
+      "outputs": ["dist/**"]
     },
     "test": {
       "cache": false,

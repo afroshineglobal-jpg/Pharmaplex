@@ -1,60 +1,15 @@
-import type { EventEnvelope } from '@pharmaplex/contracts';
+import {
+  eventJobId,
+  OUTBOX_CHANNEL,
+  toEnvelope,
+  type EventJob,
+  type OutboxRow,
+  type Queues,
+  type SubscriberRegistry,
+} from '@pharmaplex/platform';
 import { Client } from 'pg';
 import type { Logger } from 'pino';
 import type { Database } from '../db/database';
-import type { SubscriberRegistry } from '../events/subscribers';
-import type { Queues } from '../queues/queues';
-
-/** Channel the API notifies on commit (apps/api/src/platform/events/outbox.ts). */
-export const OUTBOX_CHANNEL = 'ppx_outbox';
-
-interface OutboxRow {
-  id: string;
-  tenant_id: string;
-  aggregate_type: string;
-  aggregate_id: string;
-  aggregate_version: number;
-  event_type: string;
-  payload: {
-    data?: Record<string, unknown>;
-    meta?: {
-      version?: number;
-      actor?: string;
-      locationId?: string | null;
-      correlationId?: string;
-      causationId?: string | null;
-    };
-  };
-  occurred_at: Date;
-}
-
-/** Job data on the events queue: one subscriber, one event. */
-export interface EventJob {
-  subscriber: string;
-  envelope: EventEnvelope;
-}
-
-/** BullMQ job ids may not contain ":", so the id is "<eventId>__<subscriber>". */
-export const eventJobId = (eventId: string, subscriber: string) => `${eventId}__${subscriber}`;
-
-export function toEnvelope(row: OutboxRow): EventEnvelope {
-  const meta = row.payload.meta ?? {};
-  return {
-    eventId: row.id,
-    type: row.event_type,
-    version: meta.version ?? 1,
-    tenantId: row.tenant_id,
-    locationId: meta.locationId ?? null,
-    aggregateType: row.aggregate_type,
-    aggregateId: row.aggregate_id,
-    aggregateVersion: row.aggregate_version,
-    occurredAt: row.occurred_at.toISOString(),
-    actor: meta.actor ?? 'system',
-    correlationId: meta.correlationId ?? row.id,
-    causationId: meta.causationId ?? null,
-    payload: row.payload.data ?? {},
-  };
-}
 
 /**
  * Moves committed events from integration.outbox to the events queue

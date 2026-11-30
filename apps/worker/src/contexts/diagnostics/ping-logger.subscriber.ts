@@ -1,6 +1,6 @@
 import type { EventEnvelope, PingRecordedEvent } from '@pharmaplex/contracts';
 import type { Logger } from 'pino';
-import type { EventSubscriber } from '../../events/subscribers';
+import type { EventSubscriber } from '@pharmaplex/platform';
 
 /**
  * Receives diagnostics.PingRecorded and logs it. Together with

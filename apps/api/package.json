@@ -3,11 +3,11 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "build": "prisma generate && tsc -p tsconfig.build.json",
-    "typecheck": "prisma generate && tsc -p tsconfig.json --noEmit",
-    "dev": "prisma generate && tsc -p tsconfig.build.json && node --enable-source-maps dist/main.js",
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "dev": "tsc -p tsconfig.build.json && node --enable-source-maps dist/main.js",
     "start": "node --enable-source-maps dist/main.js",
-    "test": "prisma generate && vitest run",
+    "test": "vitest run",
     "db:migrate": "prisma migrate deploy",
     "db:seed": "node dist/seed/run-seed.js"
   },
@@ -18,9 +18,9 @@
     "@nestjs/jwt": "catalog:",
     "@nestjs/platform-fastify": "catalog:",
     "@pharmaplex/contracts": "workspace:*",
+    "@pharmaplex/db": "workspace:*",
     "@pharmaplex/domain": "workspace:*",
-    "@prisma/adapter-pg": "catalog:",
-    "@prisma/client": "catalog:",
+    "@pharmaplex/platform": "workspace:*",
     "argon2": "catalog:",
     "fastify": "catalog:",
     "ioredis": "catalog:",
@@ -41,7 +41,6 @@
   },
   "files": [
     "dist",
-    "prisma",
     "prisma.config.ts"
   ]
 }

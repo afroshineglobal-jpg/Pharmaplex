@@ -45,5 +45,5 @@ and the worker logs `diagnostics ping received` within a second.
 - Open-source BullMQ has no per-group ordering, so events for one aggregate
   may run in parallel. Subscribers that care about order check
   `aggregateVersion`; the inbox makes every subscriber safe to repeat.
-- From P0 step 9, shared code moves to `packages/platform` and each bounded
-  context registers its subscribers through its `<context>.worker.module.ts`.
+- Queues, the subscriber interface and registry, the event envelope helpers
+  and the logger come from `@pharmaplex/platform`.

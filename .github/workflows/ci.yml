@@ -56,7 +56,7 @@ jobs:
       - name: Type-check (builds shared packages first)
         run: pnpm typecheck
       - name: Apply migrations
-        run: pnpm --filter @pharmaplex/api exec prisma migrate deploy
+        run: pnpm --filter @pharmaplex/db exec prisma migrate deploy
       # One package at a time: the API and worker tests share the CI database and Redis.
       - name: Test
         run: pnpm turbo run test --concurrency=1

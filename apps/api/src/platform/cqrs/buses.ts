@@ -2,7 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { roleCan } from '@pharmaplex/contracts';
 import type { Logger } from 'pino';
-import { RequestContext } from '../context/request-context';
+import { RequestContext } from '@pharmaplex/platform';
 import { TenantDb } from '../db/tenant-db';
 import { AppError } from '../http/app-error';
 import { ROOT_LOGGER } from '../logging/logger.token';

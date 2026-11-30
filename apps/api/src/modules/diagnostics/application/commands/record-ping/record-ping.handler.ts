@@ -1,7 +1,7 @@
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import type { PingRecorded } from '@pharmaplex/contracts';
 import { Outbox } from '../../../../../platform/events/outbox';
-import { uuidv7 } from '../../../../../platform/ids';
+import { uuidv7 } from '@pharmaplex/platform';
 import { Ping } from '../../../domain/ping';
 import { RecordPingCommand } from './record-ping.command';
 

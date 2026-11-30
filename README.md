@@ -25,8 +25,8 @@ Smart pharmacy ERP for pharmacy chains, starting in Nigeria. This repo holds the
 | `apps/portal`         | React storefront for customers and B2B buyers                  | running         |
 | `packages/domain`     | Pure business rules shared with the offline till               | running         |
 | `packages/contracts`  | Zod schemas, DTOs, event payloads, error codes                 | running         |
-| `packages/db`         | Prisma schema, migrations, RLS SQL, seeds, `withTenant()`      | P0              |
-| `packages/platform`   | Shared NestJS infrastructure (CQRS, outbox, queues, storage)   | P0              |
+| `packages/db`         | Prisma schema, migrations, RLS SQL, seeds, `withTenant()`      | running         |
+| `packages/platform`   | Shared NestJS infrastructure (CQRS, outbox, queues, storage)   | running         |
 | `packages/ui`         | Shadcn components and composites                               | running         |
 | `packages/api-client` | Typed client and TanStack Query hooks                          | running         |
 | `packages/config`     | TypeScript, ESLint, Prettier and Vitest presets                | P0              |

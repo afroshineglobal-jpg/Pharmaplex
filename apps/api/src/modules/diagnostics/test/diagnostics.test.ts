@@ -8,10 +8,9 @@ import { createApp } from '../../../bootstrap';
 import { loadConfig } from '../../../config';
 import { Commands } from '../../../platform/cqrs/buses';
 import { AppCommand } from '../../../platform/cqrs/messages';
-import { RequestContext } from '../../../platform/context/request-context';
+import { RequestContext, uuidv7 } from '@pharmaplex/platform';
 import { TenantDb } from '../../../platform/db/tenant-db';
 import { Outbox } from '../../../platform/events/outbox';
-import { uuidv7 } from '../../../platform/ids';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { DEMO_TENANT_SLUG, seedDemo } from '../../../seed/seed-demo';
 

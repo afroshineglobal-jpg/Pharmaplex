@@ -13,7 +13,7 @@ import type {
 import { InsufficientStockError, pickFefo } from '@pharmaplex/domain';
 import { randomUUID } from 'node:crypto';
 import type { AuthContext } from '../auth/auth.types';
-import { Prisma } from '../generated/prisma/client';
+import { Prisma } from '@pharmaplex/db';
 import { PrismaService, TenantTx } from '../prisma/prisma.service';
 import { applyMovement, findOrCreateBatch } from './ledger';
 import { addDays, daysBetween, lagosToday, toIsoDate } from './lagos-date';

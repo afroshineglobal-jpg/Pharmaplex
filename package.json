@@ -16,11 +16,12 @@
     "dev": "turbo run dev",
     "dev:api": "turbo run dev --filter=@pharmaplex/api",
     "dev:web": "turbo run dev --filter=@pharmaplex/web",
-    "db:migrate": "pnpm --filter @pharmaplex/api db:migrate",
+    "db:migrate": "pnpm --filter @pharmaplex/db exec prisma migrate deploy",
     "db:seed": "pnpm --filter @pharmaplex/api db:seed",
     "deps:check": "node packages/config/bin/check-workspace.mjs",
     "dev:worker": "turbo run dev --filter=@pharmaplex/worker",
-    "dev:portal": "turbo run dev --filter=@pharmaplex/portal"
+    "dev:portal": "turbo run dev --filter=@pharmaplex/portal",
+    "db:generate": "pnpm --filter @pharmaplex/db generate"
   },
   "devDependencies": {
     "@pharmaplex/config": "workspace:*",
