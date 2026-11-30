@@ -9,6 +9,10 @@ import {
 } from '@tanstack/react-router';
 import { App as LegacyApp } from '../App';
 import { DiagnosticsPage } from '../features/diagnostics/diagnostics-page';
+import { IMPORTS_PREVIEW } from '../features/imports-preview/data';
+import { ImportDetailPage } from '../features/imports-preview/import-detail-page';
+import { ImportsListPage } from '../features/imports-preview/imports-list-page';
+import { NewImportPage } from '../features/imports-preview/new-import-page';
 import { AppShell } from '../layout/app-shell';
 import { getToken } from '../api';
 import { queryClient } from './query-client';
@@ -69,11 +73,34 @@ const diagnosticsRoute = createRoute({
   component: DiagnosticsPage,
 });
 
+// Imports preview (staging build only, see features/imports-preview/data.ts).
+const notFound = () => {
+  throw redirect({ to: '/system/diagnostics' });
+};
+const importsRoute = createRoute({
+  getParentRoute: () => systemRoute,
+  path: '/imports',
+  beforeLoad: IMPORTS_PREVIEW ? undefined : notFound,
+  component: ImportsListPage,
+});
+const newImportRoute = createRoute({
+  getParentRoute: () => systemRoute,
+  path: '/imports/new',
+  beforeLoad: IMPORTS_PREVIEW ? undefined : notFound,
+  component: NewImportPage,
+});
+const importDetailRoute = createRoute({
+  getParentRoute: () => systemRoute,
+  path: '/imports/$importId',
+  beforeLoad: IMPORTS_PREVIEW ? undefined : notFound,
+  component: ImportDetailPage,
+});
+
 const legacyIndexRoute = createRoute({ getParentRoute: () => rootRoute, path: '/', component: LegacyApp });
 const legacyRoute = createRoute({ getParentRoute: () => rootRoute, path: '$', component: LegacyApp });
 
 const routeTree = rootRoute.addChildren([
-  systemRoute.addChildren([systemIndexRoute, diagnosticsRoute]),
+  systemRoute.addChildren([systemIndexRoute, diagnosticsRoute, importsRoute, newImportRoute, importDetailRoute]),
   legacyIndexRoute,
   legacyRoute,
 ]);
