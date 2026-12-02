@@ -22,7 +22,7 @@ functions are available, with menus that follow.
   it by default, which reproduces the old `@Roles` rules exactly. The owner
   holds every function.
 - **Custom roles** (`roles` table) have a name, a list of functions and a
-  built-in role they *work like*. The built-in role still decides branch
+  built-in role they _work like_. The built-in role still decides branch
   scope (owner: all locations; others: their own) and the read-only investor
   seat. `users.role_id` points at the custom role; `users.role` is kept equal
   to its base role.

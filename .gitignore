@@ -34,3 +34,4 @@ infra/docker/.data
 .vscode/*
 !.vscode/settings.json
 !.vscode/extensions.json
+dump.rdb

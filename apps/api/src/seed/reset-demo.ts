@@ -13,7 +13,7 @@ const TABLES = [
   'discount_redemptions', 'loyalty_entries', 'sale_payments', 'sale_lines', 'sales', 'shifts',
   'prescription_files', 'prescriptions', 'discount_codes', 'customers', 'loyalty_settings',
   'goods_receipt_lines', 'goods_receipts', 'purchase_order_lines', 'purchase_orders',
-  'product_placements', 'shelves',
+  'product_placements', 'shelves', 'supplier_prices',
   'stock_movements', 'stock_levels', 'batches', 'products', 'suppliers', 'users', 'roles', 'locations',
 ] as const;
 

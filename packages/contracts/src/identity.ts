@@ -55,9 +55,11 @@ export const userDtoSchema = z.object({
 export type UserDto = z.infer<typeof userDtoSchema>;
 
 /** Either a built-in role ("builtin:CASHIER") or a custom role's id. */
-export const roleRefSchema = z.string().refine((r) => /^builtin:[A-Z]+$/.test(r) || z.string().uuid().safeParse(r).success, {
-  message: 'Choose a role',
-});
+export const roleRefSchema = z
+  .string()
+  .refine((r) => /^builtin:[A-Z]+$/.test(r) || z.string().uuid().safeParse(r).success, {
+    message: 'Choose a role',
+  });
 
 export const createUserSchema = z.object({
   email: z.string().trim().toLowerCase().email(),

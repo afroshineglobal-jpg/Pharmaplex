@@ -131,6 +131,7 @@ model Tenant {
   discountUses       DiscountRedemption[]
   idempotencyKeys    IdempotencyKey[]
   customRoles        CustomRole[]
+  supplierPrices     SupplierPrice[]
 
   @@map("tenants")
   @@schema("public")
@@ -266,6 +267,7 @@ model Product {
   receiptLines      GoodsReceiptLine[]
   saleLines         SaleLine[]
   placements        ProductPlacement[]
+  supplierPrices    SupplierPrice[]
 
   @@unique([tenantId, sku])
   @@unique([tenantId, barcode])
@@ -362,16 +364,45 @@ model Supplier {
   paymentTermsDays Int      @default(30) @map("payment_terms_days")
   /// Usual days from order to delivery
   leadTimeDays     Int      @default(3) @map("lead_time_days")
+  /// The owner's own score, 1 to 5 stars (ADR 0011)
+  ownerRating      Int?     @map("owner_rating") @db.SmallInt
+  ratingNote       String?  @map("rating_note")
   active           Boolean  @default(true)
   createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   tenant   Tenant          @relation(fields: [tenantId], references: [id])
   products Product[]
   orders   PurchaseOrder[]
+  prices   SupplierPrice[]
 
   @@unique([tenantId, name])
   @@index([tenantId])
   @@map("suppliers")
+  @@schema("public")
+}
+
+/// A supplier's price for one product: its catalogue (ADR 0011).
+model SupplierPrice {
+  tenantId     String   @map("tenant_id") @db.Uuid
+  supplierId   String   @map("supplier_id") @db.Uuid
+  productId    String   @map("product_id") @db.Uuid
+  /// Price of one pack, in minor units of the tenant's currency
+  packCostKobo BigInt   @map("pack_cost_kobo")
+  /// Smallest order the supplier accepts, in packs
+  minPacks     Int      @default(1) @map("min_packs")
+  /// Overrides the supplier's usual lead time for this product
+  leadTimeDays Int?     @map("lead_time_days")
+  /// The supplier's own code for the product
+  supplierSku  String?  @map("supplier_sku")
+  updatedAt    DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id])
+  supplier Supplier @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  product  Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@id([supplierId, productId])
+  @@index([tenantId, productId])
+  @@map("supplier_prices")
   @@schema("public")
 }
 

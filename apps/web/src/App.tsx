@@ -20,6 +20,7 @@ import { ShelfPage, ShelvesPage } from './ShelvesPage';
 import { useRoute } from './router';
 import { setCurrency } from './format';
 import { StockPage } from './StockPage';
+import { SupplierCataloguePage } from './SupplierCataloguePage';
 import { SuppliersPage } from './SuppliersPage';
 import { TillPage } from './TillPage';
 
@@ -61,6 +62,7 @@ export function App() {
   else if (section === 'sales' && id) page = <SalePage key={id} saleId={id} />;
   else if (section === 'sales') page = <SalesPage key={query.toString()} user={user} initialLocation={query.get('location')} />;
   else if (section === 'reorder') page = <ReorderPage user={user} />;
+  else if (section === 'suppliers' && id) page = <SupplierCataloguePage key={id} user={user} supplierId={id} />;
   else if (section === 'suppliers') page = <SuppliersPage user={user} />;
   else if (section === 'investor') page = <InvestorPage />;
   else if (section === 'customers' && id) page = <CustomerPage key={id} user={user} customerId={id} />;
