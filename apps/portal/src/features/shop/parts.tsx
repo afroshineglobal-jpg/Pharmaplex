@@ -1,21 +1,34 @@
 import type { ShopProduct } from '@pharmaplex/contracts';
 import { Badge, Button, cn } from '@pharmaplex/ui';
-import { Minus, Pill, Plus } from 'lucide-react';
+import { Minus, Plus } from 'lucide-react';
+import { PackArt } from './pack-art';
+import { shopPath } from './shop-api';
 
-const TINTS = [
-  'bg-rose-50 text-rose-600',
-  'bg-sky-50 text-sky-600',
-  'bg-violet-50 text-violet-600',
-  'bg-amber-50 text-amber-600',
-  'bg-emerald-50 text-emerald-600',
-];
+/** The URL of a product photo (public, cached for good). */
+export const imageUrl = (id: string) => `/api/v1${shopPath(`/images/${id}`)}`;
 
-/** A simple tile per product (no photos yet): the tint follows the category. */
-export function ProductArt({ product, className }: { product: Pick<ShopProduct, 'category'>; className?: string }) {
-  const tint = TINTS[[...product.category].reduce((n, c) => n + c.charCodeAt(0), 0) % TINTS.length];
+/** The product's main photo, or a drawn pack when it has none. */
+export function ProductArt({
+  product,
+  className,
+  imageId,
+}: {
+  product: Pick<ShopProduct, 'name' | 'strength' | 'dosageForm' | 'category' | 'imageIds'>;
+  className?: string;
+  /** Show this photo instead of the main one */
+  imageId?: string;
+}) {
+  const id = imageId ?? product.imageIds[0];
+  if (id) {
+    return (
+      <div className={cn('overflow-hidden rounded-xl bg-white', className)}>
+        <img src={imageUrl(id)} alt={product.name} loading="lazy" className="size-full object-contain" />
+      </div>
+    );
+  }
   return (
-    <div className={cn('grid place-items-center rounded-xl', tint, className)} aria-hidden>
-      <Pill className="size-1/3" strokeWidth={1.5} />
+    <div className={cn('overflow-hidden rounded-xl', className)}>
+      <PackArt {...product} className="size-full" />
     </div>
   );
 }

@@ -18,7 +18,9 @@ import {
 } from '@pharmaplex/ui';
 import { useState } from 'react';
 import { money, parseMoney } from '../../format';
+import { useSession } from '../../app/session';
 import { SaveError, selectClass } from '../settings/parts';
+import { productImageUrl } from './product-photos';
 import { useBulkVisibility, useCatalogue, useSavePrice, useSetVisibility } from './use-commerce';
 
 const CHANNELS: { value: CatalogueRow['salesChannel']; label: string }[] = [
@@ -50,6 +52,7 @@ export function CataloguePage() {
   const bulkChange = (c: ProductVisibility) =>
     bulk.mutate({ productIds: ticked, change: c }, { onSuccess: () => setTicked([]) });
   const all = rows.data ?? [];
+  const slug = useSession().data?.tenant.slug;
   const listed = (r: CatalogueRow) => [r.listedRetail && 'Online', r.listedWholesale && 'Wholesale'].filter(Boolean);
 
   return (
@@ -144,10 +147,24 @@ export function CataloguePage() {
                         }
                       />
                     </TableCell>
-                    <TableCell>
-                      <div className="font-medium">{r.name}</div>
-                      <div className="text-xs text-muted-foreground">
-                        {r.sku} · {r.category} · till {money(r.packPriceKobo)}
+                    <TableCell className="flex items-center gap-3">
+                      {r.imageId && slug ? (
+                        <img
+                          src={productImageUrl(slug, r.imageId)}
+                          alt=""
+                          className="size-10 shrink-0 rounded border border-border bg-white object-contain"
+                        />
+                      ) : (
+                        <span
+                          className="size-10 shrink-0 rounded border border-dashed border-border"
+                          title="No photo"
+                        />
+                      )}
+                      <div>
+                        <div className="font-medium">{r.name}</div>
+                        <div className="text-xs text-muted-foreground">
+                          {r.sku} · {r.category} · till {money(r.packPriceKobo)}
+                        </div>
                       </div>
                     </TableCell>
                     <TableCell>

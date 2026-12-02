@@ -58,7 +58,22 @@ export interface CatalogueRow {
   /** Listed on each channel now (active, allowed, switched on) */
   listedRetail: boolean;
   listedWholesale: boolean;
+  /** The main photo, if any */
+  imageId: string | null;
 }
+
+/** A product photo (ADR 0016). */
+export interface ProductImageDto {
+  id: string;
+  position: number;
+  mime: string;
+  sizeBytes: number;
+  createdAt: string;
+}
+
+export const PRODUCT_IMAGE_MIME = ['image/jpeg', 'image/png', 'image/webp'] as const;
+export const PRODUCT_IMAGE_MAX_BYTES = 5 * 1024 * 1024;
+export const PRODUCT_IMAGE_MAX_COUNT = 8;
 
 export const savePriceSchema = z.object({
   packPriceKobo: minor.refine((v) => BigInt(v) > 0n, 'Enter a price above zero'),

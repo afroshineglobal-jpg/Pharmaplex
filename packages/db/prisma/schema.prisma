@@ -175,6 +175,7 @@ model Tenant {
   orderHistory       OrderStatusHistory[]
   rxUploads          PrescriptionUpload[]
   rxReviews          PrescriptionReview[]
+  productImages      ProductImage[]
   supplierPrices     SupplierPrice[]
   productCategories  ProductCategory[]
 
@@ -348,6 +349,7 @@ model Product {
   reservationLines  ReservationLine[]
   priceEntries      PriceEntry[]
   onlineOrderLines  OrderLine[]
+  images            ProductImage[]
   placements        ProductPlacement[]
   supplierPrices    SupplierPrice[]
 
@@ -1532,4 +1534,24 @@ model PrescriptionReview {
 
   @@map("prescription_reviews")
   @@schema("rx")
+}
+
+/// A product photo (ADR 0016). Position 0 is the main one.
+model ProductImage {
+  id        String   @id @db.Uuid
+  tenantId  String   @map("tenant_id") @db.Uuid
+  productId String   @map("product_id") @db.Uuid
+  mime      String
+  sizeBytes Int      @map("size_bytes")
+  data      Bytes
+  position  Int      @default(0)
+  createdBy String?  @map("created_by") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id])
+  product Product @relation(fields: [productId], references: [id])
+
+  @@index([tenantId, productId, position], map: "product_images_product_idx")
+  @@map("product_images")
+  @@schema("public")
 }

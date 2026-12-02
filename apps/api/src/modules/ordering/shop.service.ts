@@ -9,6 +9,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { channelPrices } from '../commerce/catalogue.service';
 import { sniffMime } from '../../customers/prescriptions.controller';
 import { PartyService } from '../commerce/party.service';
+import { imageIdsFor } from '../commerce/product-images.service';
 
 const SESSION_DAYS = 30;
 
@@ -144,6 +145,7 @@ export class ShopService {
           GROUP BY p.id, p.pack_size`,
       ]);
       const price = new Map(prices.map((p) => [p.productId, p.packPriceKobo]));
+      const images = await imageIdsFor(tx, ids);
       const inStock = new Map(stock.map((s) => [s.product_id, Number(s.best) >= Math.max(s.pack_size, 1)]));
       return listed.map((p) => ({
         id: p.id,
@@ -161,6 +163,7 @@ export class ShopService {
         inStock: inStock.get(p.id) ?? false,
         description: p.description,
         uses: p.uses,
+        imageIds: images.get(p.id) ?? [],
       }));
     });
   }

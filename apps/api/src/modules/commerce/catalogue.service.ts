@@ -12,6 +12,7 @@ import type { TenantTx } from '@pharmaplex/db';
 import { isListed } from '@pharmaplex/domain';
 import { RequestContext } from '@pharmaplex/platform';
 import { TenantDb } from '../../platform/db/tenant-db';
+import { imageIdsFor } from './product-images.service';
 import { AppError } from '../../platform/http/app-error';
 
 const BASE_LIST_NAME: Record<OnlineChannelCode, string> = {
@@ -47,6 +48,10 @@ export class CatalogueAdminService {
         },
         take: 1000,
       });
+      const images = await imageIdsFor(
+        tx,
+        products.map((p) => p.id),
+      );
       const rows = products.map((p): CatalogueRow => {
         const entry = (c: OnlineChannelCode) => p.priceEntries.find((e) => e.priceList.channel === c);
         return {
@@ -65,6 +70,7 @@ export class CatalogueAdminService {
           wholesaleMinPacks: entry('WHOLESALE')?.minPacks ?? null,
           listedRetail: isListed(p, 'RETAIL'),
           listedWholesale: isListed(p, 'WHOLESALE'),
+          imageId: images.get(p.id)?.[0] ?? null,
         };
       });
       if (filter.listed === 'RETAIL') return rows.filter((r) => r.listedRetail);
