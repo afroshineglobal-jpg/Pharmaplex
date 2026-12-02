@@ -1,21 +1,35 @@
 import { describe, expect, it } from 'vitest';
 import { navFor } from './nav';
 
-const labels = (role: string) => navFor(role).flatMap((g) => g.items.map((i) => i.label));
+const labels = (user: { role: string; permissions?: string[] }) =>
+  navFor(user).flatMap((g) => g.items.map((i) => i.label));
 
 describe('navFor', () => {
-  it('shows the owner the back office and System', () => {
-    expect(labels('OWNER')).toEqual(['Dashboard', 'Till', 'Sales', 'Stock', 'Customers', 'Diagnostics']);
+  it('shows the owner the back office, Settings and System', () => {
+    expect(labels({ role: 'OWNER' })).toEqual([
+      'Dashboard',
+      'Till',
+      'Sales',
+      'Stock',
+      'Customers',
+      'Company',
+      'Users',
+      'Roles',
+      'Diagnostics',
+    ]);
   });
 
-  it('hides permission-guarded items and empty groups from other roles', () => {
-    const cashier = navFor('CASHIER');
-    expect(cashier.map((g) => g.label)).toEqual(['Back office']);
-    expect(labels('CASHIER')).not.toContain('Diagnostics');
-    expect(labels('STOREKEEPER')).not.toContain('Till');
+  it('hides what a role cannot do, and drops empty groups', () => {
+    expect(navFor({ role: 'CASHIER' }).map((g) => g.label)).toEqual(['Back office']);
+    expect(labels({ role: 'CASHIER' })).not.toContain('Users');
+    expect(labels({ role: 'STOREKEEPER' })).not.toContain('Till');
+  });
+
+  it('follows a custom role’s functions, not its built-in role', () => {
+    expect(labels({ role: 'CASHIER', permissions: ['till.sell', 'users.manage'] })).toEqual(['Till', 'Users', 'Roles']);
   });
 
   it('shows nothing to an unknown role', () => {
-    expect(navFor('NOBODY')).toEqual([]);
+    expect(navFor({ role: 'NOBODY' })).toEqual([]);
   });
 });

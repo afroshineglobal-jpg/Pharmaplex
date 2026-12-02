@@ -11,6 +11,8 @@ export interface RequestContextData {
   tenantId: string | null;
   userId: string | null;
   role: string | null;
+  /** Functions the user may perform (ADR 0010); the command pipeline checks @Policy against these. */
+  permissions?: readonly string[];
   locationId: string | null;
 }
 

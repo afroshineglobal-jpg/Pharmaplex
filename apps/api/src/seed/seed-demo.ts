@@ -19,8 +19,8 @@ const COST_PERCENT: Record<string, number> = {
   "Women's health": 70, "Men's health": 65, 'Eye and ear': 66, Antifungal: 69, Antiparasitic: 71, Hormones: 77, 'Nervous system': 76,
 };
 
-const INVESTOR = { email: 'investor', fullName: 'Kemi Adeyemi', role: 'INVESTOR' as const, locationId: null };
-const LEKKI_PHARMACIST = { email: 'pharmacist.lekki', fullName: 'Chioma Nwankwo', role: 'PHARMACIST' as const };
+const INVESTOR = { email: 'investor', fullName: 'William Turner', role: 'INVESTOR' as const, locationId: null };
+const LEKKI_PHARMACIST = { email: 'pharmacist.lekki', fullName: 'Charlotte Hughes', role: 'PHARMACIST' as const };
 
 /** Demos made before the investor seat and the Lekki pharmacist existed get them on the next start. */
 async function ensureDemoInvestor(prisma: PrismaService, tenantId: string, password: string) {
@@ -45,7 +45,7 @@ export async function seedDemo(prisma: PrismaService, password: string): Promise
     return 'exists';
   }
 
-  const tenant = await prisma.tenant.create({ data: { slug: DEMO_TENANT_SLUG, name: 'Demo Pharmacy Ltd' } });
+  const tenant = await prisma.tenant.create({ data: { slug: DEMO_TENANT_SLUG, name: 'Demo Pharmacy Ltd', currency: 'USD' } });
   const passwordHash = await argon2.hash(password);
 
   await prisma.withTenant(tenant.id, async (tx) => {
@@ -61,11 +61,11 @@ export async function seedDemo(prisma: PrismaService, password: string): Promise
     });
 
     const users = [
-      { email: 'owner', fullName: 'Adaeze Okafor', role: 'OWNER' as const, locationId: null },
-      { email: 'pharmacist', fullName: 'Tunde Bakare', role: 'PHARMACIST' as const, locationId: ikeja.id },
-      { email: 'store', fullName: 'Ibrahim Musa', role: 'STOREKEEPER' as const, locationId: warehouse.id },
-      { email: 'cashier', fullName: 'Grace Eze', role: 'CASHIER' as const, locationId: ikeja.id },
-      { email: 'cashier.lekki', fullName: 'Blessing Udo', role: 'CASHIER' as const, locationId: lekki.id },
+      { email: 'owner', fullName: 'Elizabeth Carter', role: 'OWNER' as const, locationId: null },
+      { email: 'pharmacist', fullName: 'Thomas Bennett', role: 'PHARMACIST' as const, locationId: ikeja.id },
+      { email: 'store', fullName: 'Michael Harris', role: 'STOREKEEPER' as const, locationId: warehouse.id },
+      { email: 'cashier', fullName: 'Grace Walker', role: 'CASHIER' as const, locationId: ikeja.id },
+      { email: 'cashier.lekki', fullName: 'Hannah Wright', role: 'CASHIER' as const, locationId: lekki.id },
       { ...LEKKI_PHARMACIST, locationId: lekki.id },
       INVESTOR,
     ];
@@ -87,8 +87,9 @@ export async function seedDemo(prisma: PrismaService, password: string): Promise
         barcode: demoBarcode(i + 1),
         unitName: unit,
         packSize,
-        packPriceKobo: BigInt(price) * 100n,
-        packCostKobo: (BigInt(price) * 100n * BigInt(COST_PERCENT[category] ?? 72)) / 100n,
+        // Prices are in US dollars (the demo's currency); amounts are stored in cents.
+        packPriceKobo: BigInt(Math.round(price * 100)),
+        packCostKobo: (BigInt(Math.round(price * 100)) * BigInt(COST_PERCENT[category] ?? 72)) / 100n,
         sellLooseUnits: loose,
         vatExempt,
         prescriptionOnly: rx,

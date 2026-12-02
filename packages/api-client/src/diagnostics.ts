@@ -14,5 +14,11 @@ export const queryKeys = {
     all: ['diagnostics'] as const,
     outbox: () => ['diagnostics', 'outbox'] as const,
   },
+  identity: {
+    all: ['identity'] as const,
+    settings: () => ['identity', 'settings'] as const,
+    roles: () => ['identity', 'roles'] as const,
+    users: () => ['identity', 'users'] as const,
+  },
   meta: () => ['meta'] as const,
 };

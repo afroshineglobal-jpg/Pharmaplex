@@ -156,13 +156,18 @@ export class ProcurementService {
     };
   }
 
-  private async lineData(tx: TenantTx, tenantId: string, lines: CreatePurchaseOrderRequest['lines']) {
-    const products = await tx.product.findMany({ where: { id: { in: lines.map((l) => l.productId) }, active: true } });
+  /** Order lines priced from the supplier's catalogue (ADR 0011), else the product's usual cost, unless a price is given. */
+  private async lineData(tx: TenantTx, tenantId: string, supplierId: string, lines: CreatePurchaseOrderRequest['lines']) {
+    const ids = lines.map((l) => l.productId);
+    const products = await tx.product.findMany({ where: { id: { in: ids }, active: true } });
     if (products.length !== lines.length) throw new BadRequestException('One of the products was not found');
     const byId = new Map(products.map((p) => [p.id, p]));
+    const catalogue = new Map(
+      (await tx.supplierPrice.findMany({ where: { supplierId, productId: { in: ids } } })).map((p) => [p.productId, p.packCostKobo]),
+    );
     return lines.map((l) => ({
       tenantId, productId: l.productId, orderedPacks: l.packs,
-      packCostKobo: l.packCostKobo !== undefined ? BigInt(l.packCostKobo) : byId.get(l.productId)!.packCostKobo,
+      packCostKobo: l.packCostKobo !== undefined ? BigInt(l.packCostKobo) : catalogue.get(l.productId) ?? byId.get(l.productId)!.packCostKobo,
     }));
   }
 
@@ -172,7 +177,7 @@ export class ProcurementService {
       const supplier = await tx.supplier.findFirst({ where: { id: input.supplierId, active: true } });
       const location = await tx.location.findUnique({ where: { id: input.locationId } });
       if (!supplier || !location) throw new NotFoundException('Supplier or location not found');
-      const lines = await this.lineData(tx, auth.tenantId, input.lines);
+      const lines = await this.lineData(tx, auth.tenantId, supplier.id, input.lines);
       const order = await tx.purchaseOrder.create({
         data: {
           tenantId: auth.tenantId, number: await this.nextNumber(tx, auth.tenantId, 'PO'), supplierId: supplier.id,
@@ -198,7 +203,7 @@ export class ProcurementService {
       const order = await this.lockOrder(tx, auth, id);
       if (order.status !== 'DRAFT') throw new ConflictException('Only a draft order can be changed');
       if (input.lines) {
-        const lines = await this.lineData(tx, auth.tenantId, input.lines);
+        const lines = await this.lineData(tx, auth.tenantId, order.supplierId, input.lines);
         await tx.purchaseOrderLine.deleteMany({ where: { purchaseOrderId: id } });
         await tx.purchaseOrderLine.createMany({ data: lines.map((l) => ({ ...l, purchaseOrderId: id })) });
       }

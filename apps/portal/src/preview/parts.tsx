@@ -202,7 +202,7 @@ export function PhoneSignIn({ onDone }: { onDone?: () => void }) {
           label="Your name"
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder="Chiamaka Obi"
+          placeholder="Emily Clarke"
           autoComplete="name"
         />
         <Field

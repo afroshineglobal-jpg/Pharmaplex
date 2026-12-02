@@ -1,4 +1,4 @@
-import { formatNaira, vatOn } from './money.js';
+import { formatAmount, vatOn } from './money.js';
 
 /**
  * Phone numbers are how a customer is known. Nigerian numbers may be written
@@ -79,7 +79,7 @@ export function codeProblem(rule: DiscountCodeRule, at: { date: string; location
 /** What a code takes off, given the eligible items' amount before VAT. Throws DiscountCodeError if the spend is too low. */
 export function codeDiscountKobo(rule: DiscountCodeRule, eligibleKobo: bigint): bigint {
   if (eligibleKobo <= 0n) throw new DiscountCodeError(`Nothing in this sale can take ${rule.code}`);
-  if (eligibleKobo < rule.minSpendKobo) throw new DiscountCodeError(`${rule.code} needs a spend of at least ${formatNaira(rule.minSpendKobo)}`);
+  if (eligibleKobo < rule.minSpendKobo) throw new DiscountCodeError(`${rule.code} needs a spend of at least ${formatAmount(rule.minSpendKobo)}`);
   let off = rule.kind === 'PERCENT' ? (eligibleKobo * BigInt(rule.percentBps ?? 0)) / 10_000n : (rule.amountKobo ?? 0n);
   if (rule.maxDiscountKobo !== null && off > rule.maxDiscountKobo) off = rule.maxDiscountKobo;
   return off > eligibleKobo ? eligibleKobo : off;

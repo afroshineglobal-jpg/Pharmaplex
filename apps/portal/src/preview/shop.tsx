@@ -3,7 +3,7 @@ import { Link } from '@tanstack/react-router';
 import { Check, Search, ShoppingCart } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { PageHeader } from '../routes/placeholder';
-import { CATEGORIES, type Category, naira, PRODUCTS, type Product } from './data';
+import { CATEGORIES, type Category, money, PRODUCTS, type Product } from './data';
 import { ProductArt, RxBadge } from './parts';
 import { usePreview, usePricing } from './store';
 
@@ -99,8 +99,8 @@ function ProductCard({ product: p }: { product: Product }) {
         <p className="text-xs text-muted-foreground">{p.pack}</p>
         <div className="mt-auto flex items-end justify-between gap-2 pt-1">
           <div>
-            <p className="font-semibold">{naira(unitPrice(p.id))}</p>
-            {group && <p className="text-xs text-muted-foreground line-through">{naira(p.price)}</p>}
+            <p className="font-semibold">{money(unitPrice(p.id))}</p>
+            {group && <p className="text-xs text-muted-foreground line-through">{money(p.price)}</p>}
           </div>
           <Button
             size="sm"

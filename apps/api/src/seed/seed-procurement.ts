@@ -1,3 +1,4 @@
+import { defaultPermissions } from '@pharmaplex/contracts';
 import type { AuthContext } from '../auth/auth.types';
 import { ProcurementService } from '../procurement/procurement.service';
 import type { PrismaService } from '../prisma/prisma.service';
@@ -6,17 +7,17 @@ import { DEMO_EMAIL_DOMAIN, DEMO_TENANT_SLUG } from './seed-demo';
 
 /** Made-up suppliers; phone numbers and emails are not real. */
 const SUPPLIERS = [
-  { name: 'Marina Pharma Distributors Ltd', contactName: 'Chinedu Eze', city: 'Lagos', address: '14 Broad Street, Lagos Island', leadTimeDays: 2, paymentTermsDays: 30,
+  { name: 'Marina Pharma Distributors Ltd', contactName: 'Robert King', city: 'Lagos', address: '14 Broad Street, Lagos Island', leadTimeDays: 2, paymentTermsDays: 30,
     categories: ['Antibiotic', 'Antifungal', 'Antiparasitic'] },
-  { name: 'Eko Health Supplies Ltd', contactName: 'Funmilayo Adeyemi', city: 'Lagos', address: '7 Creek Road, Apapa', leadTimeDays: 2, paymentTermsDays: 21,
+  { name: 'Eko Health Supplies Ltd', contactName: 'Margaret Scott', city: 'Lagos', address: '7 Creek Road, Apapa', leadTimeDays: 2, paymentTermsDays: 21,
     categories: ['Pain and fever', 'Cough and cold', 'Allergy'] },
-  { name: 'Oregun Medical Wholesale', contactName: 'Segun Ogunleye', city: 'Lagos', address: '3 Kudirat Abiola Way, Oregun', leadTimeDays: 1, paymentTermsDays: 14,
+  { name: 'Oregun Medical Wholesale', contactName: 'Peter Green', city: 'Lagos', address: '3 Kudirat Abiola Way, Oregun', leadTimeDays: 1, paymentTermsDays: 14,
     categories: ['Vitamins', 'First aid', 'Devices', 'Skin'] },
-  { name: 'Unity Cardio and Diabetes Distributors', contactName: 'Halima Yusuf', city: 'Ibadan', address: '22 Ring Road, Ibadan', leadTimeDays: 4, paymentTermsDays: 45,
+  { name: 'Unity Cardio and Diabetes Distributors', contactName: 'Susan Baker', city: 'Ibadan', address: '22 Ring Road, Ibadan', leadTimeDays: 4, paymentTermsDays: 45,
     categories: ['Cardiovascular', 'Diabetes', 'Hormones', 'Nervous system', 'Respiratory'] },
-  { name: 'Savannah Pharma Depot', contactName: 'Musa Abdullahi', city: 'Kano', address: '9 Bompai Road, Kano', leadTimeDays: 6, paymentTermsDays: 30,
+  { name: 'Savannah Pharma Depot', contactName: 'David Adams', city: 'Kano', address: '9 Bompai Road, Kano', leadTimeDays: 6, paymentTermsDays: 30,
     categories: ['Antimalarial', 'Digestive'] },
-  { name: 'Harmony Family Health Ltd', contactName: 'Ngozi Nwosu', city: 'Abuja', address: '5 Aminu Kano Crescent, Wuse 2', leadTimeDays: 5, paymentTermsDays: 30,
+  { name: 'Harmony Family Health Ltd', contactName: 'Helen Nelson', city: 'Abuja', address: '5 Aminu Kano Crescent, Wuse 2', leadTimeDays: 5, paymentTermsDays: 30,
     categories: ["Women's health", "Men's health", 'Eye and ear'] },
 ];
 
@@ -36,7 +37,7 @@ export async function seedDemoProcurement(prisma: PrismaService): Promise<'creat
 
   const setup = await prisma.withTenant(tenant.id, async (tx) => {
     if ((await tx.supplier.count()) > 0) return null;
-    const suppliers = [];
+    const suppliers: { id: string; name: string; leadTimeDays: number }[] = [];
     for (const [i, { categories, ...s }] of SUPPLIERS.entries()) {
       const row = await tx.supplier.create({
         data: { ...s, tenantId: tenant.id, phone: `+234 800 000 00${String(i + 1).padStart(2, '0')}`, email: `orders${i + 1}@supplier.example` },
@@ -49,6 +50,30 @@ export async function seedDemoProcurement(prisma: PrismaService): Promise<'creat
     const store = await user('store');
     const locations = await tx.location.findMany();
     const products = await tx.product.findMany({ orderBy: { sku: 'asc' } });
+
+    // Price catalogues: each supplier prices its own categories, and the next
+    // supplier also prices every third of them, a little cheaper or dearer, so
+    // purchase orders have suppliers to compare.
+    const vary = (seed: number) => 0.92 + (((seed * 7919) % 17) / 100); // 0.92 to 1.08
+    const prices = products.flatMap((p, i) => {
+      const home = suppliers.findIndex((s) => s.id === p.preferredSupplierId);
+      if (home < 0) return [];
+      const rows = [{ supplierId: suppliers[home]!.id, factor: vary(i) * 0.97 + 0.03, minPacks: i % 5 === 0 ? 5 : 1 }];
+      if (i % 3 === 0) rows.push({ supplierId: suppliers[(home + 1) % suppliers.length]!.id, factor: vary(i + 3), minPacks: 10 });
+      return rows.map((x) => ({
+        tenantId: tenant.id, supplierId: x.supplierId, productId: p.id, minPacks: x.minPacks,
+        packCostKobo: BigInt(Math.max(1, Math.round(Number(p.packCostKobo) * x.factor))),
+      }));
+    });
+    await tx.supplierPrice.createMany({ data: prices });
+    // The owner's own view of each supplier.
+    const stars: [number, number | null, string | null][] = [
+      [0, 5, 'Reliable, always complete'], [1, 4, null], [2, 4, 'Fast, sometimes short on vitamins'],
+      [3, 3, 'Good prices, often late'], [4, 2, 'Long trips from Kano; deliveries arrive in parts'], [5, null, null],
+    ];
+    for (const [i, rating, note] of stars) {
+      await tx.supplier.update({ where: { id: suppliers[i]!.id }, data: { ownerRating: rating, ratingNote: note } });
+    }
     return { suppliers, owner, store, locations, products };
   });
   if (!setup) return 'exists';
@@ -56,8 +81,8 @@ export async function seedDemoProcurement(prisma: PrismaService): Promise<'creat
   const { suppliers, owner, store, locations, products } = setup;
   const warehouse = locations.find((l) => l.kind === 'WAREHOUSE')!;
   const ikeja = locations.find((l) => l.name.startsWith('Ikeja'))!;
-  const asOwner: AuthContext = { userId: owner.id, tenantId: tenant.id, role: 'OWNER', locationId: null };
-  const asStore: AuthContext = { userId: store.id, tenantId: tenant.id, role: 'STOREKEEPER', locationId: store.locationId };
+  const asOwner: AuthContext = { userId: owner.id, tenantId: tenant.id, role: 'OWNER', locationId: null, permissions: defaultPermissions('OWNER') };
+  const asStore: AuthContext = { userId: store.id, tenantId: tenant.id, role: 'STOREKEEPER', locationId: store.locationId, permissions: defaultPermissions('STOREKEEPER') };
   const service = new ProcurementService(prisma);
   const from = (supplierIndex: number, n: number, offset = 0) =>
     products.filter((p) => p.preferredSupplierId === suppliers[supplierIndex]!.id).slice(offset, offset + n);
@@ -102,7 +127,36 @@ export async function seedDemoProcurement(prisma: PrismaService): Promise<'creat
   await service.sendOrder(asOwner, po3.id);
   await backdate(po3.id, addDays(today, -1), addDays(today, -1));
 
-  // 4. Drafts for the Ikeja branch from its reorder suggestions (only for the two Lagos suppliers, so some remain to try).
+  // 4. Delivery history over the last months, so each supplier has an on-time and
+  // complete-delivery record: [days late per order, share of packs delivered].
+  const record: [number[], number][] = [
+    [[0, -1, 0, 0], 1], [[0, 1, 0, -1], 1], [[0, 0, -1, 0], 0.85], [[3, 0, 4, 2], 1], [[5, 2, 0, 6], 0.7], [[1, 0, 0, 2], 0.95],
+  ];
+  for (const [s, [delays, share]] of record.entries()) {
+    for (const [k, late] of delays.entries()) {
+      const sent = addDays(today, -110 + k * 24 + s);
+      const due = addDays(sent, suppliers[s]!.leadTimeDays);
+      const po = await service.createOrder(asOwner, {
+        supplierId: suppliers[s]!.id, locationId: warehouse.id, expectedDate: due, note: 'Routine restock',
+        lines: from(s, 2, 6 + k * 2).map((p) => ({ productId: p.id, packs: 4 })),
+      });
+      if (po.lines.length === 0) continue;
+      await service.sendOrder(asOwner, po.id);
+      await service.receiveGoods(asStore, po.id, {
+        lines: po.lines.map((l, i) => ({
+          lineId: l.id, batchNumber: batchNo(l.sku), expiryDate: addDays(today, 420 + i * 15),
+          packs: Math.max(1, Math.round(l.orderedPacks * (i === 0 ? share : 1))),
+        })),
+      });
+      await backdate(po.id, sent, sent);
+      // Goods received notes are append-only for the app; the seed dates them as the database owner.
+      await prisma.goodsReceipt.updateMany({ where: { purchaseOrderId: po.id }, data: { createdAt: day(addDays(due, late)) } });
+      // A short delivery in the past was closed: the rest is not coming. Closed orders don't count as on the way.
+      await prisma.purchaseOrder.update({ where: { id: po.id }, data: { status: 'RECEIVED' } });
+    }
+  }
+
+  // 5. Drafts for the Ikeja branch from its reorder suggestions (only for the two Lagos suppliers, so some remain to try).
   const suggestions = await service.suggestions(asOwner, ikeja.id);
   const lagosSuppliers = new Set([suppliers[1]!.id, suppliers[2]!.id]);
   const picked = suggestions.filter((s) => s.supplierId && lagosSuppliers.has(s.supplierId));

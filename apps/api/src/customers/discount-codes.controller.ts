@@ -6,11 +6,11 @@ import {
 import { codeProblem } from '@pharmaplex/domain';
 import { z } from 'zod';
 import type { AuthContext } from '../auth/auth.types';
-import { Auth, Roles } from '../auth/decorators';
+import { Auth, Can } from '../auth/decorators';
 import { ZodPipe } from '../common/zod.pipe';
 import { PrismaService, type TenantTx } from '../prisma/prisma.service';
 import { lagosToday } from '../stock/lagos-date';
-import { codeRule, codeUses, limitProblem, phoneOrThrow, SERVES_CUSTOMERS, tillCodeDto } from './customers.lib';
+import { codeRule, codeUses, limitProblem, phoneOrThrow, tillCodeDto } from './customers.lib';
 
 type NewCode = z.output<typeof discountCodeSchema>;
 
@@ -53,13 +53,13 @@ export class DiscountCodesController {
   }
 
   @Get('discount-codes')
-  @Roles('OWNER', 'PHARMACIST')
+  @Can('discounts.view')
   all(@Auth() auth: AuthContext): Promise<DiscountCodeDto[]> {
     return this.prisma.withTenant(auth.tenantId, (tx) => this.list(tx));
   }
 
   @Post('discount-codes')
-  @Roles('OWNER')
+  @Can('discounts.manage')
   create(@Auth() auth: AuthContext, @Body(new ZodPipe(discountCodeSchema)) body: NewCode): Promise<DiscountCodeDto> {
     return this.prisma.withTenant(auth.tenantId, async (tx) => {
       await this.assertKnown(tx, [body]);
@@ -73,7 +73,7 @@ export class DiscountCodesController {
 
   /** Many codes at once, from a CSV file the web page has read. All are added, or none. */
   @Post('discount-codes/bulk')
-  @Roles('OWNER')
+  @Can('discounts.manage')
   bulk(@Auth() auth: AuthContext, @Body(new ZodPipe(bulkDiscountCodesSchema)) body: { codes: NewCode[] }): Promise<{ created: number }> {
     const seen = new Set<string>();
     const repeated = body.codes.filter((c) => (seen.has(c.code) ? true : (seen.add(c.code), false))).map((c) => c.code);
@@ -88,7 +88,7 @@ export class DiscountCodesController {
   }
 
   @Patch('discount-codes/:id')
-  @Roles('OWNER')
+  @Can('discounts.manage')
   update(@Auth() auth: AuthContext, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(updateDiscountCodeSchema)) body: UpdateDiscountCodeRequest): Promise<DiscountCodeDto> {
     return this.prisma.withTenant(auth.tenantId, async (tx) => {
       const c = await tx.discountCode.findUnique({ where: { id } });
@@ -102,7 +102,7 @@ export class DiscountCodesController {
 
   /** Can this code be used now, at this branch, by this customer? The till asks before applying a code with limits. */
   @Get('discount-codes/check')
-  @Roles(...SERVES_CUSTOMERS)
+  @Can('customers.serve')
   check(
     @Auth() auth: AuthContext,
     @Query('code', new ZodPipe(z.string().trim().min(1).max(40))) text: string,

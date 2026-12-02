@@ -6,7 +6,7 @@ import {
 } from '@pharmaplex/contracts';
 import { z } from 'zod';
 import type { AuthContext } from '../auth/auth.types';
-import { Auth, Roles } from '../auth/decorators';
+import { Auth, Can } from '../auth/decorators';
 import { ZodPipe } from '../common/zod.pipe';
 import { EventsService } from '../events/events.service';
 import { ProcurementService } from './procurement.service';
@@ -14,7 +14,6 @@ import { ProcurementService } from './procurement.service';
 const optionalUuid = new ParseUUIDPipe({ optional: true });
 const statusPipe = new ZodPipe(z.enum(['OPEN', 'DRAFT', 'SENT', 'PARTLY_RECEIVED', 'RECEIVED', 'CANCELLED']).optional());
 const preferredSupplierSchema = z.object({ supplierId: z.string().uuid().nullable() });
-const BUYERS = ['OWNER', 'PHARMACIST', 'STOREKEEPER'] as const;
 
 @Controller()
 export class ProcurementController {
@@ -32,13 +31,13 @@ export class ProcurementController {
   }
 
   @Post('suppliers')
-  @Roles(...BUYERS)
+  @Can('purchasing.manage')
   createSupplier(@Auth() auth: AuthContext, @Body(new ZodPipe(createSupplierSchema)) body: CreateSupplierRequest) {
     return this.procurement.createSupplier(auth, body);
   }
 
   @Patch('products/:productId/preferred-supplier')
-  @Roles('OWNER', 'PHARMACIST')
+  @Can('suppliers.manage')
   setPreferredSupplier(
     @Auth() auth: AuthContext,
     @Param('productId', ParseUUIDPipe) productId: string,
@@ -63,31 +62,31 @@ export class ProcurementController {
   }
 
   @Post('purchase-orders')
-  @Roles(...BUYERS)
+  @Can('purchasing.manage')
   create(@Auth() auth: AuthContext, @Body(new ZodPipe(createPurchaseOrderSchema)) body: CreatePurchaseOrderRequest) {
     return this.changed(auth, this.procurement.createOrder(auth, body));
   }
 
   @Patch('purchase-orders/:id')
-  @Roles(...BUYERS)
+  @Can('purchasing.manage')
   update(@Auth() auth: AuthContext, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(updatePurchaseOrderSchema)) body: UpdatePurchaseOrderRequest) {
     return this.changed(auth, this.procurement.updateOrder(auth, id, body));
   }
 
   @Post('purchase-orders/:id/send')
-  @Roles(...BUYERS)
+  @Can('purchasing.manage')
   send(@Auth() auth: AuthContext, @Param('id', ParseUUIDPipe) id: string) {
     return this.changed(auth, this.procurement.sendOrder(auth, id));
   }
 
   @Post('purchase-orders/:id/cancel')
-  @Roles(...BUYERS)
+  @Can('purchasing.manage')
   cancel(@Auth() auth: AuthContext, @Param('id', ParseUUIDPipe) id: string) {
     return this.changed(auth, this.procurement.cancelOrder(auth, id));
   }
 
   @Post('purchase-orders/:id/receipts')
-  @Roles(...BUYERS)
+  @Can('purchasing.manage')
   receive(@Auth() auth: AuthContext, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(receiveGoodsSchema)) body: ReceiveGoodsRequest) {
     return this.changed(auth, this.procurement.receiveGoods(auth, id, body), true);
   }
@@ -98,7 +97,7 @@ export class ProcurementController {
   }
 
   @Post('reorder-suggestions/orders')
-  @Roles(...BUYERS)
+  @Can('purchasing.manage')
   fromSuggestions(@Auth() auth: AuthContext, @Body(new ZodPipe(ordersFromSuggestionsSchema)) body: OrdersFromSuggestionsRequest) {
     return this.changed(auth, this.procurement.ordersFromSuggestions(auth, body));
   }

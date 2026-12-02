@@ -2,7 +2,7 @@ import { Fragment, useEffect, useState } from 'react';
 import { STOCK_IMPORT_COLUMNS, type StockImportResultDto, type StockRowDto } from '@pharmaplex/contracts';
 import { api } from './api';
 import { splitCsv } from './csv';
-import { naira, packs } from './format';
+import { naira, packs, sym } from './format';
 import { Modal } from './Modal';
 import { go } from './router';
 import { Card, ErrorText, field, primaryBtn, secondaryBtn } from './ui';
@@ -50,12 +50,12 @@ export function AddProductForm({ onCancel }: { onCancel: () => void }) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
-  const kobo = (n: string) => { const t = n.replace(/[₦,\s]/g, ''); return /^\d+(\.\d{1,2})?$/.test(t) ? String(Math.round(Number(t) * 100)) : null; };
+  const kobo = (n: string) => { const t = n.replace(/[^\d.]/g, ''); return /^\d+(\.\d{1,2})?$/.test(t) ? String(Math.round(Number(t) * 100)) : null; };
   const save = async () => {
     setError(null);
     const packSize = Number(f.packSize), price = kobo(f.packPrice), cost = kobo(f.packCost);
     if (!Number.isInteger(packSize) || packSize < 1) return setError('Units in a pack must be a whole number, 1 or more');
-    if (!price || !cost) return setError('Enter the selling price and the cost of one pack, in naira');
+    if (!price || !cost) return setError('Enter the selling price and the cost of one pack');
     setBusy(true);
     try {
       const made = await api.createProduct({
@@ -87,8 +87,8 @@ export function AddProductForm({ onCancel }: { onCancel: () => void }) {
         <label className="text-sm font-medium">Smallest unit sold<input className={field} value={f.unitName} onChange={set('unitName')} placeholder="tablet, bottle, tube" /></label>
         <label className="text-sm font-medium">Units in one pack<input className={field} inputMode="numeric" value={f.packSize} onChange={set('packSize')} /></label>
         <label className="text-sm font-medium">Low stock below (packs, optional)<input className={field} inputMode="numeric" value={f.reorderPacks} onChange={set('reorderPacks')} /></label>
-        <label className="text-sm font-medium">Selling price of a pack (₦)<input className={field} inputMode="decimal" value={f.packPrice} onChange={set('packPrice')} /></label>
-        <label className="text-sm font-medium">Cost of a pack (₦)<input className={field} inputMode="decimal" value={f.packCost} onChange={set('packCost')} /></label>
+        <label className="text-sm font-medium">Selling price of a pack ({sym()})<input className={field} inputMode="decimal" value={f.packPrice} onChange={set('packPrice')} /></label>
+        <label className="text-sm font-medium">Cost of a pack ({sym()})<input className={field} inputMode="decimal" value={f.packCost} onChange={set('packCost')} /></label>
         <label className="text-sm font-medium">Barcode (optional)<input className={field} value={f.barcode} onChange={set('barcode')} placeholder="Scan it here" /></label>
         <label className="text-sm font-medium">SKU (optional)<input className={field} value={f.sku} onChange={set('sku')} placeholder="Left empty: next PX- number" /></label>
         <label className="text-sm font-medium">Manufacturer (optional)<input className={field} value={f.manufacturer} onChange={set('manufacturer')} /></label>

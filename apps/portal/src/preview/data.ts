@@ -1,4 +1,4 @@
-// Sample data for the storefront preview. Prices are in naira and illustrative only.
+// Sample data for the storefront preview. Prices are in US dollars and illustrative only.
 
 export type Category =
   'Pain and fever' | 'Antibiotics' | 'Chronic care' | 'Vitamins' | 'First aid' | 'Medical supplies';
@@ -34,7 +34,7 @@ export const PRODUCTS: Product[] = [
     name: 'Paracetamol 500 mg tablets',
     pack: '96 tablets',
     category: 'Pain and fever',
-    price: 1_200,
+    price: 2.5,
     rx: false,
     stock: 'In stock',
     description:
@@ -47,7 +47,7 @@ export const PRODUCTS: Product[] = [
     name: 'Ibuprofen 400 mg tablets',
     pack: '24 tablets',
     category: 'Pain and fever',
-    price: 1_800,
+    price: 3.75,
     rx: false,
     stock: 'In stock',
     description: 'Anti-inflammatory pain relief. Take with food. Not suitable for everyone; ask the pharmacist.',
@@ -59,7 +59,7 @@ export const PRODUCTS: Product[] = [
     name: 'Artemether/Lumefantrine 20/120 mg',
     pack: '24 tablets',
     category: 'Pain and fever',
-    price: 3_500,
+    price: 7.3,
     rx: false,
     stock: 'In stock',
     description: 'Treatment of uncomplicated malaria. A full 3-day course; complete every dose.',
@@ -71,7 +71,7 @@ export const PRODUCTS: Product[] = [
     name: 'Amoxicillin 500 mg capsules',
     pack: '21 capsules',
     category: 'Antibiotics',
-    price: 2_900,
+    price: 6.05,
     rx: true,
     stock: 'In stock',
     description:
@@ -84,7 +84,7 @@ export const PRODUCTS: Product[] = [
     name: 'Ciprofloxacin 500 mg tablets',
     pack: '10 tablets',
     category: 'Antibiotics',
-    price: 2_400,
+    price: 5.0,
     rx: true,
     stock: 'Low stock',
     description: 'Antibiotic. Prescription only.',
@@ -96,7 +96,7 @@ export const PRODUCTS: Product[] = [
     name: 'Metformin 500 mg tablets',
     pack: '56 tablets',
     category: 'Chronic care',
-    price: 2_600,
+    price: 5.4,
     rx: true,
     stock: 'In stock',
     description: 'For type 2 diabetes. Prescription only; refill reminders available on your account.',
@@ -108,7 +108,7 @@ export const PRODUCTS: Product[] = [
     name: 'Amlodipine 5 mg tablets',
     pack: '28 tablets',
     category: 'Chronic care',
-    price: 2_200,
+    price: 4.6,
     rx: true,
     stock: 'In stock',
     description: 'For high blood pressure. Prescription only.',
@@ -120,7 +120,7 @@ export const PRODUCTS: Product[] = [
     name: 'Blood glucose test strips',
     pack: '50 strips',
     category: 'Chronic care',
-    price: 9_500,
+    price: 19.8,
     rx: false,
     stock: 'In stock',
     description: 'Compatible with most common meters. Check the meter model on the box.',
@@ -132,7 +132,7 @@ export const PRODUCTS: Product[] = [
     name: 'Vitamin C 1000 mg effervescent',
     pack: '20 tablets',
     category: 'Vitamins',
-    price: 2_800,
+    price: 5.85,
     rx: false,
     stock: 'In stock',
     description: 'Dissolve one tablet in water once a day.',
@@ -144,7 +144,7 @@ export const PRODUCTS: Product[] = [
     name: 'Adult multivitamin and minerals',
     pack: '30 tablets',
     category: 'Vitamins',
-    price: 4_500,
+    price: 9.4,
     rx: false,
     stock: 'In stock',
     description: 'One tablet a day with food.',
@@ -156,7 +156,7 @@ export const PRODUCTS: Product[] = [
     name: 'Oral rehydration salts (ORS)',
     pack: '10 sachets',
     category: 'First aid',
-    price: 1_500,
+    price: 3.1,
     rx: false,
     stock: 'In stock',
     description: 'For dehydration from diarrhoea or vomiting. Mix each sachet with clean water as directed.',
@@ -168,7 +168,7 @@ export const PRODUCTS: Product[] = [
     name: 'Fabric plasters, assorted',
     pack: '40 plasters',
     category: 'First aid',
-    price: 1_300,
+    price: 2.7,
     rx: false,
     stock: 'In stock',
     description: 'Breathable fabric plasters in assorted sizes.',
@@ -180,7 +180,7 @@ export const PRODUCTS: Product[] = [
     name: 'Nitrile examination gloves, medium',
     pack: 'Box of 100',
     category: 'Medical supplies',
-    price: 7_500,
+    price: 15.6,
     rx: false,
     stock: 'In stock',
     description: 'Powder-free, non-sterile examination gloves.',
@@ -192,7 +192,7 @@ export const PRODUCTS: Product[] = [
     name: 'Syringes 5 ml with needle',
     pack: 'Box of 100',
     category: 'Medical supplies',
-    price: 8_200,
+    price: 17.1,
     rx: false,
     stock: 'In stock',
     description: 'Single-use sterile syringes, 23G needle.',
@@ -204,7 +204,7 @@ export const PRODUCTS: Product[] = [
     name: '3-ply surgical face masks',
     pack: 'Box of 50',
     category: 'Medical supplies',
-    price: 3_000,
+    price: 6.25,
     rx: false,
     stock: 'In stock',
     description: 'Type IIR fluid-resistant masks.',
@@ -216,7 +216,7 @@ export const PRODUCTS: Product[] = [
     name: 'Digital blood pressure monitor',
     pack: '1 unit',
     category: 'Medical supplies',
-    price: 28_000,
+    price: 58.35,
     rx: false,
     stock: 'Low stock',
     description: 'Upper-arm cuff, memory for two users.',
@@ -229,8 +229,8 @@ export const productById = (id: string) => PRODUCTS.find((p) => p.id === id);
 
 export const BRANCHES = ['Lekki Phase 1', 'Ikeja GRA', 'Yaba', 'Wuse II, Abuja'] as const;
 
-export const DELIVERY_FEE = 1_500;
-export const FREE_DELIVERY_FROM = 20_000;
+export const DELIVERY_FEE = 3;
+export const FREE_DELIVERY_FROM = 40;
 
 /** B2B price groups: a discount off the retail price. */
 export const PRICE_GROUPS = {
@@ -245,4 +245,5 @@ export const ORG_TYPES = ['Hospital', 'Clinic', 'Pharmacy'] as const satisfies r
 export const wholesalePrice = (p: Product, group: PriceGroup) =>
   Math.round((p.price * (1 - PRICE_GROUPS[group])) / 10) * 10;
 
-export const naira = (n: number) => `₦${n.toLocaleString('en-NG', { maximumFractionDigits: 0 })}`;
+export const money = (n: number) =>
+  `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;

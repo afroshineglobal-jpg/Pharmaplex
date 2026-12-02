@@ -12,7 +12,7 @@ describe('discount codes CSV', () => {
     ] });
   });
   it('names the row with a problem', () => {
-    expect(parseCodesCsv('code,type,value\nA1B,discount,5')).toEqual({ problem: 'Row 2: type must be "percent" or "naira"' });
+    expect(parseCodesCsv('code,type,value\nA1B,discount,5')).toEqual({ problem: 'Row 2: type must be "percent" or "amount"' });
     expect(parseCodesCsv('code,type,value\nA1B,percent,0')).toEqual({ problem: 'Row 2: value must be a number above zero' });
     expect(parseCodesCsv('code,value\nA1B,5')).toEqual({ problem: 'The header row needs a "type" column' });
   });

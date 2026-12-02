@@ -4,13 +4,12 @@ import {
   type CreateShelfRequest, type SetPlacementRequest, type ShelfDetailDto, type ShelfDto,
 } from '@pharmaplex/contracts';
 import type { AuthContext } from '../auth/auth.types';
-import { Auth, Roles } from '../auth/decorators';
+import { Auth, Can } from '../auth/decorators';
 import { ZodPipe } from '../common/zod.pipe';
 import { PrismaService, type TenantTx } from '../prisma/prisma.service';
 import { lagosToday } from '../stock/lagos-date';
 
 /** People who look after the shelves. */
-const KEEPERS = ['OWNER', 'PHARMACIST', 'STOREKEEPER'] as const;
 
 const naturalCode = (a: { code: string }, b: { code: string }) => a.code.localeCompare(b.code, 'en', { numeric: true });
 
@@ -72,7 +71,7 @@ export class ShelvesController {
   }
 
   @Post('shelves')
-  @Roles(...KEEPERS)
+  @Can('stock.manage')
   create(@Auth() auth: AuthContext, @Body(new ZodPipe(createShelfSchema)) body: CreateShelfRequest): Promise<ShelfDto> {
     this.assertOwnLocation(auth, body.locationId);
     return this.prisma.withTenant(auth.tenantId, async (tx) => {
@@ -85,7 +84,7 @@ export class ShelvesController {
   }
 
   @Put('products/:productId/placement')
-  @Roles(...KEEPERS)
+  @Can('stock.manage')
   place(@Auth() auth: AuthContext, @Param('productId', ParseUUIDPipe) productId: string, @Body(new ZodPipe(setPlacementSchema)) body: SetPlacementRequest) {
     this.assertOwnLocation(auth, body.locationId);
     return this.prisma.withTenant(auth.tenantId, async (tx) => {

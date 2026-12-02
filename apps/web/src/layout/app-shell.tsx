@@ -21,7 +21,7 @@ const ROLE_LABEL: Record<string, string> = {
  */
 export function AppShell({ user, children }: { user: SessionUser; children: ReactNode }) {
   const path = useRouterState({ select: (s) => s.location.pathname });
-  const groups = navFor(user.role);
+  const groups = navFor(user);
 
   return (
     <div className="flex min-h-screen bg-muted/40 text-foreground">
@@ -80,7 +80,7 @@ export function AppShell({ user, children }: { user: SessionUser; children: Reac
         <div className="space-y-2 p-3 text-sm">
           <div>
             <div className="font-medium">{user.fullName}</div>
-            <div className="text-xs text-muted-foreground">{ROLE_LABEL[user.role] ?? user.role}</div>
+            <div className="text-xs text-muted-foreground">{user.roleName ?? ROLE_LABEL[user.role] ?? user.role}</div>
           </div>
           <Button variant="outline" size="sm" className="w-full" onClick={signOut}>
             <LogOut /> Sign out

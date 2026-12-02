@@ -1,36 +1,40 @@
 import { useState, type ReactNode } from 'react';
 import { api } from './api';
-import type { SessionUser } from '@pharmaplex/contracts';
+import type { Permission, SessionUser } from '@pharmaplex/contracts';
+import { permissionsOf } from './layout/nav';
 
 const ROLE_LABEL: Record<SessionUser['role'], string> = {
   OWNER: 'Owner', PHARMACIST: 'Pharmacist', STOREKEEPER: 'Storekeeper', CASHIER: 'Cashier', INVESTOR: 'Investor',
 };
 
-const NAV = [
-  ['', 'Dashboard'],
-  ['sales', 'Sales'],
-  ['customers', 'Customers'],
-  ['codes', 'Discount codes'],
-  ['stock', 'Stock'],
-  ['shelves', 'Shelves'],
-  ['expiring', 'Expiring soon'],
-  ['orders', 'Purchase orders'],
-  ['reorder', 'Reorder'],
-  ['suppliers', 'Suppliers'],
-] as const;
+/** The menu: [path, label, function needed]. Only items the user's role holds are shown (ADR 0010). */
+const NAV: (readonly [string, string, Permission])[] = [
+  ['', 'Dashboard', 'dashboard.view'],
+  ['sales', 'Sales', 'sales.view'],
+  ['customers', 'Customers', 'customers.serve'],
+  ['codes', 'Discount codes', 'discounts.view'],
+  ['stock', 'Stock', 'stock.view'],
+  ['shelves', 'Shelves', 'stock.view'],
+  ['expiring', 'Expiring soon', 'stock.view'],
+  ['orders', 'Purchase orders', 'purchasing.view'],
+  ['reorder', 'Reorder', 'purchasing.view'],
+  ['suppliers', 'Suppliers', 'purchasing.view'],
+  /** The imports preview, staging build only (features/imports-preview). */
+  ...(import.meta.env.VITE_ADMIN_PREVIEW === 'true' ? [['system/imports', 'Imports (preview)', 'imports.manage'] as const] : []),
+  ['investor', 'Investor overview', 'investor.view'],
+  /** New admin screens (src/app, src/features) live under #/system. */
+  ['system/settings', 'Settings', 'settings.manage'],
+  ['system/users', 'Users and roles', 'users.manage'],
+  ['system/diagnostics', 'System', 'diagnostics.outbox.read'],
+];
 
-const INVESTOR_NAV = ['investor', 'Investor overview'] as const;
-/** New admin screens (src/app, src/features) live under #/system. */
-const SYSTEM_NAV = ['system/diagnostics', 'System'] as const;
-/** The imports preview, staging build only (features/imports-preview). */
-const IMPORTS_NAV = import.meta.env.VITE_ADMIN_PREVIEW === 'true' ? [['system/imports', 'Imports (preview)'] as const] : [];
-/** What each role sees in the menu. The investor seat only looks. */
-const navFor = (role: SessionUser['role']) =>
-  role === 'INVESTOR'
-    ? [INVESTOR_NAV, ...NAV.filter(([p]) => ['', 'sales', 'stock', 'shelves', 'expiring'].includes(p))]
-    : role === 'OWNER' ? [...NAV, ...IMPORTS_NAV, INVESTOR_NAV, SYSTEM_NAV]
-      : role === 'STOREKEEPER' ? NAV.filter(([p]) => p !== 'customers' && p !== 'codes')
-        : role === 'CASHIER' ? NAV.filter(([p]) => p !== 'codes') : NAV;
+/** What each user sees in the menu: the items their role's functions allow. */
+const navFor = (user: SessionUser) => {
+  const held = permissionsOf(user);
+  const items = NAV.filter(([, , fn]) => held.includes(fn));
+  // Settings already links to users and roles; show one entry for the owner.
+  return held.includes('settings.manage') ? items.filter(([p]) => p !== 'system/users') : items;
+};
 
 export function Layout({ user, section, onSignOut, children }: { user: SessionUser; section: string; onSignOut: () => void; children: ReactNode }) {
   return (
@@ -43,16 +47,16 @@ export function Layout({ user, section, onSignOut, children }: { user: SessionUs
             <span className="hidden text-sm text-teal-100 sm:inline">{user.tenant.name}</span>
           </div>
           <div className="flex items-center gap-3 text-sm">
-            <span className="hidden text-teal-50 sm:inline">{user.fullName} · {ROLE_LABEL[user.role]}</span>
-            {user.role === 'OWNER' && user.tenant.slug === 'demo-pharmacy' && <ResetDemo onDone={onSignOut} />}
+            <span className="hidden text-teal-50 sm:inline">{user.fullName} · {user.roleName ?? ROLE_LABEL[user.role]}</span>
+            {permissionsOf(user).includes('demo.reset') && user.tenant.slug === 'demo-pharmacy' && <ResetDemo onDone={onSignOut} />}
             <button onClick={onSignOut} className="rounded-md bg-white/10 px-3 py-1 ring-1 ring-white/30 hover:bg-white/20">Sign out</button>
           </div>
         </div>
         <nav className="mx-auto flex max-w-5xl gap-1 overflow-x-auto px-2 pb-2">
-          {user.role !== 'STOREKEEPER' && user.role !== 'INVESTOR' && (
+          {permissionsOf(user).includes('till.sell') && (
             <a href="#/till" className="whitespace-nowrap rounded-full bg-gradient-to-r from-orange-500 to-amber-400 px-3 py-1.5 text-sm font-semibold text-white shadow-sm hover:brightness-110">Open till</a>
           )}
-          {navFor(user.role).map(([path, label]) => (
+          {navFor(user).map(([path, label]) => (
             <a
               key={path}
               href={`#/${path}`}

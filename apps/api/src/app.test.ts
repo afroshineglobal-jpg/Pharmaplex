@@ -77,7 +77,7 @@ describe('sign-in and dashboard', () => {
     expect(user.role).toBe('OWNER');
 
     const me = await app.inject({ method: 'GET', url: '/api/auth/me', headers: { authorization: `Bearer ${accessToken}` } });
-    expect(me.json().fullName).toBe('Adaeze Okafor');
+    expect(me.json().fullName).toBe('Elizabeth Carter');
 
     const summary = await app.inject({
       method: 'GET', url: '/api/dashboard/summary', headers: { authorization: `Bearer ${accessToken}` },

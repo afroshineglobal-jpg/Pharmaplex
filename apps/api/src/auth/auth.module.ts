@@ -1,11 +1,13 @@
-import { Module } from '@nestjs/common';
+import { Global, Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { JwtModule } from '@nestjs/jwt';
 import { APP_CONFIG, AppConfig } from '../config';
 import { AuthController } from './auth.controller';
+import { AccessService } from './access';
 import { AuthGuard } from './auth.guard';
 import { AuthService } from './auth.service';
 
+@Global()
 @Module({
   imports: [
     JwtModule.registerAsync({
@@ -18,6 +20,7 @@ import { AuthService } from './auth.service';
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, { provide: APP_GUARD, useClass: AuthGuard }],
+  providers: [AuthService, AccessService, { provide: APP_GUARD, useClass: AuthGuard }],
+  exports: [AccessService],
 })
 export class AuthModule {}

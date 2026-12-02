@@ -3,7 +3,7 @@ import QRCode from 'qrcode';
 import type { CreateDiscountCodeRequest, DiscountCodeDto, SessionUser, TillProductDto } from '@pharmaplex/contracts';
 import { api } from './api';
 import { splitCsv } from './csv';
-import { formatDate, naira } from './format';
+import { formatDate, naira, sym } from './format';
 import { Modal } from './Modal';
 import { useLocations } from './StockPage';
 import { Badge, Card, ErrorText, field, Loading, PageTitle, primaryBtn, secondaryBtn } from './ui';
@@ -126,12 +126,12 @@ function NewCode({ onDone }: { onDone: (ok: boolean) => void }) {
         <label className="text-sm font-medium sm:col-span-2">Description (shown at the till)<input className={field} value={f.description} onChange={set('description')} maxLength={120} /></label>
         <label className="text-sm font-medium">Type
           <select className={field} value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value as 'PERCENT' | 'FIXED' })}>
-            <option value="PERCENT">Percent off</option><option value="FIXED">Naira off</option>
+            <option value="PERCENT">Percent off</option><option value="FIXED">Amount off</option>
           </select>
         </label>
-        <label className="text-sm font-medium">{f.kind === 'PERCENT' ? 'Percent off' : 'Naira off (₦)'}<input className={field} inputMode="decimal" value={f.value} onChange={set('value')} placeholder={f.kind === 'PERCENT' ? '10' : '500'} /></label>
-        {f.kind === 'PERCENT' && <label className="text-sm font-medium">Most off one sale (₦, optional)<input className={field} inputMode="decimal" value={f.cap} onChange={set('cap')} /></label>}
-        <label className="text-sm font-medium">Minimum spend (₦, optional)<input className={field} inputMode="decimal" value={f.minSpend} onChange={set('minSpend')} /></label>
+        <label className="text-sm font-medium">{f.kind === 'PERCENT' ? 'Percent off' : `Amount off (${sym()})`}<input className={field} inputMode="decimal" value={f.value} onChange={set('value')} placeholder={f.kind === 'PERCENT' ? '10' : '500'} /></label>
+        {f.kind === 'PERCENT' && <label className="text-sm font-medium">Most off one sale ({sym()}, optional)<input className={field} inputMode="decimal" value={f.cap} onChange={set('cap')} /></label>}
+        <label className="text-sm font-medium">Minimum spend ({sym()}, optional)<input className={field} inputMode="decimal" value={f.minSpend} onChange={set('minSpend')} /></label>
         <label className="text-sm font-medium">Starts (optional)<input type="date" className={field} value={f.startsOn} onChange={set('startsOn')} /></label>
         <label className="text-sm font-medium">Ends (optional)<input type="date" className={field} value={f.endsOn} onChange={set('endsOn')} /></label>
         <label className="text-sm font-medium">Total uses (optional)<input className={field} inputMode="numeric" value={f.maxUses} onChange={set('maxUses')} /></label>
@@ -179,8 +179,8 @@ function NewCode({ onDone }: { onDone: (ok: boolean) => void }) {
 }
 
 const CSV_TEMPLATE = 'code,description,type,value,max_discount,min_spend,starts,ends,max_uses,max_uses_per_customer\n'
-  + 'SAVE10,10% off everything,percent,10,2000,,,,,1\n'
-  + 'SAVE500,N500 off N5000,naira,500,,5000,2026-12-01,2026-12-31,,\n';
+  + 'SAVE10,10% off everything,percent,10,20,,,,,1\n'
+  + 'SAVE5,5 off when you spend 25,amount,5,,25,2026-12-01,2026-12-31,,\n';
 
 /** Read a codes CSV into requests, or the first problem found with its row number. */
 export function parseCodesCsv(text: string): { codes: CreateDiscountCodeRequest[] } | { problem: string } {
@@ -189,15 +189,15 @@ export function parseCodesCsv(text: string): { codes: CreateDiscountCodeRequest[
   const header = splitCsv(lines[0]!.toLowerCase());
   const col = (name: string) => header.indexOf(name);
   for (const need of ['code', 'type', 'value']) if (col(need) < 0) return { problem: `The header row needs a "${need}" column` };
-  const naira = (v: string) => (v ? String(Math.round(Number(v.replace(/[₦,]/g, '')) * 100)) : null);
+  const naira = (v: string) => (v ? String(Math.round(Number(v.replace(/[^\d.]/g, '')) * 100)) : null);
   const codes: CreateDiscountCodeRequest[] = [];
   for (const [i, line] of lines.slice(1).entries()) {
     const v = splitCsv(line);
     const get = (name: string) => (col(name) >= 0 ? v[col(name)] ?? '' : '');
     const type = get('type').toLowerCase();
-    const kind = type.startsWith('percent') || type === '%' ? 'PERCENT' : type.startsWith('naira') || type.startsWith('fixed') || type === '₦' ? 'FIXED' : null;
-    if (!kind) return { problem: `Row ${i + 2}: type must be "percent" or "naira"` };
-    const value = Number(get('value').replace(/[₦,%]/g, ''));
+    const kind = type.startsWith('percent') || type === '%' ? 'PERCENT' : type.startsWith('naira') || type.startsWith('amount') || type.startsWith('fixed') || ['₦', '$', '€', '£'].includes(type) ? 'FIXED' : null;
+    if (!kind) return { problem: `Row ${i + 2}: type must be "percent" or "amount"` };
+    const value = Number(get('value').replace(/[^\d.]/g, ''));
     if (!(value > 0)) return { problem: `Row ${i + 2}: value must be a number above zero` };
     for (const d of ['starts', 'ends']) if (get(d) && !/^\d{4}-\d{2}-\d{2}$/.test(get(d))) return { problem: `Row ${i + 2}: write ${d} as YYYY-MM-DD` };
     codes.push({
@@ -232,8 +232,8 @@ function CsvUpload({ onDone }: { onDone: (ok: boolean) => void }) {
     <Card title="Upload discount codes from a CSV file">
       <div className="space-y-3 p-4 text-sm">
         <p className="text-slate-600">
-          Columns: code, description, type (percent or naira), value, max_discount, min_spend, starts, ends (YYYY-MM-DD), max_uses, max_uses_per_customer.
-          Money is in naira. <a href={template} download="discount-codes-template.csv" className="text-teal-700 underline">Download a template</a>.
+          Columns: code, description, type (percent or amount), value, max_discount, min_spend, starts, ends (YYYY-MM-DD), max_uses, max_uses_per_customer.
+          Money is in your currency, without the sign. <a href={template} download="discount-codes-template.csv" className="text-teal-700 underline">Download a template</a>.
         </p>
         <input type="file" accept=".csv,text/csv" onChange={(e) => read(e.target.files?.[0])} />
         {codes && (

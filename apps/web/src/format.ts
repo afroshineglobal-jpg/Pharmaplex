@@ -1,14 +1,38 @@
-import { formatNaira } from '@pharmaplex/domain';
+import { currencySymbol, DEFAULT_CURRENCY, formatMoney } from '@pharmaplex/domain';
 
-export const naira = (kobo: string | bigint) => formatNaira(typeof kobo === 'bigint' ? kobo : BigInt(kobo));
+// The signed-in tenant's currency (Settings). Every amount on screen goes
+// through money() or sym(), so changing it in Settings changes them all.
+let currency: string = DEFAULT_CURRENCY;
 
-/** Large amounts for headline figures: ₦19.43m, ₦842.5k */
-export function nairaShort(kobo: string | bigint): string {
-  const n = Number(typeof kobo === 'bigint' ? kobo : BigInt(kobo)) / 100;
-  if (Math.abs(n) >= 1_000_000_000) return `₦${(n / 1_000_000_000).toFixed(2)}bn`;
-  if (Math.abs(n) >= 1_000_000) return `₦${(n / 1_000_000).toFixed(2)}m`;
-  if (Math.abs(n) >= 10_000) return `₦${(n / 1_000).toFixed(1)}k`;
-  return naira(kobo);
+/** Called when the session loads or Settings change the currency. */
+export function setCurrency(code: string | null | undefined) {
+  if (code) currency = code;
+}
+
+export const currentCurrency = () => currency;
+
+/** The currency sign, for labels and input prefixes: "$". */
+export const sym = () => currencySymbol(currency);
+
+/** Minor units (cents, kobo) as money in the tenant's currency: "$1,250.50". */
+export const money = (minor: string | bigint) => formatMoney(typeof minor === 'bigint' ? minor : BigInt(minor), currency);
+
+/** Older name of money(), used by the existing pages. */
+export const naira = money;
+
+/** Large amounts for headline figures: $19.43m, $842.5k */
+export function nairaShort(minor: string | bigint): string {
+  const n = Number(typeof minor === 'bigint' ? minor : BigInt(minor)) / 100;
+  if (Math.abs(n) >= 1_000_000_000) return `${sym()}${(n / 1_000_000_000).toFixed(2)}bn`;
+  if (Math.abs(n) >= 1_000_000) return `${sym()}${(n / 1_000_000).toFixed(2)}m`;
+  if (Math.abs(n) >= 10_000) return `${sym()}${(n / 1_000).toFixed(1)}k`;
+  return money(minor);
+}
+
+/** Money typed by a user ("1,250.50", "$1250") as minor units in a string; null if it isn't money. */
+export function parseMoney(text: string): string | null {
+  const t = text.replace(/[^\d.]/g, '');
+  return /^\d+(\.\d{1,2})?$/.test(t) ? String(Math.round(Number(t) * 100)) : null;
 }
 
 /** "pack of 24 tablets", "pack of 1 inhaler" */

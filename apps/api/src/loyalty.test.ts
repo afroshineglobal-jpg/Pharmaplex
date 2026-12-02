@@ -247,7 +247,7 @@ describe('discount codes and points', () => {
     expect(s.lines.find((l: { productId: string }) => l.productId === f.glucometer).discountKobo).toBe('0');
     expect((await call('POST', '/sales', f.cashier, sale(f, mixed, 2000000, { discountCode: 'LEKKIONLY' }))).json().message).toMatch(/this branch/);
     expect((await call('POST', '/sales', f.cashier, sale(f, mixed, 2000000, { discountCode: 'OLDCODE' }))).json().message).toMatch(/ended/);
-    expect((await call('POST', '/sales', f.cashier, sale(f, [{ productId: f.coartem, quantity: 6 }], 2000000, { discountCode: 'BIGSPEND' }))).json().message).toMatch(/at least ₦5,000.00/);
+    expect((await call('POST', '/sales', f.cashier, sale(f, [{ productId: f.coartem, quantity: 6 }], 2000000, { discountCode: 'BIGSPEND' }))).json().message).toMatch(/at least 5,000.00/);
     expect((await call('POST', '/sales', f.cashier, sale(f, mixed, 2000000, { discountCode: 'ONCEONLY' }))).statusCode).toBe(201);
     expect((await call('POST', '/sales', f.cashier, sale(f, mixed, 2000000, { discountCode: 'ONCEONLY' }))).json().message).toMatch(/used up/);
     expect((await call('POST', '/sales', f.cashier, sale(f, mixed, 2000000, { discountCode: 'NOSUCH' }))).json().message).toMatch(/not a code we know/);

@@ -32,7 +32,7 @@ import {
 } from 'lucide-react';
 import { type FormEvent, type ReactNode, useState } from 'react';
 import { PageHeader } from '../routes/placeholder';
-import { naira, ORG_TYPES, PRICE_GROUPS, type PriceGroup, PRODUCTS, wholesalePrice } from './data';
+import { money, ORG_TYPES, PRICE_GROUPS, type PriceGroup, PRODUCTS, wholesalePrice } from './data';
 import { Field, selectClass, StaffAction, Steps } from './parts';
 import { type Business, creditUsed, orderSteps, usePreview } from './store';
 
@@ -87,7 +87,7 @@ function Apply() {
     setOrgName('St. Helena Specialist Hospital');
     setCac('RC 1234567');
     setPcn('PCN/PR/LA/2026/0456');
-    setContactName('Dr. Tunde Bakare');
+    setContactName('Dr. James Whitfield');
     setContactEmail('procurement@sthelena.example');
     setContactPhone('0809 555 0101');
     setSites(['Main hospital, 4 Ajose Adeogun St, Victoria Island', 'Outpatient clinic, 22 Allen Avenue, Ikeja']);
@@ -331,7 +331,7 @@ function Pending({ business }: { business: Business }) {
               </Button>
             )}
             <Button size="sm" onClick={() => dispatch({ type: 'business.approve' })}>
-              Approve: {a.orgType} prices, {naira(5_000_000)} limit
+              Approve: {a.orgType} prices, {money(10_000)} limit
             </Button>
           </StaffAction>
         </div>
@@ -389,15 +389,15 @@ function Dashboard({ business }: { business: Business }) {
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label="Price group" value={group} note={`${Math.round(PRICE_GROUPS[group] * 100)}% off retail`} />
-        <Stat label="Credit limit" value={naira(business.creditLimit)} note={`${business.terms} terms`} />
+        <Stat label="Credit limit" value={money(business.creditLimit)} note={`${business.terms} terms`} />
         <Stat
           label="Outstanding"
-          value={naira(used)}
+          value={money(used)}
           note={`${orders.filter((o) => !o.paid).length} unpaid invoice(s)`}
         />
         <Stat
           label="Available to order"
-          value={naira(available)}
+          value={money(available)}
           note={
             <span className="block h-1.5 overflow-hidden rounded-full bg-muted">
               <span
@@ -446,8 +446,8 @@ function Dashboard({ business }: { business: Business }) {
                       <span className="font-medium">{p.name}</span>
                       <span className="block text-xs text-muted-foreground">{p.pack}</span>
                     </TableCell>
-                    <TableCell className="text-right text-muted-foreground line-through">{naira(p.price)}</TableCell>
-                    <TableCell className="text-right font-semibold">{naira(wholesalePrice(p, group))}</TableCell>
+                    <TableCell className="text-right text-muted-foreground line-through">{money(p.price)}</TableCell>
+                    <TableCell className="text-right font-semibold">{money(wholesalePrice(p, group))}</TableCell>
                     <TableCell className="text-right">{p.casePack}</TableCell>
                     <TableCell className="text-right">{p.moq}</TableCell>
                     <TableCell className="text-right">
@@ -506,7 +506,7 @@ function Dashboard({ business }: { business: Business }) {
                         <TableCell>
                           <Badge variant="secondary">{orderSteps(o)[o.step]}</Badge>
                         </TableCell>
-                        <TableCell className="text-right tabular-nums">{naira(o.total)}</TableCell>
+                        <TableCell className="text-right tabular-nums">{money(o.total)}</TableCell>
                         <TableCell className="text-right">
                           {o.paid ? (
                             <Badge variant="outline" className="text-success">
@@ -515,7 +515,7 @@ function Dashboard({ business }: { business: Business }) {
                           ) : (
                             <div className="flex flex-col items-end gap-1">
                               <span className="text-xs text-muted-foreground">
-                                Due {due.toLocaleDateString('en-NG', { day: 'numeric', month: 'short' })}
+                                Due {due.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}
                               </span>
                               <Button
                                 size="sm"

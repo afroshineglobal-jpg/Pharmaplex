@@ -19,17 +19,7 @@ import {
 import { Link, useNavigate } from '@tanstack/react-router';
 import { AlertTriangle, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
-import {
-  day,
-  FX_RATE,
-  IMPORT_PRODUCTS,
-  type ImportLine,
-  naira,
-  productById,
-  registrationValid,
-  SUPPLIERS,
-  usd,
-} from './data';
+import { day, IMPORT_PRODUCTS, type ImportLine, productById, registrationValid, SUPPLIERS, usd } from './data';
 import { PreviewNote, selectClass } from './parts';
 import { importActions } from './store';
 
@@ -232,9 +222,7 @@ export function NewImportPage() {
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-background p-4">
         <div>
           <p className="text-sm text-muted-foreground">Goods value</p>
-          <p className="text-xl font-bold tabular-nums">
-            {usd(total)} <span className="text-sm font-normal text-muted-foreground">≈ {naira(total * FX_RATE)}</span>
-          </p>
+          <p className="text-xl font-bold tabular-nums">{usd(total)}</p>
         </div>
         <Button size="lg" disabled={!ready} onClick={submit}>
           Submit for approval

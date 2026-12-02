@@ -28,7 +28,7 @@ describe('discount codes', () => {
     expect(codeDiscountKobo(rule({}), 450_000n)).toBe(45_000n);
     expect(codeDiscountKobo(rule({ maxDiscountKobo: 20_000n }), 450_000n)).toBe(20_000n);
     expect(codeDiscountKobo(rule({ kind: 'FIXED', percentBps: null, amountKobo: 100_000n }), 60_000n)).toBe(60_000n);
-    expect(() => codeDiscountKobo(rule({ minSpendKobo: 500_000n }), 450_000n)).toThrow(/at least ₦5,000.00/);
+    expect(() => codeDiscountKobo(rule({ minSpendKobo: 500_000n }), 450_000n)).toThrow(/at least 5,000.00/);
     expect(() => codeDiscountKobo(rule({}), 0n)).toThrow(DiscountCodeError);
   });
   it('checks dates and branches', () => {

@@ -101,7 +101,8 @@ model Tenant {
   slug      String   @unique
   name      String
   country   String   @default("NG") @db.Char(2)
-  currency  String   @default("NGN") @db.Char(3)
+  /// ISO 4217 code; every amount of the tenant is in its minor units (cents, kobo). Set in Settings.
+  currency  String   @default("USD") @db.Char(3)
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   locations          Location[]
@@ -129,6 +130,8 @@ model Tenant {
   discountCodes      DiscountCode[]
   discountUses       DiscountRedemption[]
   idempotencyKeys    IdempotencyKey[]
+  customRoles        CustomRole[]
+  supplierPrices     SupplierPrice[]
 
   @@map("tenants")
   @@schema("public")
@@ -172,11 +175,14 @@ model User {
   role         Role
   /// Home location; null for owners who see every location.
   locationId   String?  @map("location_id") @db.Uuid
+  /// A role the owner defined in Settings; null means the built-in role's default functions.
+  roleId       String?  @map("role_id") @db.Uuid
   active       Boolean  @default(true)
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   tenant         Tenant          @relation(fields: [tenantId], references: [id])
   location       Location?       @relation(fields: [locationId], references: [id])
+  customRole     CustomRole?     @relation(fields: [roleId], references: [id])
   movements      StockMovement[]
   purchaseOrders PurchaseOrder[]
   goodsReceipts  GoodsReceipt[]
@@ -189,7 +195,31 @@ model User {
 
   @@unique([tenantId, email])
   @@index([tenantId])
+  @@index([roleId])
   @@map("users")
+  @@schema("public")
+}
+
+/// A role defined by the owner: a named set of functions on top of a built-in
+/// role, which decides branch scope and read-only access (ADR 0010).
+model CustomRole {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  tenantId    String   @map("tenant_id") @db.Uuid
+  name        String
+  description String?
+  /// Built-in role this one works like: branch scope, read-only seat
+  baseRole    Role     @map("base_role")
+  /// Function codes (@pharmaplex/contracts FUNCTIONS)
+  permissions String[] @default([])
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+  users  User[]
+
+  @@unique([tenantId, name])
+  @@index([tenantId])
+  @@map("roles")
   @@schema("public")
 }
 
@@ -237,6 +267,7 @@ model Product {
   receiptLines      GoodsReceiptLine[]
   saleLines         SaleLine[]
   placements        ProductPlacement[]
+  supplierPrices    SupplierPrice[]
 
   @@unique([tenantId, sku])
   @@unique([tenantId, barcode])
@@ -333,16 +364,45 @@ model Supplier {
   paymentTermsDays Int      @default(30) @map("payment_terms_days")
   /// Usual days from order to delivery
   leadTimeDays     Int      @default(3) @map("lead_time_days")
+  /// The owner's own score, 1 to 5 stars (ADR 0011)
+  ownerRating      Int?     @map("owner_rating") @db.SmallInt
+  ratingNote       String?  @map("rating_note")
   active           Boolean  @default(true)
   createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   tenant   Tenant          @relation(fields: [tenantId], references: [id])
   products Product[]
   orders   PurchaseOrder[]
+  prices   SupplierPrice[]
 
   @@unique([tenantId, name])
   @@index([tenantId])
   @@map("suppliers")
+  @@schema("public")
+}
+
+/// A supplier's price for one product: its catalogue (ADR 0011).
+model SupplierPrice {
+  tenantId     String   @map("tenant_id") @db.Uuid
+  supplierId   String   @map("supplier_id") @db.Uuid
+  productId    String   @map("product_id") @db.Uuid
+  /// Price of one pack, in minor units of the tenant's currency
+  packCostKobo BigInt   @map("pack_cost_kobo")
+  /// Smallest order the supplier accepts, in packs
+  minPacks     Int      @default(1) @map("min_packs")
+  /// Overrides the supplier's usual lead time for this product
+  leadTimeDays Int?     @map("lead_time_days")
+  /// The supplier's own code for the product
+  supplierSku  String?  @map("supplier_sku")
+  updatedAt    DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id])
+  supplier Supplier @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  product  Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@id([supplierId, productId])
+  @@index([tenantId, productId])
+  @@map("supplier_prices")
   @@schema("public")
 }
 

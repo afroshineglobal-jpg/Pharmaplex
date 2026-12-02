@@ -2,7 +2,7 @@ import { Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitl
 import { Link } from '@tanstack/react-router';
 import { Bell, Building2, FileText, LogOut, MapPin, Package } from 'lucide-react';
 import { PageHeader } from '../routes/placeholder';
-import { naira } from './data';
+import { money } from './data';
 import { EmptyState, PhoneSignIn } from './parts';
 import { orderSteps, usePreview } from './store';
 
@@ -82,11 +82,11 @@ export function PreviewAccountPage() {
                       <p className="font-mono text-sm">{o.id}</p>
                       <p className="text-xs text-muted-foreground">
                         {o.lines.length} item{o.lines.length === 1 ? '' : 's'} ·{' '}
-                        {new Date(o.placedAt).toLocaleDateString('en-NG', { day: 'numeric', month: 'short' })}
+                        {new Date(o.placedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}
                       </p>
                     </div>
                     <Badge variant="secondary">{orderSteps(o)[o.step]}</Badge>
-                    <span className="font-semibold tabular-nums">{naira(o.total)}</span>
+                    <span className="font-semibold tabular-nums">{money(o.total)}</span>
                   </Link>
                 ))}
               </div>
