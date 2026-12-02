@@ -25,6 +25,8 @@ const NAV: (readonly [string, string, Permission])[] = [
   /** The imports preview, staging build only (features/imports-preview). */
   ...(import.meta.env.VITE_ADMIN_PREVIEW === 'true' ? [['system/imports', 'Imports (preview)', 'imports.manage'] as const] : []),
   ['investor', 'Investor overview', 'investor.view'],
+  ['system/online-orders', 'Online orders', 'online.orders.manage'],
+  ['system/rx-reviews', 'Prescription reviews', 'rx.review'],
   ['system/catalogue', 'Online catalogue', 'commerce.catalogue.manage'],
   /** New admin screens (src/app, src/features) live under #/system. */
   ['system/settings', 'Settings', 'settings.manage'],

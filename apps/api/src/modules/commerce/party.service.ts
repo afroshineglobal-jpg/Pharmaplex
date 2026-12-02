@@ -36,32 +36,12 @@ export class PartyService {
   // Addresses
 
   listAddresses(customerId: string): Promise<AddressDto[]> {
-    return this.db.read(async (tx) => {
-      await customerOrThrow(tx, customerId);
-      const rows = await tx.address.findMany({
-        where: { ownerType: 'CUSTOMER', ownerId: customerId, active: true },
-        orderBy: [{ isDefault: 'desc' }, { createdAt: 'asc' }],
-      });
-      return rows.map(addressDto);
-    });
+    return this.db.read((tx) => listAddressesIn(tx, customerId));
   }
 
   addAddress(customerId: string, raw: SaveAddress): Promise<AddressDto> {
-    const a = saveAddressSchema.parse(raw);
     const { tenantId } = RequestContext.requireTenant();
-    return this.db.run(async (tx) => {
-      await customerOrThrow(tx, customerId);
-      const others = await tx.address.count({
-        where: { ownerType: 'CUSTOMER', ownerId: customerId, purpose: a.purpose, active: true },
-      });
-      // The first address of a kind is the default.
-      const isDefault = a.isDefault || others === 0;
-      if (isDefault) await clearDefault(tx, customerId, a.purpose);
-      const row = await tx.address.create({
-        data: { tenantId, ownerType: 'CUSTOMER', ownerId: customerId, ...fields(a), isDefault },
-      });
-      return addressDto(row);
-    });
+    return this.db.run((tx) => addAddressIn(tx, tenantId, customerId, raw));
   }
 
   updateAddress(customerId: string, id: string, raw: SaveAddress): Promise<AddressDto> {
@@ -82,13 +62,7 @@ export class PartyService {
 
   /** Addresses are kept for the orders that used them; this hides one. */
   removeAddress(customerId: string, id: string): Promise<void> {
-    return this.db.run(async (tx) => {
-      const n = await tx.address.updateMany({
-        where: { id, ownerType: 'CUSTOMER', ownerId: customerId, active: true },
-        data: { active: false, isDefault: false },
-      });
-      if (!n.count) throw AppError.notFound('Address not found');
-    });
+    return this.db.run((tx) => removeAddressIn(tx, customerId, id));
   }
 
   // One-time codes (public: the shopper is not signed in yet)
@@ -196,6 +170,38 @@ export class PartyService {
   }
 }
 
+export async function listAddressesIn(tx: TenantTx, customerId: string): Promise<AddressDto[]> {
+  await customerOrThrow(tx, customerId);
+  const rows = await tx.address.findMany({
+    where: { ownerType: 'CUSTOMER', ownerId: customerId, active: true },
+    orderBy: [{ isDefault: 'desc' }, { createdAt: 'asc' }],
+  });
+  return rows.map(addressDto);
+}
+
+export async function addAddressIn(tx: TenantTx, tenantId: string, customerId: string, raw: SaveAddress) {
+  const a = saveAddressSchema.parse(raw);
+  await customerOrThrow(tx, customerId);
+  const others = await tx.address.count({
+    where: { ownerType: 'CUSTOMER', ownerId: customerId, purpose: a.purpose, active: true },
+  });
+  // The first address of a kind is the default.
+  const isDefault = a.isDefault || others === 0;
+  if (isDefault) await clearDefault(tx, customerId, a.purpose);
+  const row = await tx.address.create({
+    data: { tenantId, ownerType: 'CUSTOMER', ownerId: customerId, ...fields(a), isDefault },
+  });
+  return addressDto(row);
+}
+
+export async function removeAddressIn(tx: TenantTx, customerId: string, id: string) {
+  const n = await tx.address.updateMany({
+    where: { id, ownerType: 'CUSTOMER', ownerId: customerId, active: true },
+    data: { active: false, isDefault: false },
+  });
+  if (!n.count) throw AppError.notFound('Address not found');
+}
+
 const safeEqual = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
 async function customerOrThrow(tx: TenantTx, id: string) {
@@ -233,7 +239,7 @@ const fields = (a: SaveAddressParsed) => ({
   validUntil: a.validUntil ? new Date(`${a.validUntil}T00:00:00Z`) : null,
 });
 
-const addressDto = (r: {
+export const addressDto = (r: {
   id: string;
   purpose: AddressDto['purpose'];
   label: string | null;

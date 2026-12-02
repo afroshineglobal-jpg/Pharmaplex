@@ -60,6 +60,9 @@ export const locationAdminSchema = z.object({
   address: z.string().nullable(),
   phone: z.string().nullable(),
   openingHours: z.string().nullable(),
+  /** On the map, for the nearest-branch rule (P6) */
+  geoLat: z.number().nullable(),
+  geoLng: z.number().nullable(),
   suppliedById: z.string().uuid().nullable(),
   suppliedByName: z.string().nullable(),
   active: z.boolean(),
@@ -69,20 +72,27 @@ export const locationAdminSchema = z.object({
 });
 export type LocationAdmin = z.infer<typeof locationAdminSchema>;
 
-export const saveLocationSchema = z.object({
-  name: z.string().trim().min(2).max(80),
-  kind: z.enum(['BRANCH', 'WAREHOUSE']),
-  city: z.string().trim().min(2).max(80),
-  address: optionalText(200),
-  phone: optionalText(40),
-  openingHours: optionalText(120),
-  suppliedById: z
-    .string()
-    .uuid()
-    .nullish()
-    .transform((v) => v ?? null),
-  active: z.boolean().default(true),
-});
+export const saveLocationSchema = z
+  .object({
+    name: z.string().trim().min(2).max(80),
+    kind: z.enum(['BRANCH', 'WAREHOUSE']),
+    city: z.string().trim().min(2).max(80),
+    address: optionalText(200),
+    phone: optionalText(40),
+    openingHours: optionalText(120),
+    geoLat: z.number().min(-90).max(90).nullish(),
+    geoLng: z.number().min(-180).max(180).nullish(),
+    suppliedById: z
+      .string()
+      .uuid()
+      .nullish()
+      .transform((v) => v ?? null),
+    active: z.boolean().default(true),
+  })
+  .refine((l) => (l.geoLat == null) === (l.geoLng == null), {
+    message: 'Give both latitude and longitude',
+    path: ['geoLng'],
+  });
 export type SaveLocation = z.input<typeof saveLocationSchema>;
 
 export const categoryDtoSchema = z.object({ name: z.string(), productCount: z.number().int() });

@@ -12,6 +12,8 @@ describe('navFor', () => {
       'Sales',
       'Stock',
       'Customers',
+      'Online orders',
+      'Prescription reviews',
       'Online catalogue',
       'Company',
       'Outlets & warehouses',

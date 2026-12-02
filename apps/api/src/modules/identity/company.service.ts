@@ -33,6 +33,8 @@ export class CompanyService {
       address: l.address,
       phone: l.phone,
       openingHours: l.openingHours,
+      geoLat: l.geoLat?.toNumber() ?? null,
+      geoLng: l.geoLng?.toNumber() ?? null,
       suppliedById: l.suppliedById,
       suppliedByName: l.suppliedBy?.name ?? null,
       active: l.active,
@@ -79,6 +81,8 @@ export class CompanyService {
       address: input.address ?? null,
       phone: input.phone ?? null,
       openingHours: input.openingHours ?? null,
+      geoLat: input.geoLat ?? null,
+      geoLng: input.geoLng ?? null,
       // Only outlets are supplied by a warehouse.
       suppliedById: input.kind === 'BRANCH' ? (input.suppliedById ?? null) : null,
       active: input.active ?? true,

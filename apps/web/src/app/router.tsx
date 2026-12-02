@@ -14,6 +14,8 @@ import { ImportDetailPage } from '../features/imports-preview/import-detail-page
 import { ImportsListPage } from '../features/imports-preview/imports-list-page';
 import { NewImportPage } from '../features/imports-preview/new-import-page';
 import { CataloguePage } from '../features/commerce/catalogue-page';
+import { OnlineOrdersPage } from '../features/online-orders/online-orders-page';
+import { RxReviewsPage } from '../features/online-orders/rx-reviews-page';
 import { CategoriesPage } from '../features/settings/categories-page';
 import { IntegrationsPage } from '../features/settings/integrations-page';
 import { OnlineSellingPage } from '../features/settings/online-selling-page';
@@ -104,6 +106,16 @@ const integrationsRoute = createRoute({
   path: '/integrations',
   component: IntegrationsPage,
 });
+const onlineOrdersRoute = createRoute({
+  getParentRoute: () => systemRoute,
+  path: '/online-orders',
+  component: OnlineOrdersPage,
+});
+const rxReviewsRoute = createRoute({
+  getParentRoute: () => systemRoute,
+  path: '/rx-reviews',
+  component: RxReviewsPage,
+});
 const catalogueRoute = createRoute({ getParentRoute: () => systemRoute, path: '/catalogue', component: CataloguePage });
 const usersRoute = createRoute({ getParentRoute: () => systemRoute, path: '/users', component: UsersPage });
 const rolesRoute = createRoute({ getParentRoute: () => systemRoute, path: '/roles', component: RolesPage });
@@ -144,6 +156,8 @@ const routeTree = rootRoute.addChildren([
     onlineSellingRoute,
     integrationsRoute,
     catalogueRoute,
+    onlineOrdersRoute,
+    rxReviewsRoute,
     paymentsRoute,
     categoriesRoute,
     usersRoute,

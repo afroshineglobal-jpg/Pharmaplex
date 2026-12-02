@@ -42,6 +42,8 @@ export function LocationsPage() {
         address: l.address ?? '',
         phone: l.phone ?? '',
         openingHours: l.openingHours ?? '',
+        geoLat: l.geoLat,
+        geoLng: l.geoLng,
         suppliedById: l.suppliedById,
         active: l.active,
       },
@@ -196,6 +198,21 @@ function LocationForm({
                 onChange={(e) => set({ openingHours: e.target.value })}
                 placeholder="Mon–Sat 8:00–21:00, Sun 12:00–18:00"
               />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="l-geo">Map position (latitude, longitude)</Label>
+              <Input
+                id="l-geo"
+                placeholder="6.6018, 3.3515"
+                defaultValue={f.geoLat != null && f.geoLng != null ? `${f.geoLat}, ${f.geoLng}` : ''}
+                onChange={(e) => {
+                  const m = e.target.value.match(/^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/);
+                  set(m ? { geoLat: Number(m[1]), geoLng: Number(m[2]) } : { geoLat: null, geoLng: null });
+                }}
+              />
+              <p className="text-xs text-muted-foreground">
+                Online deliveries go to the nearest outlet that has everything. Copy it from Google Maps.
+              </p>
             </div>
             {f.kind === 'BRANCH' && (
               <div className="space-y-1.5">

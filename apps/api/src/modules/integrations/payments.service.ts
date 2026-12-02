@@ -29,6 +29,7 @@ type Intent = Prisma.PaymentIntentGetPayload<{ include: { providerAccount: true 
 export class PaymentsService {
   private readonly log = new Logger('Payments');
   private readonly box: SecretBox;
+  private readonly listeners: ((tenantId: string, intent: PaymentIntentDto) => Promise<void>)[] = [];
 
   constructor(
     private readonly prisma: PrismaService,
@@ -36,6 +37,24 @@ export class PaymentsService {
     @Inject(APP_CONFIG) config: AppConfig,
   ) {
     this.box = new SecretBox(config.integrationsKey, config.jwtSecret);
+  }
+
+  /**
+   * Called once, after a payment turns SUCCEEDED (gateway confirmation or
+   * marked received). Ordering registers here to confirm the order.
+   */
+  onSucceeded(listener: (tenantId: string, intent: PaymentIntentDto) => Promise<void>) {
+    this.listeners.push(listener);
+  }
+
+  private async succeeded(tenantId: string, intent: PaymentIntentDto) {
+    for (const l of this.listeners) {
+      try {
+        await l(tenantId, intent);
+      } catch (e) {
+        this.log.error(`After payment ${intent.id}: ${e instanceof Error ? e.message : e}`);
+      }
+    }
   }
 
   async create(tenantId: string, raw: CreatePaymentIntent): Promise<PaymentIntentDto> {
@@ -138,8 +157,8 @@ export class PaymentsService {
   }
 
   /** Bank transfer or pay on delivery: the accountant records the money as received. */
-  markPaid(tenantId: string, id: string): Promise<PaymentIntentDto> {
-    return this.prisma.withTenant(tenantId, async (tx) => {
+  async markPaid(tenantId: string, id: string): Promise<PaymentIntentDto> {
+    const paid = await this.prisma.withTenant(tenantId, async (tx) => {
       const intent = await intentOrThrow(tx, id);
       if (intent.providerAccount.provider !== 'MANUAL') {
         throw AppError.badRequest('Gateway payments are confirmed by the gateway; use Check payment');
@@ -148,6 +167,8 @@ export class PaymentsService {
         throw AppError.conflict('PAYMENT_STATE', `This payment is ${intent.status.toLowerCase()}`);
       return dto(await setStatus(tx, intent, 'SUCCEEDED'));
     });
+    await this.succeeded(tenantId, paid);
+    return paid;
   }
 
   /**
@@ -230,8 +251,9 @@ export class PaymentsService {
     return outcome === 'VERIFY_FAILED' ? { status: 500, outcome } : { status: 200, outcome };
   }
 
-  private apply(tenantId: string, intent: Intent, v: Extract<Verified, { ok: true }>): Promise<PaymentIntentDto> {
-    return this.prisma.withTenant(tenantId, async (tx) => {
+  private async apply(tenantId: string, intent: Intent, v: Extract<Verified, { ok: true }>): Promise<PaymentIntentDto> {
+    let changed = false;
+    const result = await this.prisma.withTenant(tenantId, async (tx) => {
       const [locked] = await tx.$queryRaw<{ status: PaymentStatus }[]>`
         SELECT status FROM payment.payment_intents WHERE id = ${intent.id}::uuid FOR UPDATE`;
       const current = await intentOrThrow(tx, intent.id);
@@ -249,8 +271,11 @@ export class PaymentsService {
           );
         }
       }
+      changed = true;
       return dto(await setStatus(tx, current, v.status));
     });
+    if (changed && result.status === 'SUCCEEDED') await this.succeeded(tenantId, result);
+    return result;
   }
 
   private finish(tenantId: string, receiptId: string, intentId: string | null, outcome: string) {

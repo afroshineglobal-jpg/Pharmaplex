@@ -10,6 +10,7 @@ const KIND: Record<BatchHistoryDto['movements'][number]['kind'], [string, 'green
   TRANSFER_OUT: ['Transfer out', 'slate'],
   ADJUSTMENT: ['Adjustment', 'amber'],
   SALE: ['Sale', 'slate'],
+  ONLINE_SALE: ['Online order', 'slate'],
 };
 
 export function BatchPage({ batchId }: { batchId: string }) {

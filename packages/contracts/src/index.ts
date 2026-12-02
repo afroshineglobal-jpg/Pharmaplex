@@ -155,7 +155,7 @@ export interface ProductStockDto {
 
 export interface MovementDto {
   id: string;
-  kind: 'RECEIPT' | 'ADJUSTMENT' | 'TRANSFER_OUT' | 'TRANSFER_IN' | 'SALE';
+  kind: 'RECEIPT' | 'ADJUSTMENT' | 'TRANSFER_OUT' | 'TRANSFER_IN' | 'SALE' | 'ONLINE_SALE';
   quantity: number;
   locationName: string;
   reason: string | null;
@@ -908,3 +908,4 @@ export * from './identity.js';
 export * from './purchasing.js';
 export * from './commerce.js';
 export * from './integrations.js';
+export * from './shop.js';

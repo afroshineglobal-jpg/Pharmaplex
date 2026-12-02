@@ -1,22 +1,18 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { createRootRoute, createRoute, createRouter, Outlet } from '@tanstack/react-router';
 import { SiteShell } from '../layout/site-shell';
-import { PreviewAccountPage } from '../preview/account';
 import { PreviewB2bPage } from '../preview/b2b';
-import { PreviewCartPage } from '../preview/cart';
-import { PreviewCheckoutPage } from '../preview/checkout';
 import { PREVIEW_ENABLED } from '../preview/flag';
-import { PreviewProductPage } from '../preview/product';
-import { PreviewShopPage } from '../preview/shop';
 import { PreviewProvider } from '../preview/store';
-import { PreviewTrackPage } from '../preview/track';
-import { AccountPage } from '../routes/account';
+import { AccountPage } from '../features/shop/account-page';
+import { CartPage } from '../features/shop/cart-page';
+import { CheckoutPage } from '../features/shop/checkout-page';
+import { ProductPage } from '../features/shop/product-page';
+import { ShopPage } from '../features/shop/shop-page';
+import { TrackPage } from '../features/shop/track-page';
 import { B2bPage } from '../routes/b2b';
-import { CartPage } from '../routes/cart';
 import { HomePage } from '../routes/home';
 import { NotFoundPage } from '../routes/not-found';
-import { ShopPage } from '../routes/shop';
-import { TrackPage } from '../routes/track';
 import { queryClient } from './query-client';
 
 /**
@@ -37,7 +33,8 @@ const rootRoute = createRootRoute({
   notFoundComponent: NotFoundPage,
 });
 
-// The staging build swaps in the clickable preview of the commerce flows (see preview/flag.ts).
+// The online shop is real (P6). Business ordering is still the clickable preview on
+// staging (see preview/flag.ts) until distribution (P7) is built.
 const page = <T,>(preview: T, placeholder: T) => (PREVIEW_ENABLED ? preview : placeholder);
 
 // Each route is written out so its path stays a literal type: <Link to="/shop"> is then checked.
@@ -45,27 +42,27 @@ const homeRoute = createRoute({ getParentRoute: () => rootRoute, path: '/', comp
 const shopRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/shop',
-  component: page(PreviewShopPage, ShopPage),
+  component: ShopPage,
 });
 const productRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/shop/$productId',
-  component: page(PreviewProductPage, NotFoundPage),
+  component: ProductPage,
 });
 const cartRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/cart',
-  component: page(PreviewCartPage, CartPage),
+  component: CartPage,
 });
 const checkoutRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/checkout',
-  component: page(PreviewCheckoutPage, NotFoundPage),
+  component: CheckoutPage,
 });
 const accountRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/account',
-  component: page(PreviewAccountPage, AccountPage),
+  component: AccountPage,
 });
 const b2bRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -77,7 +74,7 @@ const trackRoute = createRoute({
   path: '/track',
   validateSearch: (search: Record<string, unknown>): { order?: string } =>
     typeof search.order === 'string' && search.order ? { order: search.order } : {},
-  component: page(PreviewTrackPage, TrackPage),
+  component: TrackPage,
 });
 
 const routeTree = rootRoute.addChildren([

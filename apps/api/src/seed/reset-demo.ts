@@ -1,5 +1,5 @@
 import type { PrismaService } from '../prisma/prisma.service';
-import { DEMO_TENANT_SLUG, seedDemo } from './seed-demo';
+import { DEMO_TENANT_SLUG, seedDemo, seedShopDemo } from './seed-demo';
 import { seedDemoProcurement } from './seed-procurement';
 import { seedDemoSales } from './seed-sales';
 import { seedDemoShelves } from './seed-shelves';
@@ -10,6 +10,8 @@ import { seedDemoStock } from './seed-stock';
 /** Children before parents, so nothing points at a deleted row. */
 const TABLES = [
   'integration.idempotency_keys', 'integration.outbox',
+  'rx.prescription_reviews', 'ordering.order_status_history', 'ordering.order_lines', 'ordering.orders',
+  'ordering.order_number_series', 'rx.prescription_uploads',
   'payment.webhook_receipts', 'payment.payment_intents', 'notify.messages',
   'payment.provider_accounts', 'notify.provider_accounts',
   'party.channel_identities', 'party.otp_challenges', 'party.addresses',
@@ -46,8 +48,13 @@ export async function resetDemo(prisma: PrismaService, password: string): Promis
   const fresh = await prisma.tenant.findUniqueOrThrow({ where: { slug: DEMO_TENANT_SLUG } });
   const moved = (rows: Record<string, unknown>[]) =>
     rows.map((r) => ({ ...r, tenantId: fresh.id, settings: r.settings ?? {} })) as never[];
-  if (gateways.sms.length) await prisma.notifyProviderAccount.createMany({ data: moved(gateways.sms) });
-  if (gateways.pay.length) await prisma.paymentProviderAccount.createMany({ data: moved(gateways.pay) });
+  if (gateways.sms.length) await prisma.notifyProviderAccount.createMany({ data: moved(gateways.sms), skipDuplicates: true });
+  if (gateways.pay.length) {
+    // The demo's own pay-on-delivery account is made again by the seed.
+    await prisma.paymentProviderAccount.deleteMany({ where: { tenantId: fresh.id } });
+    await prisma.paymentProviderAccount.createMany({ data: moved(gateways.pay), skipDuplicates: true });
+    await seedShopDemo(prisma, fresh.id);
+  }
   await seedDemoStock(prisma);
   await seedDemoProcurement(prisma);
   await seedDemoShelves(prisma);

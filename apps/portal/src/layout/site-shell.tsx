@@ -3,9 +3,9 @@ import { Link, useRouterState } from '@tanstack/react-router';
 import { ShoppingCart, User } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useServiceStatus } from '../features/status/use-service-status';
+import { useCart } from '../features/shop/cart';
 import { PREVIEW_ENABLED } from '../preview/flag';
 import { PreviewBanner } from '../preview/parts';
-import { usePreview } from '../preview/store';
 import { isActive, SITE_NAV } from './site-nav';
 
 /**
@@ -15,13 +15,14 @@ import { isActive, SITE_NAV } from './site-nav';
 export function SiteShell({ children }: { children: ReactNode }) {
   const path = useRouterState({ select: (s) => s.location.pathname });
   const status = useServiceStatus();
-  const { state } = usePreview();
-  const cartCount = state.cart.reduce((n, l) => n + l.qty, 0);
+  const cartCount = useCart().reduce((n, l) => n + l.packs, 0);
+  // Only business ordering is still a preview (P7).
+  const preview = PREVIEW_ENABLED && path.startsWith('/b2b');
 
   return (
     <div className="flex min-h-screen flex-col">
       <header className="sticky top-0 z-10 border-b border-border bg-background/95 backdrop-blur">
-        {PREVIEW_ENABLED && <PreviewBanner />}
+        {preview && <PreviewBanner />}
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
           <Link to="/" className="flex items-center gap-2 font-bold tracking-tight">
             <span
@@ -55,7 +56,7 @@ export function SiteShell({ children }: { children: ReactNode }) {
             <Button variant="outline" size="sm" asChild>
               <Link to="/cart">
                 <ShoppingCart /> Cart
-                {PREVIEW_ENABLED && cartCount > 0 && (
+                {cartCount > 0 && (
                   <span className="rounded-full bg-primary px-1.5 text-xs text-primary-foreground tabular-nums">
                     {cartCount}
                   </span>

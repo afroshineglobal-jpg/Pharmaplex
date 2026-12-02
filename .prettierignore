@@ -32,6 +32,7 @@ packages/contracts/src/*
 !packages/contracts/src/role.ts
 !packages/contracts/src/commerce.ts
 !packages/contracts/src/integrations.ts
+!packages/contracts/src/shop.ts
 deploy
 ops
 docs/*.docx
