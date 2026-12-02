@@ -7,10 +7,6 @@ import { Badge, Card, PageTitle, Stat, StatusBadge } from './ui';
 
 const RANGES = [7, 30, 90] as const;
 
-const COMING = [
-  ['Point of sale, online and offline', 'M4 and M5', 'from-violet-50 to-fuchsia-50'],
-  ['Investor view', 'M6', 'from-amber-50 to-orange-50'],
-] as const;
 
 function Delta({ now, before, label }: { now: bigint; before: bigint; label: string }) {
   if (before === 0n) return null;
@@ -185,14 +181,6 @@ export function DashboardPage() {
         </Card>
       </div>
 
-      <section className="grid gap-4 sm:grid-cols-2">
-        {COMING.map(([title, milestone, bg]) => (
-          <div key={title} className={`rounded-xl border border-dashed border-slate-300 bg-gradient-to-br ${bg} p-4 text-sm text-slate-500`}>
-            <div className="font-medium text-slate-700">{title}</div>
-            <div>Coming in {milestone}</div>
-          </div>
-        ))}
-      </section>
     </>
   );
 }
