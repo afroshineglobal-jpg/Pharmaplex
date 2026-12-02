@@ -1,6 +1,6 @@
 import { BadRequestException, Body, Controller, ForbiddenException, HttpCode, Inject, Post } from '@nestjs/common';
 import type { AuthContext } from '../auth/auth.types';
-import { Auth, Roles } from '../auth/decorators';
+import { Auth, Can } from '../auth/decorators';
 import { APP_CONFIG, type AppConfig } from '../config';
 import { PrismaService } from '../prisma/prisma.service';
 import { DEMO_TENANT_SLUG } from '../seed/seed-demo';
@@ -13,7 +13,7 @@ export class DemoController {
   /** Start the demo again from fresh data. Only the demo company's owner can, and only for the demo company. */
   @Post('reset')
   @HttpCode(200)
-  @Roles('OWNER')
+  @Can('demo.reset')
   async reset(@Auth() auth: AuthContext, @Body() body: { confirm?: string }) {
     if (!this.config.demoEnabled) throw new ForbiddenException('The demo is turned off on this server');
     const tenant = await this.prisma.tenant.findUnique({ where: { id: auth.tenantId } });

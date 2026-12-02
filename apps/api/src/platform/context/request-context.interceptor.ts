@@ -20,6 +20,7 @@ export class RequestContextInterceptor implements NestInterceptor {
       tenantId: auth?.tenantId ?? null,
       userId: auth?.userId ?? null,
       role: auth?.role ?? null,
+      permissions: auth?.permissions ?? [],
       locationId: auth?.locationId ?? null,
     };
     // Subscribe inside run() so async work started by the handler keeps the context.

@@ -1,3 +1,4 @@
+import { defaultPermissions } from '@pharmaplex/contracts';
 import type { AuthContext } from '../auth/auth.types';
 import { ProcurementService } from '../procurement/procurement.service';
 import type { PrismaService } from '../prisma/prisma.service';
@@ -56,8 +57,8 @@ export async function seedDemoProcurement(prisma: PrismaService): Promise<'creat
   const { suppliers, owner, store, locations, products } = setup;
   const warehouse = locations.find((l) => l.kind === 'WAREHOUSE')!;
   const ikeja = locations.find((l) => l.name.startsWith('Ikeja'))!;
-  const asOwner: AuthContext = { userId: owner.id, tenantId: tenant.id, role: 'OWNER', locationId: null };
-  const asStore: AuthContext = { userId: store.id, tenantId: tenant.id, role: 'STOREKEEPER', locationId: store.locationId };
+  const asOwner: AuthContext = { userId: owner.id, tenantId: tenant.id, role: 'OWNER', locationId: null, permissions: defaultPermissions('OWNER') };
+  const asStore: AuthContext = { userId: store.id, tenantId: tenant.id, role: 'STOREKEEPER', locationId: store.locationId, permissions: defaultPermissions('STOREKEEPER') };
   const service = new ProcurementService(prisma);
   const from = (supplierIndex: number, n: number, offset = 0) =>
     products.filter((p) => p.preferredSupplierId === suppliers[supplierIndex]!.id).slice(offset, offset + n);

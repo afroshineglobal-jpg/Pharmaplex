@@ -47,7 +47,6 @@ function yesNoText(text: string | undefined, fallback: boolean): boolean | strin
 /** Column names as people write them: "Generic name", "GENERIC_NAME" and "generic-name" are the same. */
 const norm = (k: string) => k.trim().toLowerCase().replace(/[\s-]+/g, '_');
 
-const ROLES_THAT_STOCK = ['OWNER', 'PHARMACIST', 'STOREKEEPER'];
 
 @Injectable()
 export class CatalogueService {
@@ -110,7 +109,7 @@ export class CatalogueService {
   }
 
   updateInfo(auth: AuthContext, productId: string, input: UpdateProductInfoRequest): Promise<ProductInfoDto> {
-    if (!ROLES_THAT_STOCK.includes(auth.role)) throw new ForbiddenException();
+    if (!auth.permissions.includes('stock.manage')) throw new ForbiddenException();
     return this.prisma.withTenant(auth.tenantId, async (tx) => {
       if (!(await tx.product.findUnique({ where: { id: productId } }))) throw new NotFoundException('Product not found');
       await tx.product.update({
@@ -148,7 +147,7 @@ export class CatalogueService {
    * stock line is received into its batch, all in one transaction.
    */
   importStock(auth: AuthContext, input: StockImportRequest): Promise<StockImportResultDto> {
-    if (!ROLES_THAT_STOCK.includes(auth.role)) throw new ForbiddenException();
+    if (!auth.permissions.includes('stock.manage')) throw new ForbiddenException();
     const today = lagosToday();
     return this.prisma.withTenant(auth.tenantId, async (tx) => {
       const products = await tx.product.findMany({ select: { id: true, sku: true, barcode: true, name: true, packSize: true, packCostKobo: true } });

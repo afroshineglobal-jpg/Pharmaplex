@@ -1,7 +1,7 @@
 import { Controller, Get } from '@nestjs/common';
 import type { InvestorOverviewDto } from '@pharmaplex/contracts';
 import type { AuthContext } from '../auth/auth.types';
-import { Auth, Roles } from '../auth/decorators';
+import { Auth, Can } from '../auth/decorators';
 import { PrismaService } from '../prisma/prisma.service';
 import { addDays, lagosToday, toIsoDate } from '../stock/lagos-date';
 
@@ -17,7 +17,7 @@ export class InvestorController {
   constructor(private readonly prisma: PrismaService) {}
 
   @Get('overview')
-  @Roles('OWNER', 'INVESTOR')
+  @Can('investor.view')
   overview(@Auth() auth: AuthContext): Promise<InvestorOverviewDto> {
     const today = lagosToday();
     const end = lagosMidnight(addDays(today, 1));

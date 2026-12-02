@@ -22,7 +22,8 @@ function authorize(message: object, kind: 'command' | 'query') {
   if (policy.permission === null) return;
   const ctx = RequestContext.current();
   if (!ctx?.userId) throw AppError.unauthorized();
-  if (!roleCan(ctx.role, policy.permission)) {
+  const allowed = ctx.permissions ? ctx.permissions.includes(policy.permission) : roleCan(ctx.role, policy.permission);
+  if (!allowed) {
     throw AppError.forbidden(`Your role cannot do this (${policy.permission})`);
   }
 }

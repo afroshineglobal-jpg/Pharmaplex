@@ -6,13 +6,13 @@ import {
 } from '@pharmaplex/contracts';
 import { z } from 'zod';
 import type { AuthContext } from '../auth/auth.types';
-import { Auth, Roles } from '../auth/decorators';
+import { Auth, Can } from '../auth/decorators';
 import { ZodPipe } from '../common/zod.pipe';
 import { PrismaService } from '../prisma/prisma.service';
 import { lagosToday } from '../stock/lagos-date';
 import {
   customerDto, customerStats, phoneOrThrow, prescriptionDtos, prescriptionInclude, loyaltyRules, pointsBalance, rulesDto,
-  SERVES_CUSTOMERS, tillCodeDto,
+  tillCodeDto,
 } from './customers.lib';
 
 const searchPipe = new ZodPipe(z.string().trim().max(60).optional());
@@ -23,7 +23,7 @@ export class CustomersController {
   constructor(private readonly prisma: PrismaService) {}
 
   @Get('customers')
-  @Roles(...SERVES_CUSTOMERS)
+  @Can('customers.serve')
   list(@Auth() auth: AuthContext, @Query('search', searchPipe) search?: string): Promise<CustomerDto[]> {
     return this.prisma.withTenant(auth.tenantId, async (tx) => {
       const q = (search ?? '').trim();
@@ -40,7 +40,7 @@ export class CustomersController {
 
   /** For the till: who has this phone number, with their points and prescriptions still valid today. Null if nobody. */
   @Get('customers/lookup')
-  @Roles(...SERVES_CUSTOMERS)
+  @Can('customers.serve')
   lookup(@Auth() auth: AuthContext, @Query('phone', new ZodPipe(z.string().max(30))) phoneText: string): Promise<CustomerLookupDto | null> {
     const phone = phoneOrThrow(phoneText);
     return this.prisma.withTenant(auth.tenantId, async (tx) => {
@@ -56,7 +56,7 @@ export class CustomersController {
   }
 
   @Post('customers')
-  @Roles(...SERVES_CUSTOMERS)
+  @Can('customers.serve')
   create(@Auth() auth: AuthContext, @Body(new ZodPipe(createCustomerSchema)) body: CreateCustomerRequest): Promise<CustomerDto> {
     const phone = phoneOrThrow(body.phone);
     return this.prisma.withTenant(auth.tenantId, async (tx) => {
@@ -70,7 +70,7 @@ export class CustomersController {
   }
 
   @Patch('customers/:id')
-  @Roles('OWNER', 'PHARMACIST')
+  @Can('customers.edit')
   update(@Auth() auth: AuthContext, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(updateCustomerSchema)) body: UpdateCustomerRequest): Promise<CustomerDto> {
     return this.prisma.withTenant(auth.tenantId, async (tx) => {
       if (!(await tx.customer.findUnique({ where: { id } }))) throw new NotFoundException('Customer not found');
@@ -83,7 +83,7 @@ export class CustomersController {
   }
 
   @Get('customers/:id')
-  @Roles(...SERVES_CUSTOMERS)
+  @Can('customers.serve')
   detail(@Auth() auth: AuthContext, @Param('id', ParseUUIDPipe) id: string): Promise<CustomerDetailDto> {
     return this.prisma.withTenant(auth.tenantId, async (tx) => {
       const c = await tx.customer.findUnique({ where: { id }, include: { firstLocation: true } });
@@ -122,7 +122,7 @@ export class CustomersController {
 
   /** The owner gives or takes back points by hand, with a reason. */
   @Post('customers/:id/points')
-  @Roles('OWNER')
+  @Can('loyalty.manage')
   adjust(@Auth() auth: AuthContext, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(adjustPointsSchema)) body: AdjustPointsRequest) {
     return this.prisma.withTenant(auth.tenantId, async (tx) => {
       await tx.$queryRaw`SELECT id FROM customers WHERE id = ${id}::uuid FOR UPDATE`;
@@ -140,7 +140,7 @@ export class CustomersController {
   }
 
   @Put('loyalty/settings')
-  @Roles('OWNER')
+  @Can('loyalty.manage')
   saveSettings(@Auth() auth: AuthContext, @Body(new ZodPipe(loyaltySettingsSchema)) body: LoyaltySettingsDto): Promise<LoyaltySettingsDto> {
     return this.prisma.withTenant(auth.tenantId, async (tx) => {
       const data = {
@@ -154,7 +154,7 @@ export class CustomersController {
 
   /** Loyalty rules and the codes usable at a branch, for the till to keep for when it is offline. */
   @Get('till/loyalty')
-  @Roles(...SERVES_CUSTOMERS)
+  @Can('customers.serve')
   tillLoyalty(@Auth() auth: AuthContext, @Query('locationId', ParseUUIDPipe) locationId: string): Promise<TillLoyaltyDto> {
     const today = new Date(`${lagosToday()}T00:00:00Z`);
     return this.prisma.withTenant(auth.tenantId, async (tx) => {

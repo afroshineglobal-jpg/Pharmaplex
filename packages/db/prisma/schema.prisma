@@ -130,6 +130,7 @@ model Tenant {
   discountCodes      DiscountCode[]
   discountUses       DiscountRedemption[]
   idempotencyKeys    IdempotencyKey[]
+  customRoles        CustomRole[]
 
   @@map("tenants")
   @@schema("public")
@@ -173,11 +174,14 @@ model User {
   role         Role
   /// Home location; null for owners who see every location.
   locationId   String?  @map("location_id") @db.Uuid
+  /// A role the owner defined in Settings; null means the built-in role's default functions.
+  roleId       String?  @map("role_id") @db.Uuid
   active       Boolean  @default(true)
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   tenant         Tenant          @relation(fields: [tenantId], references: [id])
   location       Location?       @relation(fields: [locationId], references: [id])
+  customRole     CustomRole?     @relation(fields: [roleId], references: [id])
   movements      StockMovement[]
   purchaseOrders PurchaseOrder[]
   goodsReceipts  GoodsReceipt[]
@@ -190,7 +194,31 @@ model User {
 
   @@unique([tenantId, email])
   @@index([tenantId])
+  @@index([roleId])
   @@map("users")
+  @@schema("public")
+}
+
+/// A role defined by the owner: a named set of functions on top of a built-in
+/// role, which decides branch scope and read-only access (ADR 0010).
+model CustomRole {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  tenantId    String   @map("tenant_id") @db.Uuid
+  name        String
+  description String?
+  /// Built-in role this one works like: branch scope, read-only seat
+  baseRole    Role     @map("base_role")
+  /// Function codes (@pharmaplex/contracts FUNCTIONS)
+  permissions String[] @default([])
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+  users  User[]
+
+  @@unique([tenantId, name])
+  @@index([tenantId])
+  @@map("roles")
   @@schema("public")
 }
 

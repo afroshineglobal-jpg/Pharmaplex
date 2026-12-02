@@ -1,3 +1,4 @@
+import { defaultPermissions } from '@pharmaplex/contracts';
 import { DEFAULT_LOYALTY, pointsEarned, priceLine } from '@pharmaplex/domain';
 import { randomUUID } from 'node:crypto';
 import type { AuthContext } from '../auth/auth.types';
@@ -154,7 +155,7 @@ export async function seedDemoSales(prisma: PrismaService, now = new Date()): Pr
   const open = 8 * 60;
   const until = Math.max(nowMinutes - 5, open + 30);
   for (const b of branches) {
-    const auth: AuthContext = { userId: b.cashier.id, tenantId: tenant.id, role: 'CASHIER', locationId: b.location.id };
+    const auth: AuthContext = { userId: b.cashier.id, tenantId: tenant.id, role: 'CASHIER', locationId: b.location.id, permissions: defaultPermissions('CASHIER') };
     // Each cashier opened a shift this morning with a $50 float; it stays open for the demo.
     await prisma.withTenant(tenant.id, (tx) =>
       tx.shift.create({

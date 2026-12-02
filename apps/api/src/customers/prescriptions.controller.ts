@@ -8,11 +8,11 @@ import {
 } from '@pharmaplex/contracts';
 import * as argon2 from 'argon2';
 import type { AuthContext } from '../auth/auth.types';
-import { Auth, Roles } from '../auth/decorators';
+import { Auth, Can } from '../auth/decorators';
 import { ZodPipe } from '../common/zod.pipe';
 import { PrismaService } from '../prisma/prisma.service';
 import { addDays, lagosToday } from '../stock/lagos-date';
-import { findOrCreateCustomer, prescriptionDtos, prescriptionInclude, SEES_PRESCRIPTIONS, SERVES_CUSTOMERS } from './customers.lib';
+import { findOrCreateCustomer, prescriptionDtos, prescriptionInclude } from './customers.lib';
 
 type Mime = (typeof PRESCRIPTION_MIME)[number];
 
@@ -40,7 +40,7 @@ export class PrescriptionsController {
 
   /** Who can check a prescription: pharmacists at this branch first. */
   @Get('till/pharmacists')
-  @Roles(...SERVES_CUSTOMERS)
+  @Can('customers.serve')
   pharmacists(@Auth() auth: AuthContext): Promise<PharmacistDto[]> {
     return this.prisma.withTenant(auth.tenantId, async (tx) => {
       const rows = await tx.user.findMany({ where: { role: 'PHARMACIST', active: true }, include: { location: true }, orderBy: { fullName: 'asc' } });
@@ -51,7 +51,7 @@ export class PrescriptionsController {
   }
 
   @Post('prescriptions')
-  @Roles(...SERVES_CUSTOMERS)
+  @Can('customers.serve')
   async create(@Auth() auth: AuthContext, @Body(new ZodPipe(createPrescriptionSchema)) body: CreatePrescriptionRequest): Promise<PrescriptionDto> {
     if (auth.role !== 'OWNER' && auth.locationId !== body.locationId) throw new ForbiddenException('You can only record prescriptions at your own location');
     const today = lagosToday();
@@ -101,7 +101,7 @@ export class PrescriptionsController {
 
   /** The image or PDF, sent as the raw request body. Stored once; sending the same file again is fine. */
   @Put('prescriptions/:id/file')
-  @Roles(...SERVES_CUSTOMERS)
+  @Can('customers.serve')
   upload(@Auth() auth: AuthContext, @Param('id', ParseUUIDPipe) id: string, @Headers('content-type') contentType: string | undefined, @Body() body: unknown) {
     if (!Buffer.isBuffer(body) || body.length === 0) throw new BadRequestException(`Send a JPG, PNG or PDF file of up to ${PRESCRIPTION_MAX_BYTES / 1024 / 1024} MB`);
     const mime = sniffMime(body);
@@ -124,7 +124,7 @@ export class PrescriptionsController {
 
   /** The people who serve customers (owner, pharmacists, cashiers) may look at a prescription. */
   @Get('prescriptions/:id/file')
-  @Roles(...SEES_PRESCRIPTIONS)
+  @Can('customers.serve')
   async file(@Auth() auth: AuthContext, @Param('id', ParseUUIDPipe) id: string, @Res({ passthrough: true }) reply: Reply) {
     const f = await this.prisma.withTenant(auth.tenantId, (tx) => tx.prescriptionFile.findUnique({ where: { prescriptionId: id } }));
     if (!f) throw new NotFoundException('No file for this prescription');

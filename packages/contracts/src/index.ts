@@ -7,7 +7,8 @@ export const loginRequestSchema = z.object({
 });
 export type LoginRequest = z.infer<typeof loginRequestSchema>;
 
-export const roleSchema = z.enum(['OWNER', 'PHARMACIST', 'STOREKEEPER', 'CASHIER', 'INVESTOR']);
+import { roleSchema } from './role.js';
+export { roleSchema };
 
 export const sessionUserSchema = z.object({
   id: z.string().uuid(),
@@ -15,6 +16,12 @@ export const sessionUserSchema = z.object({
   fullName: z.string(),
   role: roleSchema,
   locationId: z.string().uuid().nullable(),
+  /** The custom role's id, or null for the built-in role's defaults. */
+  roleId: z.string().uuid().nullable().optional(),
+  /** "Cashier", or the custom role's name. */
+  roleName: z.string().optional(),
+  /** Functions this user may perform (permission codes); menus are built from these. */
+  permissions: z.array(z.string()).optional(),
   /** `currency`: ISO 4217 code all of the tenant's amounts are in (minor units). */
   tenant: z.object({ id: z.string().uuid(), slug: z.string(), name: z.string(), currency: z.string().length(3) }),
 });
@@ -870,3 +877,4 @@ export interface ProductInfoDto {
 export * from './api.js';
 export * from './permissions.js';
 export * from './events.js';
+export * from './identity.js';

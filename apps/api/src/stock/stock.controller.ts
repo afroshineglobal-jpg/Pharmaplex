@@ -7,7 +7,7 @@ import {
 import { z } from 'zod';
 import { CatalogueService } from './catalogue.service';
 import type { AuthContext } from '../auth/auth.types';
-import { Auth, Roles } from '../auth/decorators';
+import { Auth, Can } from '../auth/decorators';
 import { ZodPipe } from '../common/zod.pipe';
 import { EventsService } from '../events/events.service';
 import { StockService } from './stock.service';
@@ -54,26 +54,26 @@ export class StockController {
   }
 
   @Post('stock/receipts')
-  @Roles('OWNER', 'PHARMACIST', 'STOREKEEPER')
+  @Can('stock.manage')
   receive(@Auth() auth: AuthContext, @Body(new ZodPipe(receiveStockSchema)) body: ReceiveStockRequest) {
     return this.changed(auth, body.locationId, this.stock.receive(auth, body));
   }
 
   @Post('stock/adjustments')
-  @Roles('OWNER', 'PHARMACIST', 'STOREKEEPER')
+  @Can('stock.manage')
   adjust(@Auth() auth: AuthContext, @Body(new ZodPipe(adjustStockSchema)) body: AdjustStockRequest) {
     return this.changed(auth, body.locationId, this.stock.adjust(auth, body));
   }
 
   @Post('stock/transfers')
-  @Roles('OWNER', 'PHARMACIST', 'STOREKEEPER')
+  @Can('stock.manage')
   transfer(@Auth() auth: AuthContext, @Body(new ZodPipe(transferStockSchema)) body: TransferStockRequest) {
     return this.changed(auth, body.toLocationId, this.stock.transfer(auth, body));
   }
 
   /** A new product in the catalogue, with no stock yet. */
   @Post('products')
-  @Roles('OWNER', 'PHARMACIST', 'STOREKEEPER')
+  @Can('stock.manage')
   createProduct(@Auth() auth: AuthContext, @Body(new ZodPipe(createProductSchema)) body: z.output<typeof createProductSchema>) {
     return this.catalogue.createProduct(auth, body);
   }
@@ -85,14 +85,14 @@ export class StockController {
   }
 
   @Patch('products/:id/info')
-  @Roles('OWNER', 'PHARMACIST', 'STOREKEEPER')
+  @Can('stock.manage')
   updateInfo(@Auth() auth: AuthContext, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(updateProductInfoSchema)) body: UpdateProductInfoRequest) {
     return this.catalogue.updateInfo(auth, id, body);
   }
 
   /** Products and opening stock from a spreadsheet: check first with dryRun, then import. */
   @Post('stock/import')
-  @Roles('OWNER', 'PHARMACIST', 'STOREKEEPER')
+  @Can('stock.manage')
   async importStock(@Auth() auth: AuthContext, @Body(new ZodPipe(stockImportSchema)) body: StockImportRequest) {
     const result = await this.catalogue.importStock(auth, body);
     if (result.ok && !body.dryRun) this.events.publish(auth.tenantId, { type: 'stock.changed' });

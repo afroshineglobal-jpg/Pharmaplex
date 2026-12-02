@@ -5,7 +5,7 @@ import {
 } from '@pharmaplex/contracts';
 import { z } from 'zod';
 import type { AuthContext } from '../auth/auth.types';
-import { Auth, Roles } from '../auth/decorators';
+import { Auth, Can } from '../auth/decorators';
 import { ZodPipe } from '../common/zod.pipe';
 import { SalesService } from './sales.service';
 import { ShiftsService } from './shifts.service';
@@ -18,7 +18,7 @@ export class SalesController {
   constructor(private readonly sales: SalesService, private readonly shifts: ShiftsService) {}
 
   @Post('sales')
-  @Roles('OWNER', 'PHARMACIST', 'CASHIER')
+  @Can('till.sell')
   create(@Auth() auth: AuthContext, @Body(new ZodPipe(createSaleSchema)) body: CreateSaleRequest) {
     return this.sales.create(auth, body);
   }
@@ -63,13 +63,13 @@ export class SalesController {
   }
 
   @Post('shifts')
-  @Roles('OWNER', 'PHARMACIST', 'CASHIER')
+  @Can('till.sell')
   openShift(@Auth() auth: AuthContext, @Body(new ZodPipe(openShiftSchema)) body: OpenShiftRequest) {
     return this.shifts.open(auth, body);
   }
 
   @Post('shifts/:id/close')
-  @Roles('OWNER', 'PHARMACIST', 'CASHIER')
+  @Can('till.sell')
   closeShift(@Auth() auth: AuthContext, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(closeShiftSchema)) body: CloseShiftRequest) {
     return this.shifts.close(auth, id, body);
   }

@@ -13,6 +13,9 @@ import { IMPORTS_PREVIEW } from '../features/imports-preview/data';
 import { ImportDetailPage } from '../features/imports-preview/import-detail-page';
 import { ImportsListPage } from '../features/imports-preview/imports-list-page';
 import { NewImportPage } from '../features/imports-preview/new-import-page';
+import { CompanyPage } from '../features/settings/company-page';
+import { RolesPage } from '../features/settings/roles-page';
+import { UsersPage } from '../features/settings/users-page';
 import { AppShell } from '../layout/app-shell';
 import { getToken } from '../api';
 import { setCurrency } from '../format';
@@ -75,6 +78,10 @@ const diagnosticsRoute = createRoute({
   component: DiagnosticsPage,
 });
 
+const settingsRoute = createRoute({ getParentRoute: () => systemRoute, path: '/settings', component: CompanyPage });
+const usersRoute = createRoute({ getParentRoute: () => systemRoute, path: '/users', component: UsersPage });
+const rolesRoute = createRoute({ getParentRoute: () => systemRoute, path: '/roles', component: RolesPage });
+
 // Imports preview (staging build only, see features/imports-preview/data.ts).
 const notFound = () => {
   throw redirect({ to: '/system/diagnostics' });
@@ -102,7 +109,16 @@ const legacyIndexRoute = createRoute({ getParentRoute: () => rootRoute, path: '/
 const legacyRoute = createRoute({ getParentRoute: () => rootRoute, path: '$', component: LegacyApp });
 
 const routeTree = rootRoute.addChildren([
-  systemRoute.addChildren([systemIndexRoute, diagnosticsRoute, importsRoute, newImportRoute, importDetailRoute]),
+  systemRoute.addChildren([
+    systemIndexRoute,
+    diagnosticsRoute,
+    settingsRoute,
+    usersRoute,
+    rolesRoute,
+    importsRoute,
+    newImportRoute,
+    importDetailRoute,
+  ]),
   legacyIndexRoute,
   legacyRoute,
 ]);
