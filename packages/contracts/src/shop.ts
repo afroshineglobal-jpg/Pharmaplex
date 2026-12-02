@@ -31,6 +31,8 @@ export interface ShopProduct {
   inStock: boolean;
   description: string | null;
   uses: string | null;
+  /** Photos, main one first (GET /shop/:tenant/images/:id); empty when the shop draws the pack */
+  imageIds: string[];
 }
 
 export interface ShopBranch {

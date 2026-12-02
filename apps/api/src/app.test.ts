@@ -84,7 +84,10 @@ describe('sign-in and dashboard', () => {
     });
     expect(summary.statusCode).toBe(200);
     expect(summary.json()).toMatchObject({ tenantName: 'Demo Pharmacy Ltd', productCount: DEMO_PRODUCTS.length, userCount: 10 });
-    expect(summary.json().locations).toHaveLength(3);
+    // Other test files may add outlets to the shared demo; the three demo locations are always there.
+    expect((summary.json().locations as { name: string }[]).map((l) => l.name)).toEqual(
+      expect.arrayContaining(['Central Warehouse', 'Ikeja Branch', 'Lekki Branch']),
+    );
   });
 
   it('rejects a wrong password, an unknown tenant and a bad body', async () => {

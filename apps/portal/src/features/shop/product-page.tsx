@@ -14,6 +14,7 @@ export function ProductPage() {
   const money = useMoney();
   const [packs, setPacks] = useState(1);
   const [added, setAdded] = useState(false);
+  const [photo, setPhoto] = useState<string | null>(null);
   const p = useQuery({
     queryKey: ['shop-product', productId],
     queryFn: async () => (await shopApi.get<ShopProduct>(shopPath(`/products/${productId}`))).data,
@@ -27,7 +28,24 @@ export function ProductPage() {
         <ArrowLeft className="size-4" /> Back to the shop
       </Link>
       <div className="grid gap-8 md:grid-cols-2">
-        <ProductArt product={x} className="aspect-square w-full" />
+        <div className="space-y-3">
+          <ProductArt product={x} imageId={photo ?? undefined} className="aspect-square w-full border border-border" />
+          {x.imageIds.length > 1 && (
+            <div className="flex gap-2">
+              {x.imageIds.map((id) => (
+                <button
+                  key={id}
+                  type="button"
+                  aria-label="Show this photo"
+                  onClick={() => setPhoto(id)}
+                  className={(photo ?? x.imageIds[0]) === id ? 'rounded-lg ring-2 ring-primary' : 'rounded-lg'}
+                >
+                  <ProductArt product={x} imageId={id} className="size-16 border border-border" />
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
         <div className="space-y-4">
           <div className="space-y-1">
             <h1 className="text-2xl font-bold">{x.name}</h1>

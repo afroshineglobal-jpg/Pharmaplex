@@ -1,3 +1,5 @@
+import { ProductPhotos } from './features/commerce/product-photos';
+import { permissionsOf } from './layout/nav';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import type { LocationDto, ProductStockDto, SessionUser, TransferResultDto } from '@pharmaplex/contracts';
 import { api, ApiError } from './api';
@@ -49,6 +51,8 @@ export function ProductPage({ user, productId, openReceive = false }: { user: Se
       </div>
 
       {notice && <p className="rounded-md bg-emerald-50 px-3 py-2 text-sm text-emerald-800" role="status">{notice}</p>}
+
+      <ProductPhotos productId={productId} tenantSlug={user.tenant.slug} canEdit={permissionsOf(user).includes('stock.manage')} />
 
       <AboutProduct productId={productId} canEdit={canEdit} />
 
