@@ -6,6 +6,7 @@ import { IdentityModule } from './modules/identity/identity.module';
 import { PurchasingModule } from './modules/purchasing/purchasing.module';
 import { CommerceModule } from './modules/commerce/commerce.module';
 import { IntegrationsModule } from './modules/integrations/integrations.module';
+import { OrderingModule } from './modules/ordering/ordering.module';
 import { ROOT_LOGGER } from './platform/logging/logger.token';
 import { ShelvesController } from './shelves/shelves.controller';
 import { CustomersController } from './customers/customers.controller';
@@ -37,7 +38,7 @@ export class AppModule {
       global: true,
       // PlatformModule: request context, v1 envelope and errors, probes. New
       // bounded-context modules from src/modules are added after it.
-      imports: [PrismaModule, AuthModule, PlatformModule, DiagnosticsModule, IdentityModule, PurchasingModule, IntegrationsModule, CommerceModule],
+      imports: [PrismaModule, AuthModule, PlatformModule, DiagnosticsModule, IdentityModule, PurchasingModule, IntegrationsModule, CommerceModule, OrderingModule],
       controllers: [DashboardController, HealthController, StockController, ProcurementController, SalesController, EventsController, InvestorController, DemoController, ShelvesController, CustomersController, PrescriptionsController, DiscountCodesController],
       providers: [{ provide: APP_CONFIG, useValue: config }, { provide: ROOT_LOGGER, useValue: logger }, StockService, CatalogueService, ProcurementService, SalesService, ShiftsService, EventsService],
       exports: [APP_CONFIG, ROOT_LOGGER],

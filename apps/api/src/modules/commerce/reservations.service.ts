@@ -22,47 +22,7 @@ export class ReservationsService {
     const ctx = RequestContext.requireTenant();
     return this.db.run(async (tx) => {
       inScope(input.locationId);
-      const location = await tx.location.findUnique({ where: { id: input.locationId } });
-      if (!location || !location.active) throw AppError.notFound('Location not found');
-      await expireDue(tx);
-
-      const lines = [...input.lines].sort((a, b) => a.productId.localeCompare(b.productId));
-      for (const l of lines) {
-        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`res:${input.locationId}:${l.productId}`}, 0))`;
-      }
-      const avail = await availability(
-        tx,
-        input.locationId,
-        lines.map((l) => l.productId),
-      );
-      const short = lines
-        .map((l) => ({ ...l, available: avail.get(l.productId)?.available ?? 0 }))
-        .filter((l) => l.quantity > l.available);
-      if (short.length) {
-        throw AppError.conflict('INSUFFICIENT_STOCK', 'Not enough stock to hold', {
-          lines: short.map((s) => ({ productId: s.productId, requested: s.quantity, available: s.available })),
-        });
-      }
-      const tenant = await tx.tenant.findUniqueOrThrow({ where: { id: ctx.tenantId } });
-      const minutes = input.holdMinutes ?? tenant.reservationHoldMinutes;
-      const r = await tx.stockReservation.create({
-        data: {
-          tenantId: ctx.tenantId,
-          locationId: input.locationId,
-          sourceType: input.sourceType,
-          sourceRef: input.sourceRef,
-          state: input.firm ? 'FIRM' : 'HELD',
-          expiresAt: input.firm ? null : new Date(Date.now() + minutes * 60_000),
-          firmedAt: input.firm ? new Date() : null,
-          note: input.note,
-          createdBy: ctx.userId,
-          lines: {
-            create: lines.map((l) => ({ tenantId: ctx.tenantId, productId: l.productId, quantity: l.quantity })),
-          },
-        },
-        include: INCLUDE,
-      });
-      return dto(r);
+      return dto(await holdIn(tx, ctx.tenantId, input, ctx.userId));
     });
   }
 
@@ -152,6 +112,79 @@ export class ReservationsService {
 }
 
 const INCLUDE = { location: true, lines: { include: { product: true } } } as const;
+
+/**
+ * Holds stock in the caller's transaction (staff screens, and online orders,
+ * which have no signed-in staff member). Throws INSUFFICIENT_STOCK with the
+ * short lines.
+ */
+export async function holdIn(
+  tx: TenantTx,
+  tenantId: string,
+  input: ReturnType<typeof holdStockSchema.parse>,
+  createdBy: string | null,
+) {
+  const location = await tx.location.findUnique({ where: { id: input.locationId } });
+  if (!location || !location.active) throw AppError.notFound('Location not found');
+  await expireDue(tx);
+  const lines = [...input.lines].sort((a, b) => a.productId.localeCompare(b.productId));
+  for (const l of lines) {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`res:${input.locationId}:${l.productId}`}, 0))`;
+  }
+  const avail = await availability(
+    tx,
+    input.locationId,
+    lines.map((l) => l.productId),
+  );
+  const short = lines
+    .map((l) => ({ ...l, available: avail.get(l.productId)?.available ?? 0 }))
+    .filter((l) => l.quantity > l.available);
+  if (short.length) {
+    throw AppError.conflict('INSUFFICIENT_STOCK', 'Not enough stock to hold', {
+      lines: short.map((s) => ({ productId: s.productId, requested: s.quantity, available: s.available })),
+    });
+  }
+  const tenant = await tx.tenant.findUniqueOrThrow({ where: { id: tenantId } });
+  const minutes = input.holdMinutes ?? tenant.reservationHoldMinutes;
+  return tx.stockReservation.create({
+    data: {
+      tenantId,
+      locationId: input.locationId,
+      sourceType: input.sourceType,
+      sourceRef: input.sourceRef,
+      state: input.firm ? 'FIRM' : 'HELD',
+      expiresAt: input.firm ? null : new Date(Date.now() + minutes * 60_000),
+      firmedAt: input.firm ? new Date() : null,
+      note: input.note,
+      createdBy,
+      lines: { create: lines.map((l) => ({ tenantId, productId: l.productId, quantity: l.quantity })) },
+    },
+    include: INCLUDE,
+  });
+}
+
+/** Moves a reservation in the caller's transaction; false when it is no longer in a state that allows it. */
+export async function moveIn(
+  tx: TenantTx,
+  id: string,
+  to: ReservationState,
+  data: { releasedReason?: 'CANCELLED' | 'GATE_FAILED' | 'PAYMENT_TIMEOUT' | 'RECALL' | 'REALLOCATED' } = {},
+): Promise<boolean> {
+  await tx.$queryRaw`SELECT id FROM inventory.stock_reservations WHERE id = ${id}::uuid FOR UPDATE`;
+  const r = await tx.stockReservation.findUnique({ where: { id } });
+  if (!r || !canMoveReservation(r.state, to)) return false;
+  if (to === 'FIRM' && r.state === 'HELD' && r.expiresAt && r.expiresAt <= new Date()) return false;
+  const now = new Date();
+  await tx.stockReservation.update({
+    where: { id },
+    data: {
+      state: to,
+      ...(to === 'FIRM' ? { firmedAt: now, expiresAt: null } : { closedAt: now }),
+      ...(to === 'RELEASED' ? { releasedReason: data.releasedReason ?? 'CANCELLED' } : {}),
+    },
+  });
+  return true;
+}
 
 /** Staff tied to one branch only touch that branch's reservations. */
 function inScope(locationId: string) {

@@ -43,6 +43,31 @@ async function ensureDemoInvestor(prisma: PrismaService, tenantId: string, passw
     }
   });
   await seedCommerceDemo(prisma, tenantId);
+  await seedShopDemo(prisma, tenantId);
+}
+
+/**
+ * The online shop on the demo (P6): branches on the map for the nearest-branch
+ * rule, and pay on delivery while no payment gateway is connected.
+ */
+export async function seedShopDemo(prisma: PrismaService, tenantId: string) {
+  await prisma.withTenant(tenantId, async (tx) => {
+    await tx.location.updateMany({ where: { name: 'Ikeja Branch', geoLat: null }, data: { geoLat: 6.6018, geoLng: 3.3515 } });
+    await tx.location.updateMany({ where: { name: 'Lekki Branch', geoLat: null }, data: { geoLat: 6.4478, geoLng: 3.4723 } });
+    await tx.location.updateMany({ where: { name: 'Central Warehouse', geoLat: null }, data: { geoLat: 6.5966, geoLng: 3.3578 } });
+    if ((await tx.paymentProviderAccount.count()) === 0) {
+      await tx.paymentProviderAccount.create({
+        data: {
+          tenantId,
+          provider: 'MANUAL',
+          displayName: 'Pay on delivery or collection',
+          methods: ['cash', 'transfer', 'card'],
+          settings: { instructions: 'Pay when your order arrives or when you collect it: cash, card or transfer.' },
+          priority: 90,
+        },
+      });
+    }
+  });
 }
 
 /**
@@ -143,5 +168,6 @@ export async function seedDemo(prisma: PrismaService, password: string): Promise
     });
   });
   await seedCommerceDemo(prisma, tenant.id);
+  await seedShopDemo(prisma, tenant.id);
   return 'created';
 }

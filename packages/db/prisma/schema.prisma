@@ -10,7 +10,7 @@ generator client {
 datasource db {
   provider = "postgresql"
   // One Postgres schema per bounded context (approved database architecture).
-  schemas  = ["public", "integration", "party", "inventory", "pricing", "notify", "payment"]
+  schemas  = ["public", "integration", "party", "inventory", "pricing", "notify", "payment", "ordering", "rx"]
 }
 
 enum Role {
@@ -43,6 +43,8 @@ enum MovementKind {
   TRANSFER_OUT
   TRANSFER_IN
   SALE
+  /// Left with an online order (P6)
+  ONLINE_SALE
 
   @@schema("public")
 }
@@ -167,6 +169,12 @@ model Tenant {
   paymentAccounts    PaymentProviderAccount[]
   paymentIntents     PaymentIntent[]
   webhookReceipts    WebhookReceipt[]
+  orderSeries        OrderNumberSeries[]
+  orders             Order[]
+  orderLines         OrderLine[]
+  orderHistory       OrderStatusHistory[]
+  rxUploads          PrescriptionUpload[]
+  rxReviews          PrescriptionReview[]
   supplierPrices     SupplierPrice[]
   productCategories  ProductCategory[]
 
@@ -188,6 +196,9 @@ model Location {
   suppliedById String?      @map("supplied_by_id") @db.Uuid
   /// Closed locations keep their history but leave every picker
   active       Boolean      @default(true)
+  /// On the map, for the nearest-branch rule (P6)
+  geoLat       Decimal?     @map("geo_lat") @db.Decimal(9, 6)
+  geoLng       Decimal?     @map("geo_lng") @db.Decimal(9, 6)
   createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
 
   tenant         Tenant             @relation(fields: [tenantId], references: [id])
@@ -204,6 +215,7 @@ model Location {
   placements     ProductPlacement[]
   customers      Customer[]
   reservations   StockReservation[]
+  orders         Order[]
   prescriptions  Prescription[]
 
   @@unique([tenantId, name])
@@ -335,6 +347,7 @@ model Product {
   saleLines         SaleLine[]
   reservationLines  ReservationLine[]
   priceEntries      PriceEntry[]
+  onlineOrderLines  OrderLine[]
   placements        ProductPlacement[]
   supplierPrices    SupplierPrice[]
 
@@ -765,6 +778,8 @@ model Customer {
   prescriptions  Prescription[]
   discountUses   DiscountRedemption[]
   identities     ChannelIdentity[]
+  orders         Order[]
+  rxUploads      PrescriptionUpload[]
 
   @@unique([tenantId, phone])
   @@index([tenantId, fullName])
@@ -1363,4 +1378,158 @@ model WebhookReceipt {
   @@unique([tenantId, providerAccountId, providerEventId])
   @@map("webhook_receipts")
   @@schema("payment")
+}
+
+// ---------------------------------------------------------------------------
+// P6 Retail commerce (ADR 0015)
+
+enum OrderStatus {
+  PENDING_PAYMENT
+  PENDING_RX
+  CONFIRMED
+  PICKING
+  READY
+  OUT_FOR_DELIVERY
+  COMPLETED
+  CANCELLED
+  REJECTED
+
+  @@map("order_status")
+  @@schema("ordering")
+}
+
+model OrderNumberSeries {
+  tenantId String @map("tenant_id") @db.Uuid
+  year     Int
+  nextNo   Int    @default(1) @map("next_no")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@id([tenantId, year])
+  @@map("order_number_series")
+  @@schema("ordering")
+}
+
+model Order {
+  id               String      @id @db.Uuid
+  tenantId         String      @map("tenant_id") @db.Uuid
+  number           String
+  channel          String      @default("RETAIL")
+  customerId       String      @map("customer_id") @db.Uuid
+  status           OrderStatus
+  fulfilment       String
+  locationId       String      @map("location_id") @db.Uuid
+  addressId        String?     @map("address_id") @db.Uuid
+  address          Json?
+  subtotalKobo     BigInt      @map("subtotal_kobo")
+  taxKobo          BigInt      @map("tax_kobo")
+  deliveryFeeKobo  BigInt      @default(0) @map("delivery_fee_kobo")
+  totalKobo        BigInt      @map("total_kobo")
+  currency         String      @db.Char(3)
+  rxMode           String      @map("rx_mode")
+  rxState          String      @map("rx_state")
+  paymentAccountId String?     @map("payment_account_id") @db.Uuid
+  paymentIntentId  String?     @map("payment_intent_id") @db.Uuid
+  paymentStatus    String      @default("UNPAID") @map("payment_status")
+  reservationId    String?     @map("reservation_id") @db.Uuid
+  customerNote     String?     @map("customer_note")
+  staffNote        String?     @map("staff_note")
+  cancelReason     String?     @map("cancel_reason")
+  placedAt         DateTime    @default(now()) @map("placed_at") @db.Timestamptz(3)
+  paidAt           DateTime?   @map("paid_at") @db.Timestamptz(3)
+  completedAt      DateTime?   @map("completed_at") @db.Timestamptz(3)
+  version          Int         @default(1)
+  updatedAt        DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant   Tenant               @relation(fields: [tenantId], references: [id])
+  customer Customer             @relation(fields: [customerId], references: [id])
+  location Location             @relation(fields: [locationId], references: [id])
+  lines    OrderLine[]
+  history  OrderStatusHistory[]
+  reviews  PrescriptionReview[]
+
+  @@unique([tenantId, number])
+  @@map("orders")
+  @@schema("ordering")
+}
+
+model OrderLine {
+  id            String  @id @db.Uuid
+  tenantId      String  @map("tenant_id") @db.Uuid
+  orderId       String  @map("order_id") @db.Uuid
+  productId     String  @map("product_id") @db.Uuid
+  productName   String  @map("product_name")
+  packs         Int
+  quantity      Int
+  unitPriceKobo BigInt  @map("unit_price_kobo")
+  amountKobo    BigInt  @map("amount_kobo")
+  taxKobo       BigInt  @map("tax_kobo")
+  priceSource   String  @map("price_source")
+  drugClass     String  @map("drug_class")
+  rxRequirement String  @map("rx_requirement")
+  bypassReason  String? @map("bypass_reason")
+
+  tenant  Tenant              @relation(fields: [tenantId], references: [id])
+  order   Order               @relation(fields: [orderId], references: [id])
+  product Product             @relation(fields: [productId], references: [id])
+  review  PrescriptionReview?
+
+  @@unique([orderId, productId])
+  @@map("order_lines")
+  @@schema("ordering")
+}
+
+model OrderStatusHistory {
+  id       String      @id @db.Uuid
+  tenantId String      @map("tenant_id") @db.Uuid
+  orderId  String      @map("order_id") @db.Uuid
+  status   OrderStatus
+  note     String?
+  byUserId String?     @map("by_user_id") @db.Uuid
+  at       DateTime    @default(now()) @db.Timestamptz(3)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+  order  Order  @relation(fields: [orderId], references: [id])
+
+  @@map("order_status_history")
+  @@schema("ordering")
+}
+
+model PrescriptionUpload {
+  id         String   @id @db.Uuid
+  tenantId   String   @map("tenant_id") @db.Uuid
+  customerId String   @map("customer_id") @db.Uuid
+  mime       String
+  sizeBytes  Int      @map("size_bytes")
+  data       Bytes
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant   Tenant               @relation(fields: [tenantId], references: [id])
+  customer Customer             @relation(fields: [customerId], references: [id])
+  reviews  PrescriptionReview[]
+
+  @@map("prescription_uploads")
+  @@schema("rx")
+}
+
+model PrescriptionReview {
+  id          String    @id @db.Uuid
+  tenantId    String    @map("tenant_id") @db.Uuid
+  orderId     String    @map("order_id") @db.Uuid
+  orderLineId String    @unique @map("order_line_id") @db.Uuid
+  uploadId    String?   @map("upload_id") @db.Uuid
+  timing      String
+  status      String    @default("PENDING")
+  decidedById String?   @map("decided_by_id") @db.Uuid
+  decidedAt   DateTime? @map("decided_at") @db.Timestamptz(3)
+  note        String?
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant Tenant              @relation(fields: [tenantId], references: [id])
+  order  Order               @relation(fields: [orderId], references: [id])
+  line   OrderLine           @relation(fields: [orderLineId], references: [id])
+  upload PrescriptionUpload? @relation(fields: [uploadId], references: [id])
+
+  @@map("prescription_reviews")
+  @@schema("rx")
 }

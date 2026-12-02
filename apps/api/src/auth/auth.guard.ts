@@ -29,12 +29,14 @@ export class AuthGuard implements CanActivate {
     const [scheme, token] = header.split(' ');
     if (scheme !== 'Bearer' || !token) throw new UnauthorizedException();
 
-    let claims: JwtClaims;
+    let claims: JwtClaims & { aud?: string };
     try {
-      claims = await this.jwt.verifyAsync<JwtClaims>(token);
+      claims = await this.jwt.verifyAsync<JwtClaims & { aud?: string }>(token);
     } catch {
       throw new UnauthorizedException();
     }
+    // A shopper's token (aud "shop") never opens staff routes.
+    if (claims.aud) throw new UnauthorizedException();
     const access = await this.access.forUser(claims.tid, claims.sub);
     if (!access || !access.active) throw new UnauthorizedException();
     req.auth = {
