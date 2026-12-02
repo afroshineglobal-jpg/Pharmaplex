@@ -142,7 +142,11 @@ export interface PricedBasket {
  * off the eligible lines, both before VAT, and work out VAT on what is left.
  * The till and the server both price a sale with this, so they always agree.
  */
-export function priceBasket(lines: BasketLine[], off: { codeKobo: bigint; pointsKobo: bigint }): PricedBasket {
+export function priceBasket(
+  lines: BasketLine[],
+  off: { codeKobo: bigint; pointsKobo: bigint; /** The company's tax rate (Settings); 7.5% if not given */ taxBps?: number },
+): PricedBasket {
+  const taxBps = BigInt(off.taxBps ?? 750);
   const codeShares = shareOut(off.codeKobo, lines.map((l) => (l.codeApplies && l.eligible ? l.amountKobo : 0n)));
   const afterCode = lines.map((l, i) => l.amountKobo - codeShares[i]!);
   const pointsRoomKobo = afterCode.reduce((t, a, i) => t + (lines[i]!.eligible ? a : 0n), 0n);
@@ -150,7 +154,7 @@ export function priceBasket(lines: BasketLine[], off: { codeKobo: bigint; points
   const pointShares = shareOut(off.pointsKobo, afterCode.map((a, i) => (lines[i]!.eligible ? a : 0n)));
   const priced = lines.map((l, i) => {
     const amountKobo = afterCode[i]! - pointShares[i]!;
-    return { amountKobo, discountKobo: codeShares[i]! + pointShares[i]!, vatKobo: l.vatExempt ? 0n : vatOn(amountKobo) };
+    return { amountKobo, discountKobo: codeShares[i]! + pointShares[i]!, vatKobo: l.vatExempt ? 0n : vatOn(amountKobo, taxBps) };
   });
   const grossKobo = lines.reduce((t, l) => t + l.amountKobo, 0n);
   const subtotalKobo = priced.reduce((t, l) => t + l.amountKobo, 0n);

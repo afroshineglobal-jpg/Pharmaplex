@@ -66,3 +66,31 @@ export class AccessService {
     this.cache.clear();
   }
 }
+
+/** What the apps need of the company in the session: currency, tax, tenders and receipt details (ADR 0012). */
+export function sessionTenant(t: {
+  id: string;
+  slug: string;
+  name: string;
+  currency: string;
+  taxName: string;
+  taxRateBps: number;
+  taxNumber: string | null;
+  phone: string | null;
+  address: string | null;
+  receiptHeader: string | null;
+  receiptFooter: string | null;
+  paymentMethods: unknown;
+}) {
+  const methods = (t.paymentMethods as { method: string; label: string; enabled: boolean }[]) ?? [];
+  return {
+    id: t.id,
+    slug: t.slug,
+    name: t.name,
+    currency: t.currency,
+    taxName: t.taxName,
+    taxRateBps: t.taxRateBps,
+    paymentMethods: methods.filter((m) => m.enabled).map(({ method, label }) => ({ method, label })),
+    receipt: { header: t.receiptHeader, footer: t.receiptFooter, taxNumber: t.taxNumber, phone: t.phone, address: t.address },
+  };
+}

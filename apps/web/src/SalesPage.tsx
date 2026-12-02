@@ -2,12 +2,12 @@ import { useEffect, useState } from 'react';
 import type { SaleDto, SaleSummaryDto, SessionUser } from '@pharmaplex/contracts';
 import { api, useLiveEvents } from './api';
 import { displayPhone } from '@pharmaplex/domain';
-import { formatDate, formatDateTime, naira, packs } from './format';
+import { formatDate, formatDateTime, methodLabel, naira, packs, taxLabel } from './format';
 import { go } from './router';
 import { useLocations } from './StockPage';
 import { Badge, Card, field, Loading, PageTitle, secondaryBtn } from './ui';
 
-const METHOD = { CASH: ['Cash', 'blue'], TRANSFER: ['Transfer', 'amber'], CARD: ['Card', 'teal'] } as const;
+const TONE = { CASH: 'blue', TRANSFER: 'amber', CARD: 'teal', MOBILE_MONEY: 'violet', INSURANCE: 'slate' } as const;
 const lagosToday = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Lagos' });
 
 export function SalesPage({ user, initialLocation }: { user: SessionUser; initialLocation: string | null }) {
@@ -45,7 +45,7 @@ export function SalesPage({ user, initialLocation }: { user: SessionUser; initia
                   <span className="font-medium">{s.number} <span className="font-normal text-slate-500">· {s.locationName}</span></span>
                   <span className="font-semibold">{naira(s.totalKobo)}</span>
                   <span className="text-xs text-slate-500">{formatDateTime(s.soldAt)} · {s.cashierName} · {s.itemCount} {s.itemCount === 1 ? 'line' : 'lines'}{s.source === 'IMPORT' ? ' · imported' : ''}</span>
-                  <span className="flex justify-end gap-1">{s.madeOffline && <Badge tone="violet">Sold offline</Badge>}{s.methods.map((m) => <Badge key={m} tone={METHOD[m][1]}>{METHOD[m][0]}</Badge>)}</span>
+                  <span className="flex justify-end gap-1">{s.madeOffline && <Badge tone="violet">Sold offline</Badge>}{s.methods.map((m) => <Badge key={m} tone={TONE[m]}>{methodLabel(m)}</Badge>)}</span>
                 </button>
               </li>
             ))}
@@ -96,10 +96,10 @@ export function SalePage({ saleId }: { saleId: string }) {
           {BigInt(s.discountKobo) > 0n && <div className="flex justify-between text-fuchsia-700"><dt>Code {s.discountCode}</dt><dd>−{naira(s.discountKobo)}</dd></div>}
           {BigInt(s.pointsKobo) > 0n && <div className="flex justify-between text-teal-700"><dt>{s.pointsRedeemed} points</dt><dd>−{naira(s.pointsKobo)}</dd></div>}
           <div className="flex justify-between"><dt className="text-slate-500">Subtotal</dt><dd>{naira(s.subtotalKobo)}</dd></div>
-          <div className="flex justify-between"><dt className="text-slate-500">VAT 7.5%</dt><dd>{naira(s.vatKobo)}</dd></div>
+          <div className="flex justify-between"><dt className="text-slate-500">{taxLabel()}</dt><dd>{naira(s.vatKobo)}</dd></div>
           <div className="flex justify-between text-base font-semibold"><dt>Total</dt><dd>{naira(s.totalKobo)}</dd></div>
           {s.payments.map((p, i) => (
-            <div key={i} className="flex justify-between text-slate-600"><dt>Paid by {METHOD[p.method][0].toLowerCase()}{p.reference ? ` (${p.reference})` : ''}</dt><dd>{naira(p.amountKobo)}</dd></div>
+            <div key={i} className="flex justify-between text-slate-600"><dt>Paid by {methodLabel(p.method).toLowerCase()}{p.reference ? ` (${p.reference})` : ''}</dt><dd>{naira(p.amountKobo)}</dd></div>
           ))}
           {BigInt(s.changeKobo) > 0n && <div className="flex justify-between text-slate-600"><dt>Change</dt><dd>{naira(s.changeKobo)}</dd></div>}
         </dl>

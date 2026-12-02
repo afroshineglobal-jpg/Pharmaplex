@@ -7,6 +7,7 @@ import {
   Receipt,
   Settings,
   Shield,
+  Store,
   Ship,
   ShoppingCart,
   Users,
@@ -54,6 +55,7 @@ export const NAV: NavGroup[] = [
     label: 'Settings',
     items: [
       { label: 'Company', icon: Settings, to: '/system/settings', permission: 'settings.manage' },
+      { label: 'Outlets & warehouses', icon: Store, to: '/system/locations', permission: 'settings.manage' },
       { label: 'Users', icon: UserCog, to: '/system/users', permission: 'users.manage' },
       { label: 'Roles', icon: Shield, to: '/system/roles', permission: 'users.manage' },
     ],

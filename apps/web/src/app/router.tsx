@@ -13,12 +13,16 @@ import { IMPORTS_PREVIEW } from '../features/imports-preview/data';
 import { ImportDetailPage } from '../features/imports-preview/import-detail-page';
 import { ImportsListPage } from '../features/imports-preview/imports-list-page';
 import { NewImportPage } from '../features/imports-preview/new-import-page';
+import { CategoriesPage } from '../features/settings/categories-page';
 import { CompanyPage } from '../features/settings/company-page';
+import { LocationsPage } from '../features/settings/locations-page';
+import { PaymentsPage } from '../features/settings/payments-page';
+import { TaxPage } from '../features/settings/tax-page';
 import { RolesPage } from '../features/settings/roles-page';
 import { UsersPage } from '../features/settings/users-page';
 import { AppShell } from '../layout/app-shell';
 import { getToken } from '../api';
-import { setCurrency } from '../format';
+import { setCompany } from '../format';
 import { queryClient } from './query-client';
 import { useSession } from './session';
 
@@ -47,7 +51,7 @@ function SignedInShell() {
     window.location.hash = '#/';
     return null;
   }
-  setCurrency(session.data.tenant.currency);
+  setCompany(session.data.tenant);
   return (
     <AppShell user={session.data}>
       <Outlet />
@@ -79,6 +83,14 @@ const diagnosticsRoute = createRoute({
 });
 
 const settingsRoute = createRoute({ getParentRoute: () => systemRoute, path: '/settings', component: CompanyPage });
+const locationsRoute = createRoute({ getParentRoute: () => systemRoute, path: '/locations', component: LocationsPage });
+const taxRoute = createRoute({ getParentRoute: () => systemRoute, path: '/tax', component: TaxPage });
+const paymentsRoute = createRoute({ getParentRoute: () => systemRoute, path: '/payments', component: PaymentsPage });
+const categoriesRoute = createRoute({
+  getParentRoute: () => systemRoute,
+  path: '/categories',
+  component: CategoriesPage,
+});
 const usersRoute = createRoute({ getParentRoute: () => systemRoute, path: '/users', component: UsersPage });
 const rolesRoute = createRoute({ getParentRoute: () => systemRoute, path: '/roles', component: RolesPage });
 
@@ -113,6 +125,10 @@ const routeTree = rootRoute.addChildren([
     systemIndexRoute,
     diagnosticsRoute,
     settingsRoute,
+    locationsRoute,
+    taxRoute,
+    paymentsRoute,
+    categoriesRoute,
     usersRoute,
     rolesRoute,
     importsRoute,

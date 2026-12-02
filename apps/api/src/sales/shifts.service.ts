@@ -1,3 +1,4 @@
+import { PAYMENT_METHODS } from '@pharmaplex/contracts';
 import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import type { CloseShiftRequest, OpenShiftRequest, PaymentMethod, ShiftDto, TillProductDto } from '@pharmaplex/contracts';
 import type { AuthContext } from '../auth/auth.types';
@@ -28,7 +29,7 @@ export class ShiftsService {
       id: s.id, locationId: s.locationId, locationName: s.location.name, cashierName: s.cashier.fullName,
       openedAt: s.openedAt.toISOString(), closedAt: s.closedAt?.toISOString() ?? null,
       openingFloatKobo: s.openingFloatKobo.toString(), salesCount: Number(totals?.n ?? 0), salesKobo: (totals?.v ?? 0n).toString(),
-      byMethod: (['CASH', 'TRANSFER', 'CARD'] as const).map((m) => ({ method: m, amountKobo: kept(m).toString() })),
+      byMethod: PAYMENT_METHODS.map((m) => ({ method: m, amountKobo: kept(m).toString() })),
       expectedCashKobo: expected.toString(),
       countedCashKobo: s.countedCashKobo?.toString() ?? null,
       differenceKobo: s.countedCashKobo !== null ? (s.countedCashKobo - expected).toString() : null,

@@ -22,8 +22,26 @@ export const sessionUserSchema = z.object({
   roleName: z.string().optional(),
   /** Functions this user may perform (permission codes); menus are built from these. */
   permissions: z.array(z.string()).optional(),
-  /** `currency`: ISO 4217 code all of the tenant's amounts are in (minor units). */
-  tenant: z.object({ id: z.string().uuid(), slug: z.string(), name: z.string(), currency: z.string().length(3) }),
+  /** `currency`: ISO 4217 code all of the tenant's amounts are in (minor units). The rest: Settings (ADR 0012). */
+  tenant: z.object({
+    id: z.string().uuid(),
+    slug: z.string(),
+    name: z.string(),
+    currency: z.string().length(3),
+    taxName: z.string().optional(),
+    taxRateBps: z.number().int().optional(),
+    /** The tenders the till offers, in order, with the company's names for them. */
+    paymentMethods: z.array(z.object({ method: z.string(), label: z.string() })).optional(),
+    receipt: z
+      .object({
+        header: z.string().nullable(),
+        footer: z.string().nullable(),
+        taxNumber: z.string().nullable(),
+        phone: z.string().nullable(),
+        address: z.string().nullable(),
+      })
+      .optional(),
+  }),
 });
 export type SessionUser = z.infer<typeof sessionUserSchema>;
 
@@ -336,7 +354,7 @@ export const customerRefSchema = z.object({
 export type CustomerRef = z.infer<typeof customerRefSchema>;
 const discountCodeText = z.string().trim().min(3).max(32).transform((c) => c.toUpperCase()).pipe(z.string().regex(/^[A-Z0-9][A-Z0-9_-]{2,31}$/, 'Codes use letters, numbers, dashes and underscores'));
 
-export const PAYMENT_METHODS = ['CASH', 'TRANSFER', 'CARD'] as const;
+export const PAYMENT_METHODS = ['CASH', 'TRANSFER', 'CARD', 'MOBILE_MONEY', 'INSURANCE'] as const;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 
 export const createSaleSchema = z.object({

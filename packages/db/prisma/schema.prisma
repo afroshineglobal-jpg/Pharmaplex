@@ -45,6 +45,8 @@ enum PaymentMethod {
   CASH
   TRANSFER
   CARD
+  MOBILE_MONEY
+  INSURANCE
 
   @@schema("public")
 }
@@ -103,6 +105,17 @@ model Tenant {
   country   String   @default("NG") @db.Char(2)
   /// ISO 4217 code; every amount of the tenant is in its minor units (cents, kobo). Set in Settings.
   currency  String   @default("USD") @db.Char(3)
+  /// Tax added to taxable products, and its name on receipts (ADR 0012)
+  taxName        String  @default("VAT") @map("tax_name")
+  taxRateBps     Int     @default(750) @map("tax_rate_bps")
+  taxNumber      String? @map("tax_number")
+  phone          String?
+  email          String?
+  address        String?
+  receiptHeader  String? @map("receipt_header")
+  receiptFooter  String? @map("receipt_footer")
+  /// [{ method, label, enabled }]: the tenders the till offers
+  paymentMethods Json    @default("[{\"method\":\"CASH\",\"label\":\"Cash\",\"enabled\":true},{\"method\":\"TRANSFER\",\"label\":\"Bank transfer\",\"enabled\":true},{\"method\":\"CARD\",\"label\":\"Card\",\"enabled\":true},{\"method\":\"MOBILE_MONEY\",\"label\":\"Mobile money\",\"enabled\":false},{\"method\":\"INSURANCE\",\"label\":\"Insurance\",\"enabled\":false}]") @map("payment_methods")
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   locations          Location[]
@@ -132,6 +145,7 @@ model Tenant {
   idempotencyKeys    IdempotencyKey[]
   customRoles        CustomRole[]
   supplierPrices     SupplierPrice[]
+  productCategories  ProductCategory[]
 
   @@map("tenants")
   @@schema("public")
@@ -145,9 +159,17 @@ model Location {
   kind      LocationKind
   city      String
   address   String?
+  phone        String?
+  openingHours String?      @map("opening_hours")
+  /// For an outlet: the warehouse that restocks it
+  suppliedById String?      @map("supplied_by_id") @db.Uuid
+  /// Closed locations keep their history but leave every picker
+  active       Boolean      @default(true)
   createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
 
   tenant         Tenant             @relation(fields: [tenantId], references: [id])
+  suppliedBy     Location?          @relation("LocationSupply", fields: [suppliedById], references: [id])
+  supplies       Location[]         @relation("LocationSupply")
   users          User[]
   movements      StockMovement[]
   levels         StockLevel[]
@@ -197,6 +219,20 @@ model User {
   @@index([tenantId])
   @@index([roleId])
   @@map("users")
+  @@schema("public")
+}
+
+/// A product category in the managed list (Settings). Products keep the name.
+model ProductCategory {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  tenantId  String   @map("tenant_id") @db.Uuid
+  name      String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@unique([tenantId, name])
+  @@map("product_categories")
   @@schema("public")
 }
 

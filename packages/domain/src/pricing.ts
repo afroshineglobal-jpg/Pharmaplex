@@ -14,6 +14,8 @@ export interface PriceInput {
   packCostKobo: bigint;
   sellLooseUnits: boolean;
   vatExempt: boolean;
+  /** The company's tax rate in basis points (Settings); 7.5% if not given */
+  taxBps?: number;
 }
 
 export interface LinePrice {
@@ -42,5 +44,5 @@ export function priceLine(p: PriceInput): LinePrice {
   if (loose > 0 && !p.sellLooseUnits) throw new LooseUnitsNotAllowedError(size);
   const amountKobo = BigInt(packs) * p.packPriceKobo + BigInt(loose) * looseUnitPriceKobo(p.packPriceKobo, size);
   const costKobo = (BigInt(p.quantity) * p.packCostKobo) / BigInt(size);
-  return { packs, loose, amountKobo, vatKobo: p.vatExempt ? 0n : vatOn(amountKobo), costKobo };
+  return { packs, loose, amountKobo, vatKobo: p.vatExempt ? 0n : vatOn(amountKobo, BigInt(p.taxBps ?? 750)), costKobo };
 }

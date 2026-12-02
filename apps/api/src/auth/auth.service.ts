@@ -3,7 +3,7 @@ import { JwtService } from '@nestjs/jwt';
 import type { LoginRequest, LoginResponse, SessionUser } from '@pharmaplex/contracts';
 import * as argon2 from 'argon2';
 import { PrismaService } from '../prisma/prisma.service';
-import { permissionsFor, roleLabel } from './access';
+import { permissionsFor, roleLabel, sessionTenant } from './access';
 import type { AuthContext, JwtClaims } from './auth.types';
 
 // Verified against when the tenant or user does not exist, so a wrong tenant
@@ -45,7 +45,7 @@ export class AuthService {
         roleId: user.roleId,
         roleName: user.customRole?.name ?? roleLabel(user.role),
         permissions: permissionsFor(user.role, user.customRole),
-        tenant: { id: tenant.id, slug: tenant.slug, name: tenant.name, currency: tenant.currency },
+        tenant: sessionTenant(tenant),
       },
     };
   }
@@ -63,7 +63,7 @@ export class AuthService {
         roleId: user.roleId,
         roleName: user.customRole?.name ?? roleLabel(user.role),
         permissions: permissionsFor(user.role, user.customRole),
-        tenant: { id: user.tenant.id, slug: user.tenant.slug, name: user.tenant.name, currency: user.tenant.currency },
+        tenant: sessionTenant(user.tenant),
       };
     });
   }

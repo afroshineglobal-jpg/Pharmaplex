@@ -7,6 +7,24 @@ import { ALL_PERMISSIONS, type Permission } from './permissions.js';
 /** Currencies the owner can pick; keep in step with CURRENCIES in @pharmaplex/domain. */
 export const currencyCodeSchema = z.enum(['USD', 'NGN', 'EUR', 'GBP', 'GHS', 'KES', 'ZAR']);
 
+const optionalText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .nullish()
+    .transform((v) => v || null);
+
+export const PAYMENT_METHOD_CODES = ['CASH', 'TRANSFER', 'CARD', 'MOBILE_MONEY', 'INSURANCE'] as const;
+
+export const paymentMethodSettingSchema = z.object({
+  method: z.enum(PAYMENT_METHOD_CODES),
+  label: z.string().trim().min(2).max(30),
+  enabled: z.boolean(),
+});
+export type PaymentMethodSetting = z.infer<typeof paymentMethodSettingSchema>;
+
+/** Company settings (ADR 0010, 0012): name, currency, contact, tax and receipts, and the till's tenders. */
 export const settingsSchema = z.object({
   name: z.string().trim().min(2).max(120),
   currency: currencyCodeSchema,
@@ -15,8 +33,66 @@ export const settingsSchema = z.object({
     .trim()
     .length(2)
     .transform((c) => c.toUpperCase()),
+  phone: optionalText(40),
+  email: optionalText(120),
+  address: optionalText(200),
+  taxName: z.string().trim().min(2).max(30),
+  /** Basis points: 750 = 7.5%. */
+  taxRateBps: z.number().int().min(0).max(5000),
+  taxNumber: optionalText(60),
+  receiptHeader: optionalText(300),
+  receiptFooter: optionalText(300),
+  paymentMethods: z
+    .array(paymentMethodSettingSchema)
+    .length(PAYMENT_METHOD_CODES.length)
+    .refine((list) => new Set(list.map((m) => m.method)).size === list.length, 'Each method once')
+    .refine((list) => list.some((m) => m.enabled), 'Switch on at least one payment method'),
 });
 export type Settings = z.infer<typeof settingsSchema>;
+export type SettingsInput = z.input<typeof settingsSchema>;
+
+/** An outlet or warehouse as Settings shows it. */
+export const locationAdminSchema = z.object({
+  id: z.string().uuid(),
+  name: z.string(),
+  kind: z.enum(['BRANCH', 'WAREHOUSE']),
+  city: z.string(),
+  address: z.string().nullable(),
+  phone: z.string().nullable(),
+  openingHours: z.string().nullable(),
+  suppliedById: z.string().uuid().nullable(),
+  suppliedByName: z.string().nullable(),
+  active: z.boolean(),
+  userCount: z.number().int(),
+  /** Units of stock on hand. */
+  stockUnits: z.number().int(),
+});
+export type LocationAdmin = z.infer<typeof locationAdminSchema>;
+
+export const saveLocationSchema = z.object({
+  name: z.string().trim().min(2).max(80),
+  kind: z.enum(['BRANCH', 'WAREHOUSE']),
+  city: z.string().trim().min(2).max(80),
+  address: optionalText(200),
+  phone: optionalText(40),
+  openingHours: optionalText(120),
+  suppliedById: z
+    .string()
+    .uuid()
+    .nullish()
+    .transform((v) => v ?? null),
+  active: z.boolean().default(true),
+});
+export type SaveLocation = z.input<typeof saveLocationSchema>;
+
+export const categoryDtoSchema = z.object({ name: z.string(), productCount: z.number().int() });
+export type CategoryDto = z.infer<typeof categoryDtoSchema>;
+
+export const categoryNameSchema = z.string().trim().min(2).max(60);
+export const createCategorySchema = z.object({ name: categoryNameSchema });
+/** Rename `from` to `to`; when `to` already exists the two are merged. */
+export const renameCategorySchema = z.object({ from: categoryNameSchema, to: categoryNameSchema });
+export type RenameCategory = z.infer<typeof renameCategorySchema>;
 
 export const permissionSchema = z.enum(ALL_PERMISSIONS as [Permission, ...Permission[]]);
 

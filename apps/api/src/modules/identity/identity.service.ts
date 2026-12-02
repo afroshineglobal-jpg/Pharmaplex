@@ -3,6 +3,7 @@ import {
   ALL_PERMISSIONS,
   type CreateUser,
   defaultPermissions,
+  PAYMENT_METHOD_CODES,
   type RoleDto,
   type SaveRole,
   type Settings,
@@ -36,10 +37,7 @@ export class IdentityService {
 
   getSettings(): Promise<Settings> {
     const { tenantId } = RequestContext.requireTenant();
-    return this.db.read(async (tx) => {
-      const t = await tx.tenant.findUniqueOrThrow({ where: { id: tenantId } });
-      return { name: t.name, currency: t.currency as Settings['currency'], country: t.country };
-    });
+    return this.db.read(async (tx) => settingsOf(await tx.tenant.findUniqueOrThrow({ where: { id: tenantId } })));
   }
 
   updateSettings(input: Settings): Promise<Settings> {
@@ -47,9 +45,22 @@ export class IdentityService {
     return this.db.run(async (tx) => {
       const t = await tx.tenant.update({
         where: { id: tenantId },
-        data: { name: input.name, currency: input.currency, country: input.country },
+        data: {
+          name: input.name,
+          currency: input.currency,
+          country: input.country,
+          phone: input.phone,
+          email: input.email,
+          address: input.address,
+          taxName: input.taxName,
+          taxRateBps: input.taxRateBps,
+          taxNumber: input.taxNumber,
+          receiptHeader: input.receiptHeader,
+          receiptFooter: input.receiptFooter,
+          paymentMethods: input.paymentMethods,
+        },
       });
-      return { name: t.name, currency: t.currency as Settings['currency'], country: t.country };
+      return settingsOf(t);
     });
   }
 
@@ -294,3 +305,46 @@ function toUserDto(u: {
     createdAt: u.createdAt.toISOString(),
   };
 }
+
+function settingsOf(t: {
+  name: string;
+  currency: string;
+  country: string;
+  phone: string | null;
+  email: string | null;
+  address: string | null;
+  taxName: string;
+  taxRateBps: number;
+  taxNumber: string | null;
+  receiptHeader: string | null;
+  receiptFooter: string | null;
+  paymentMethods: unknown;
+}): Settings {
+  const saved = (t.paymentMethods as Settings['paymentMethods']) ?? [];
+  // Every method appears once, in the standard order, even if a newer one is missing from older rows.
+  const paymentMethods = PAYMENT_METHOD_CODES.map(
+    (m) => saved.find((x) => x.method === m) ?? { method: m, label: DEFAULT_METHOD_LABEL[m], enabled: false },
+  );
+  return {
+    name: t.name,
+    currency: t.currency as Settings['currency'],
+    country: t.country,
+    phone: t.phone,
+    email: t.email,
+    address: t.address,
+    taxName: t.taxName,
+    taxRateBps: t.taxRateBps,
+    taxNumber: t.taxNumber,
+    receiptHeader: t.receiptHeader,
+    receiptFooter: t.receiptFooter,
+    paymentMethods,
+  };
+}
+
+const DEFAULT_METHOD_LABEL: Record<(typeof PAYMENT_METHOD_CODES)[number], string> = {
+  CASH: 'Cash',
+  TRANSFER: 'Bank transfer',
+  CARD: 'Card',
+  MOBILE_MONEY: 'Mobile money',
+  INSURANCE: 'Insurance',
+};

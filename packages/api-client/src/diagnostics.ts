@@ -19,6 +19,8 @@ export const queryKeys = {
     settings: () => ['identity', 'settings'] as const,
     roles: () => ['identity', 'roles'] as const,
     users: () => ['identity', 'users'] as const,
+    locations: () => ['identity', 'locations'] as const,
+    categories: () => ['identity', 'categories'] as const,
   },
   meta: () => ['meta'] as const,
 };
