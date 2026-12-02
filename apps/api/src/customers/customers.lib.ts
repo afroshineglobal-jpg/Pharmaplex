@@ -1,3 +1,4 @@
+import { splitName } from '@pharmaplex/domain';
 import { BadRequestException } from '@nestjs/common';
 import type { CustomerDto, CustomerRef, LoyaltySettingsDto, PrescriptionDto, TillDiscountCodeDto } from '@pharmaplex/contracts';
 import { DEFAULT_LOYALTY, normalisePhone, type DiscountCodeRule, type LoyaltyRules } from '@pharmaplex/domain';
@@ -65,10 +66,20 @@ export async function customerStats(tx: TenantTx, ids: string[]) {
   return out;
 }
 
-type CustomerRow = { id: string; phone: string; fullName: string; email: string | null; createdAt: Date };
+type CustomerRow = {
+  id: string;
+  phone: string;
+  fullName: string;
+  firstName?: string;
+  lastName?: string;
+  email: string | null;
+  createdAt: Date;
+};
 export function customerDto(c: CustomerRow, stats?: { visits: number; spent: bigint; last: Date | null; points: number }): CustomerDto {
   return {
-    id: c.id, phone: c.phone, fullName: c.fullName, email: c.email, createdAt: c.createdAt.toISOString(),
+    id: c.id, phone: c.phone, fullName: c.fullName,
+    ...(c.firstName !== undefined ? { firstName: c.firstName, lastName: c.lastName ?? '' } : splitName(c.fullName)),
+    email: c.email, createdAt: c.createdAt.toISOString(),
     pointsBalance: stats?.points ?? 0, visits: stats?.visits ?? 0, spentKobo: (stats?.spent ?? 0n).toString(),
     lastVisit: stats?.last?.toISOString() ?? null,
   };

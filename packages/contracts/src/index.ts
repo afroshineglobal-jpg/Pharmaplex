@@ -591,15 +591,22 @@ export interface ShelfDetailDto extends ShelfDto {
 
 // ---- M4b: customers, prescriptions, loyalty and discount codes ----
 
-export const createCustomerSchema = z.object({
-  phone: phoneText,
-  fullName: z.string().trim().min(2, 'Enter the customer’s name').max(120),
-  email: z.string().trim().email().max(160).optional().or(z.literal('').transform(() => undefined)),
-});
+export const createCustomerSchema = z
+  .object({
+    phone: phoneText,
+    fullName: z.string().trim().min(2, 'Enter the customer’s name').max(120).optional(),
+    /** First and last name (ACR-07); either these or fullName */
+    firstName: z.string().trim().min(1).max(60).optional(),
+    lastName: z.string().trim().max(60).optional(),
+    email: z.string().trim().email().max(160).optional().or(z.literal('').transform(() => undefined)),
+  })
+  .refine((c) => !!c.fullName || !!c.firstName, { message: 'Enter the customer’s name', path: ['fullName'] });
 export type CreateCustomerRequest = z.input<typeof createCustomerSchema>;
 
 export const updateCustomerSchema = z.object({
   fullName: z.string().trim().min(2).max(120).optional(),
+  firstName: z.string().trim().min(1).max(60).optional(),
+  lastName: z.string().trim().max(60).optional(),
   email: z.string().trim().email().max(160).nullable().optional().or(z.literal('').transform(() => null)),
 });
 export type UpdateCustomerRequest = z.input<typeof updateCustomerSchema>;
@@ -633,6 +640,8 @@ export interface CustomerDto {
   id: string;
   phone: string;
   fullName: string;
+  firstName: string;
+  lastName: string;
   email: string | null;
   createdAt: string;
   pointsBalance: number;
@@ -897,3 +906,4 @@ export * from './permissions.js';
 export * from './events.js';
 export * from './identity.js';
 export * from './purchasing.js';
+export * from './commerce.js';

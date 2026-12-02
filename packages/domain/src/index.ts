@@ -6,3 +6,4 @@ export * from './pricing.js';
 export * from './loyalty.js';
 export * from './salts.js';
 export * from './aggregate.js';
+export * from './commerce.js';

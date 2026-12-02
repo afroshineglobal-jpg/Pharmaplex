@@ -30,6 +30,9 @@ const BASE_ROLES: { role: RoleCode; label: string; scope: string }[] = [
   { role: 'STOREKEEPER', label: 'Storekeeper', scope: 'Their own branch or warehouse' },
   { role: 'CASHIER', label: 'Cashier', scope: 'Their own branch' },
   { role: 'INVESTOR', label: 'Investor', scope: 'All branches, read-only' },
+  { role: 'ACCOUNTANT', label: 'Accountant', scope: 'All branches: credit, invoices and payments' },
+  { role: 'COMMERCIAL_MANAGER', label: 'Commercial manager', scope: 'All branches: wholesale accounts and orders' },
+  { role: 'COURIER', label: 'Courier', scope: 'Their own deliveries only' },
 ];
 
 const GROUPS = [...new Set(Object.values(FUNCTION_INFO).map((f) => f.group))];

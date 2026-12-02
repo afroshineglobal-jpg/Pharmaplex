@@ -21,6 +21,8 @@ apps/web/src/*
 packages/domain/src/*
 !packages/domain/src/aggregate.ts
 !packages/domain/src/aggregate.test.ts
+!packages/domain/src/commerce.ts
+!packages/domain/src/commerce.test.ts
 packages/contracts/src/*
 !packages/contracts/src/api.ts
 !packages/contracts/src/permissions.ts
@@ -28,6 +30,7 @@ packages/contracts/src/*
 !packages/contracts/src/identity.ts
 !packages/contracts/src/purchasing.ts
 !packages/contracts/src/role.ts
+!packages/contracts/src/commerce.ts
 deploy
 ops
 docs/*.docx
