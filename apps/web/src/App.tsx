@@ -23,6 +23,8 @@ import { StockPage } from './StockPage';
 import { SupplierCataloguePage } from './SupplierCataloguePage';
 import { SuppliersPage } from './SuppliersPage';
 import { TillPage } from './TillPage';
+import { WelcomePage } from './WelcomePage';
+import { permissionsOf } from './layout/nav';
 
 export function App() {
   const [user, setUser] = useState<SessionUser | null>(null);
@@ -70,7 +72,8 @@ export function App() {
   else if (section === 'codes') page = <DiscountCodesPage user={user} />;
   else if (section === 'shelves' && id) page = <ShelfPage key={id} shelfId={id} />;
   else if (section === 'shelves') page = <ShelvesPage key={query.get('location') ?? ''} user={user} initialLocation={query.get('location')} />;
-  else page = <DashboardPage />;
+  else if (permissionsOf(user).includes('dashboard.view')) page = <DashboardPage />;
+  else page = <WelcomePage user={user} />;
 
   return (
     <Layout user={user} section={section === 'batch' ? 'stock' : section} onSignOut={signOut}>

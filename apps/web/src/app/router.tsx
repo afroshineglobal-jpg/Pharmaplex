@@ -13,7 +13,9 @@ import { IMPORTS_PREVIEW } from '../features/imports-preview/data';
 import { ImportDetailPage } from '../features/imports-preview/import-detail-page';
 import { ImportsListPage } from '../features/imports-preview/imports-list-page';
 import { NewImportPage } from '../features/imports-preview/new-import-page';
+import { CataloguePage } from '../features/commerce/catalogue-page';
 import { CategoriesPage } from '../features/settings/categories-page';
+import { OnlineSellingPage } from '../features/settings/online-selling-page';
 import { CompanyPage } from '../features/settings/company-page';
 import { LocationsPage } from '../features/settings/locations-page';
 import { PaymentsPage } from '../features/settings/payments-page';
@@ -91,6 +93,12 @@ const categoriesRoute = createRoute({
   path: '/categories',
   component: CategoriesPage,
 });
+const onlineSellingRoute = createRoute({
+  getParentRoute: () => systemRoute,
+  path: '/online-selling',
+  component: OnlineSellingPage,
+});
+const catalogueRoute = createRoute({ getParentRoute: () => systemRoute, path: '/catalogue', component: CataloguePage });
 const usersRoute = createRoute({ getParentRoute: () => systemRoute, path: '/users', component: UsersPage });
 const rolesRoute = createRoute({ getParentRoute: () => systemRoute, path: '/roles', component: RolesPage });
 
@@ -127,6 +135,8 @@ const routeTree = rootRoute.addChildren([
     settingsRoute,
     locationsRoute,
     taxRoute,
+    onlineSellingRoute,
+    catalogueRoute,
     paymentsRoute,
     categoriesRoute,
     usersRoute,

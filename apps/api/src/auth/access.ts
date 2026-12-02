@@ -18,6 +18,9 @@ const ROLE_LABEL: Record<Role, string> = {
   STOREKEEPER: 'Storekeeper',
   CASHIER: 'Cashier',
   INVESTOR: 'Investor',
+  ACCOUNTANT: 'Accountant',
+  COMMERCIAL_MANAGER: 'Commercial manager',
+  COURIER: 'Courier',
 };
 export const roleLabel = (role: Role) => ROLE_LABEL[role];
 

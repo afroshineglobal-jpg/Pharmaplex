@@ -1,3 +1,4 @@
+import { needsHomeLocation } from '@pharmaplex/domain';
 import type { RoleDto, UserDto } from '@pharmaplex/contracts';
 import {
   Badge,
@@ -25,7 +26,7 @@ import { useCreateUser, useLocations, useRoles, useUpdateUser, useUsers } from '
 const refOf = (u: Pick<UserDto, 'role' | 'roleId'>) => u.roleId ?? `builtin:${u.role}`;
 const needsBranch = (roles: RoleDto[] | undefined, ref: string) => {
   const r = roles?.find((x) => x.id === ref);
-  return !!r && r.baseRole !== 'OWNER' && r.baseRole !== 'INVESTOR';
+  return !!r && needsHomeLocation(r.baseRole);
 };
 
 /** Settings → Users: add people, give each a role and a branch, switch accounts off. */

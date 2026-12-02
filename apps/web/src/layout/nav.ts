@@ -2,6 +2,7 @@ import { defaultPermissions, type Permission } from '@pharmaplex/contracts';
 import {
   Activity,
   Boxes,
+  Globe,
   LayoutDashboard,
   type LucideIcon,
   Receipt,
@@ -51,6 +52,12 @@ export const NAV: NavGroup[] = [
         },
       ]
     : []),
+  {
+    label: 'Online selling',
+    items: [
+      { label: 'Online catalogue', icon: Globe, to: '/system/catalogue', permission: 'commerce.catalogue.manage' },
+    ],
+  },
   {
     label: 'Settings',
     items: [

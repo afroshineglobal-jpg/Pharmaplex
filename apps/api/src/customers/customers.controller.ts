@@ -1,3 +1,4 @@
+import { joinName } from '@pharmaplex/domain';
 import { Body, ConflictException, Controller, Get, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Put, Query } from '@nestjs/common';
 import {
   adjustPointsSchema, createCustomerSchema, loyaltySettingsSchema, updateCustomerSchema,
@@ -63,7 +64,15 @@ export class CustomersController {
       const existing = await tx.customer.findUnique({ where: { tenantId_phone: { tenantId: auth.tenantId, phone } } });
       if (existing) throw new ConflictException(`${existing.fullName} already has this phone number`);
       const c = await tx.customer.create({
-        data: { tenantId: auth.tenantId, phone, fullName: body.fullName, email: body.email || null, firstLocationId: auth.locationId },
+        data: {
+          tenantId: auth.tenantId,
+          phone,
+          // First and last name win; the database keeps full_name in step either way.
+          fullName: body.firstName ? joinName(body.firstName, body.lastName ?? '') : body.fullName!,
+          ...(body.firstName ? { firstName: body.firstName, lastName: body.lastName ?? '' } : {}),
+          email: body.email || null,
+          firstLocationId: auth.locationId,
+        },
       });
       return customerDto(c);
     });
@@ -76,7 +85,11 @@ export class CustomersController {
       if (!(await tx.customer.findUnique({ where: { id } }))) throw new NotFoundException('Customer not found');
       const c = await tx.customer.update({
         where: { id },
-        data: { ...(body.fullName ? { fullName: body.fullName } : {}), ...(body.email !== undefined ? { email: body.email || null } : {}) },
+        data: {
+          ...(body.fullName && !body.firstName ? { fullName: body.fullName } : {}),
+          ...(body.firstName ? { firstName: body.firstName, lastName: body.lastName ?? '' } : {}),
+          ...(body.email !== undefined ? { email: body.email || null } : {}),
+        },
       });
       return customerDto(c, (await customerStats(tx, [id])).get(id));
     });

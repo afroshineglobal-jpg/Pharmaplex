@@ -10,7 +10,7 @@ generator client {
 datasource db {
   provider = "postgresql"
   // One Postgres schema per bounded context (approved database architecture).
-  schemas  = ["public", "integration"]
+  schemas  = ["public", "integration", "party", "inventory", "pricing"]
 }
 
 enum Role {
@@ -20,6 +20,12 @@ enum Role {
   CASHIER
   /// Read-only seat for investors and board members
   INVESTOR
+  /// Credit, invoices and payments (ACR-07)
+  ACCOUNTANT
+  /// Wholesale accounts; approves every wholesale order (ACR-07)
+  COMMERCIAL_MANAGER
+  /// Delivers orders: own staff or a third-party courier (ACR-07)
+  COURIER
 
   @@schema("public")
 }
@@ -99,24 +105,29 @@ enum PurchaseOrderStatus {
 /// A customer organisation: a pharmacy chain, and later a distributor.
 /// Not protected by RLS: it only holds public identity used at sign-in.
 model Tenant {
-  id        String   @id @default(uuid(7)) @db.Uuid
-  slug      String   @unique
-  name      String
-  country   String   @default("NG") @db.Char(2)
+  id                     String   @id @default(uuid(7)) @db.Uuid
+  slug                   String   @unique
+  name                   String
+  country                String   @default("NG") @db.Char(2)
   /// ISO 4217 code; every amount of the tenant is in its minor units (cents, kobo). Set in Settings.
-  currency  String   @default("USD") @db.Char(3)
+  currency               String   @default("USD") @db.Char(3)
   /// Tax added to taxable products, and its name on receipts (ADR 0012)
-  taxName        String  @default("VAT") @map("tax_name")
-  taxRateBps     Int     @default(750) @map("tax_rate_bps")
-  taxNumber      String? @map("tax_number")
-  phone          String?
-  email          String?
-  address        String?
-  receiptHeader  String? @map("receipt_header")
-  receiptFooter  String? @map("receipt_footer")
+  taxName                String   @default("VAT") @map("tax_name")
+  taxRateBps             Int      @default(750) @map("tax_rate_bps")
+  taxNumber              String?  @map("tax_number")
+  phone                  String?
+  email                  String?
+  address                String?
+  receiptHeader          String?  @map("receipt_header")
+  receiptFooter          String?  @map("receipt_footer")
   /// [{ method, label, enabled }]: the tenders the till offers
-  paymentMethods Json    @default("[{\"method\":\"CASH\",\"label\":\"Cash\",\"enabled\":true},{\"method\":\"TRANSFER\",\"label\":\"Bank transfer\",\"enabled\":true},{\"method\":\"CARD\",\"label\":\"Card\",\"enabled\":true},{\"method\":\"MOBILE_MONEY\",\"label\":\"Mobile money\",\"enabled\":false},{\"method\":\"INSURANCE\",\"label\":\"Insurance\",\"enabled\":false}]") @map("payment_methods")
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  paymentMethods         Json     @default("[{\"method\":\"CASH\",\"label\":\"Cash\",\"enabled\":true},{\"method\":\"TRANSFER\",\"label\":\"Bank transfer\",\"enabled\":true},{\"method\":\"CARD\",\"label\":\"Card\",\"enabled\":true},{\"method\":\"MOBILE_MONEY\",\"label\":\"Mobile money\",\"enabled\":false},{\"method\":\"INSURANCE\",\"label\":\"Insurance\",\"enabled\":false}]") @map("payment_methods")
+  /// Prescription check for online retail and wholesale orders (ACR-07; the till is unchanged)
+  onlineRxMode           RxMode   @default(STRICT) @map("online_rx_mode")
+  wholesaleRxMode        RxMode   @default(STRICT) @map("wholesale_rx_mode")
+  /// How long an unpaid basket holds stock
+  reservationHoldMinutes Int      @default(15) @map("reservation_hold_minutes")
+  createdAt              DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   locations          Location[]
   users              User[]
@@ -144,6 +155,13 @@ model Tenant {
   discountUses       DiscountRedemption[]
   idempotencyKeys    IdempotencyKey[]
   customRoles        CustomRole[]
+  addresses          Address[]
+  channelIdentities  ChannelIdentity[]
+  otpChallenges      OtpChallenge[]
+  reservations       StockReservation[]
+  reservationLines   ReservationLine[]
+  priceLists         PriceList[]
+  priceEntries       PriceEntry[]
   supplierPrices     SupplierPrice[]
   productCategories  ProductCategory[]
 
@@ -153,19 +171,19 @@ model Tenant {
 
 /// A warehouse or a branch of a tenant.
 model Location {
-  id        String       @id @default(uuid(7)) @db.Uuid
-  tenantId  String       @map("tenant_id") @db.Uuid
-  name      String
-  kind      LocationKind
-  city      String
-  address   String?
+  id           String       @id @default(uuid(7)) @db.Uuid
+  tenantId     String       @map("tenant_id") @db.Uuid
+  name         String
+  kind         LocationKind
+  city         String
+  address      String?
   phone        String?
   openingHours String?      @map("opening_hours")
   /// For an outlet: the warehouse that restocks it
   suppliedById String?      @map("supplied_by_id") @db.Uuid
   /// Closed locations keep their history but leave every picker
   active       Boolean      @default(true)
-  createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
 
   tenant         Tenant             @relation(fields: [tenantId], references: [id])
   suppliedBy     Location?          @relation("LocationSupply", fields: [suppliedById], references: [id])
@@ -180,6 +198,7 @@ model Location {
   shelves        Shelf[]
   placements     ProductPlacement[]
   customers      Customer[]
+  reservations   StockReservation[]
   prescriptions  Prescription[]
 
   @@unique([tenantId, name])
@@ -262,32 +281,39 @@ model CustomRole {
 /// A sellable product. Stock is counted in base units (tablet, ml, sachet);
 /// packSize says how many base units are in one pack.
 model Product {
-  id               String   @id @default(uuid(7)) @db.Uuid
-  tenantId         String   @map("tenant_id") @db.Uuid
+  id               String       @id @default(uuid(7)) @db.Uuid
+  tenantId         String       @map("tenant_id") @db.Uuid
   sku              String
   name             String
-  genericName      String   @map("generic_name")
+  genericName      String       @map("generic_name")
   strength         String?
-  dosageForm       String   @map("dosage_form")
+  dosageForm       String       @map("dosage_form")
   category         String
   manufacturer     String?
-  nafdacNumber     String?  @map("nafdac_number")
+  nafdacNumber     String?      @map("nafdac_number")
   barcode          String?
-  unitName         String   @map("unit_name")
-  packSize         Int      @map("pack_size")
+  unitName         String       @map("unit_name")
+  packSize         Int          @map("pack_size")
   /// Selling price of one pack, in kobo
-  packPriceKobo    BigInt   @map("pack_price_kobo")
+  packPriceKobo    BigInt       @map("pack_price_kobo")
   /// Cost of one pack from the usual supplier, in kobo
-  packCostKobo     BigInt   @map("pack_cost_kobo")
-  sellLooseUnits   Boolean  @default(false) @map("sell_loose_units")
-  vatExempt        Boolean  @default(true) @map("vat_exempt")
-  prescriptionOnly Boolean  @default(false) @map("prescription_only")
+  packCostKobo     BigInt       @map("pack_cost_kobo")
+  sellLooseUnits   Boolean      @default(false) @map("sell_loose_units")
+  vatExempt        Boolean      @default(true) @map("vat_exempt")
+  /// Kept in step with drugClass by a trigger: anything but OTC needs a prescription
+  prescriptionOnly Boolean      @default(false) @map("prescription_only")
+  /// Which channels may sell it (ACR-07)
+  salesChannel     SalesChannel @default(BOTH) @map("sales_channel")
+  /// Listed on the online shop / to wholesale buyers
+  visibleOnline    Boolean      @default(false) @map("visible_online")
+  visibleWholesale Boolean      @default(false) @map("visible_wholesale")
+  drugClass        DrugClass    @default(OTC) @map("drug_class")
   /// General characteristics: what it is, how it is taken, notable cautions
   description      String?
   /// Major uses
   uses             String?
-  active           Boolean  @default(true)
-  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  active           Boolean      @default(true)
+  createdAt        DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
 
   /// Below this many base units at a location, the product counts as low stock
   reorderLevel        Int     @default(0) @map("reorder_level")
@@ -302,6 +328,8 @@ model Product {
   orderLines        PurchaseOrderLine[]
   receiptLines      GoodsReceiptLine[]
   saleLines         SaleLine[]
+  reservationLines  ReservationLine[]
+  priceEntries      PriceEntry[]
   placements        ProductPlacement[]
   supplierPrices    SupplierPrice[]
 
@@ -716,7 +744,10 @@ model Customer {
   tenantId        String   @map("tenant_id") @db.Uuid
   /// International format: +2348031234567
   phone           String
+  /// Kept in step with firstName and lastName by a trigger
   fullName        String   @map("full_name")
+  firstName       String   @default("") @map("first_name")
+  lastName        String   @default("") @map("last_name")
   email           String?
   /// Branch where they first bought
   firstLocationId String?  @map("first_location_id") @db.Uuid
@@ -728,6 +759,7 @@ model Customer {
   loyaltyEntries LoyaltyEntry[]
   prescriptions  Prescription[]
   discountUses   DiscountRedemption[]
+  identities     ChannelIdentity[]
 
   @@unique([tenantId, phone])
   @@index([tenantId, fullName])
@@ -937,4 +969,250 @@ model IdempotencyKey {
   @@index([expiresAt], map: "idempotency_keys_expiry_idx")
   @@map("idempotency_keys")
   @@schema("integration")
+}
+
+// ---------------------------------------------------------------------------
+// P5 Commerce foundations (ACR-07, ADR 0013)
+
+enum SalesChannel {
+  RETAIL
+  WHOLESALE
+  BOTH
+  INTERNAL_ONLY
+
+  @@schema("public")
+}
+
+enum DrugClass {
+  OTC
+  /// Prescription-only medicine
+  POM
+  CONTROLLED
+  NARCOTIC
+  PSYCHOTROPIC
+
+  @@schema("public")
+}
+
+enum RxMode {
+  /// Approved prescription before dispatch
+  STRICT
+  /// Ships; the pharmacist reviews the prescription after
+  SEMI_STRICT
+  /// May ship without one, with a written reason (never for controlled drugs)
+  BYPASS_ALLOWED
+
+  @@schema("public")
+}
+
+enum AddressOwner {
+  CUSTOMER
+  BUSINESS_ACCOUNT
+  SUPPLIER
+
+  @@map("address_owner")
+  @@schema("party")
+}
+
+enum AddressPurpose {
+  HOME
+  OFFICE
+  BRANCH
+  WAREHOUSE
+  TEMPORARY
+
+  @@map("address_purpose")
+  @@schema("party")
+}
+
+enum IdentityKind {
+  PHONE_OTP
+  EMAIL_PASSWORD
+
+  @@map("identity_kind")
+  @@schema("party")
+}
+
+enum OtpPurpose {
+  SIGN_UP
+  SIGN_IN
+  CHECKOUT
+  ORDER_PICKUP
+
+  @@map("otp_purpose")
+  @@schema("party")
+}
+
+/// A delivery or business address of a customer, business account or supplier.
+model Address {
+  id           String         @id @default(uuid(7)) @db.Uuid
+  tenantId     String         @map("tenant_id") @db.Uuid
+  ownerType    AddressOwner   @map("owner_type")
+  ownerId      String         @map("owner_id") @db.Uuid
+  purpose      AddressPurpose
+  label        String?
+  line1        String
+  line2        String?
+  area         String?
+  lga          String?
+  state        String
+  landmark     String?
+  geoLat       Decimal?       @map("geo_lat") @db.Decimal(9, 6)
+  geoLng       Decimal?       @map("geo_lng") @db.Decimal(9, 6)
+  contactName  String?        @map("contact_name")
+  contactPhone String?        @map("contact_phone")
+  isDefault    Boolean        @default(false) @map("is_default")
+  validUntil   DateTime?      @map("valid_until") @db.Date
+  active       Boolean        @default(true)
+  createdAt    DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId, ownerType, ownerId], map: "addresses_owner_idx")
+  @@map("addresses")
+  @@schema("party")
+}
+
+/// How a customer signs in to the shop: phone and one-time code, or email and password.
+model ChannelIdentity {
+  id             String       @id @default(uuid(7)) @db.Uuid
+  tenantId       String       @map("tenant_id") @db.Uuid
+  customerId     String       @map("customer_id") @db.Uuid
+  kind           IdentityKind
+  login          String
+  passwordHash   String?      @map("password_hash")
+  verifiedAt     DateTime?    @map("verified_at") @db.Timestamptz(3)
+  failedAttempts Int          @default(0) @map("failed_attempts")
+  lockedUntil    DateTime?    @map("locked_until") @db.Timestamptz(3)
+  lastSignInAt   DateTime?    @map("last_sign_in_at") @db.Timestamptz(3)
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id])
+  customer Customer @relation(fields: [customerId], references: [id])
+
+  @@unique([tenantId, kind, login])
+  @@map("channel_identities")
+  @@schema("party")
+}
+
+/// A one-time code sent by SMS. Only its HMAC is kept.
+model OtpChallenge {
+  id           String     @id @default(uuid(7)) @db.Uuid
+  tenantId     String     @map("tenant_id") @db.Uuid
+  phone        String
+  purpose      OtpPurpose
+  codeHash     String     @map("code_hash")
+  expiresAt    DateTime   @map("expires_at") @db.Timestamptz(3)
+  attemptsLeft Int        @default(5) @map("attempts_left") @db.SmallInt
+  consumedAt   DateTime?  @map("consumed_at") @db.Timestamptz(3)
+  requestedIp  String?    @map("requested_ip") @db.Inet
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId, phone, createdAt(sort: Desc)], map: "otp_challenges_phone_idx")
+  @@map("otp_challenges")
+  @@schema("party")
+}
+
+enum ReservationState {
+  HELD
+  FIRM
+  CONSUMED
+  RELEASED
+  EXPIRED
+
+  @@map("reservation_state")
+  @@schema("inventory")
+}
+
+enum ReleaseReason {
+  CANCELLED
+  GATE_FAILED
+  PAYMENT_TIMEOUT
+  RECALL
+  REALLOCATED
+  EXPIRED
+
+  @@map("release_reason")
+  @@schema("inventory")
+}
+
+/// Stock set aside at one location for a basket, an order or by hand.
+model StockReservation {
+  id             String           @id @default(uuid(7)) @db.Uuid
+  tenantId       String           @map("tenant_id") @db.Uuid
+  locationId     String           @map("location_id") @db.Uuid
+  sourceType     String           @map("source_type")
+  sourceRef      String           @map("source_ref")
+  state          ReservationState @default(HELD)
+  expiresAt      DateTime?        @map("expires_at") @db.Timestamptz(3)
+  releasedReason ReleaseReason?   @map("released_reason")
+  note           String?
+  createdBy      String?          @map("created_by") @db.Uuid
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  firmedAt       DateTime?        @map("firmed_at") @db.Timestamptz(3)
+  closedAt       DateTime?        @map("closed_at") @db.Timestamptz(3)
+
+  tenant   Tenant            @relation(fields: [tenantId], references: [id])
+  location Location          @relation(fields: [locationId], references: [id])
+  lines    ReservationLine[]
+
+  @@index([tenantId, sourceType, sourceRef], map: "stock_reservations_source_idx")
+  @@map("stock_reservations")
+  @@schema("inventory")
+}
+
+model ReservationLine {
+  id            String @id @default(uuid(7)) @db.Uuid
+  tenantId      String @map("tenant_id") @db.Uuid
+  reservationId String @map("reservation_id") @db.Uuid
+  productId     String @map("product_id") @db.Uuid
+  /// Base units
+  quantity      Int
+
+  tenant      Tenant           @relation(fields: [tenantId], references: [id])
+  reservation StockReservation @relation(fields: [reservationId], references: [id])
+  product     Product          @relation(fields: [productId], references: [id])
+
+  @@unique([reservationId, productId])
+  @@index([tenantId, productId], map: "reservation_lines_product_idx")
+  @@map("reservation_lines")
+  @@schema("inventory")
+}
+
+/// A channel's base price list. A product with no entry sells at its pack price.
+model PriceList {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  tenantId  String   @map("tenant_id") @db.Uuid
+  channel   String
+  name      String
+  isBase    Boolean  @default(true) @map("is_base")
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant  Tenant       @relation(fields: [tenantId], references: [id])
+  entries PriceEntry[]
+
+  @@map("price_lists")
+  @@schema("pricing")
+}
+
+model PriceEntry {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  tenantId      String   @map("tenant_id") @db.Uuid
+  priceListId   String   @map("price_list_id") @db.Uuid
+  productId     String   @map("product_id") @db.Uuid
+  packPriceKobo BigInt   @map("pack_price_kobo")
+  minPacks      Int      @default(1) @map("min_packs")
+  updatedAt     DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant    Tenant    @relation(fields: [tenantId], references: [id])
+  priceList PriceList @relation(fields: [priceListId], references: [id])
+  product   Product   @relation(fields: [productId], references: [id])
+
+  @@unique([priceListId, productId])
+  @@map("price_entries")
+  @@schema("pricing")
 }

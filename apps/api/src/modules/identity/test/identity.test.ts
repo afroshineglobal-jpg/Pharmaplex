@@ -75,6 +75,9 @@ describe('functions in the session', () => {
       'Storekeeper',
       'Cashier',
       'Investor',
+      'Accountant',
+      'Commercial manager',
+      'Courier',
     ]);
   });
 });

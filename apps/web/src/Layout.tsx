@@ -5,6 +5,9 @@ import { permissionsOf } from './layout/nav';
 
 const ROLE_LABEL: Record<SessionUser['role'], string> = {
   OWNER: 'Owner', PHARMACIST: 'Pharmacist', STOREKEEPER: 'Storekeeper', CASHIER: 'Cashier', INVESTOR: 'Investor',
+  ACCOUNTANT: 'Accountant',
+  COMMERCIAL_MANAGER: 'Commercial manager',
+  COURIER: 'Courier',
 };
 
 /** The menu: [path, label, function needed]. Only items the user's role holds are shown (ADR 0010). */
@@ -22,6 +25,7 @@ const NAV: (readonly [string, string, Permission])[] = [
   /** The imports preview, staging build only (features/imports-preview). */
   ...(import.meta.env.VITE_ADMIN_PREVIEW === 'true' ? [['system/imports', 'Imports (preview)', 'imports.manage'] as const] : []),
   ['investor', 'Investor overview', 'investor.view'],
+  ['system/catalogue', 'Online catalogue', 'commerce.catalogue.manage'],
   /** New admin screens (src/app, src/features) live under #/system. */
   ['system/settings', 'Settings', 'settings.manage'],
   ['system/users', 'Users and roles', 'users.manage'],

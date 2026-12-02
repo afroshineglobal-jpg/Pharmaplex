@@ -12,7 +12,15 @@ import type { roleSchema } from './role.js';
 
 export type RoleCode = z.infer<typeof roleSchema>;
 
-const ALL_STAFF = ['OWNER', 'PHARMACIST', 'STOREKEEPER', 'CASHIER', 'INVESTOR'] as const;
+const ALL_STAFF = [
+  'OWNER',
+  'PHARMACIST',
+  'STOREKEEPER',
+  'CASHIER',
+  'INVESTOR',
+  'ACCOUNTANT',
+  'COMMERCIAL_MANAGER',
+] as const;
 const SERVES_CUSTOMERS = ['OWNER', 'PHARMACIST', 'CASHIER'] as const;
 const KEEPS_STOCK = ['OWNER', 'PHARMACIST', 'STOREKEEPER'] as const;
 
@@ -26,13 +34,29 @@ export const PERMISSIONS = {
   'loyalty.manage': ['OWNER'],
   'discounts.view': ['OWNER', 'PHARMACIST'],
   'discounts.manage': ['OWNER'],
-  'stock.view': ALL_STAFF,
+  'stock.view': ['OWNER', 'PHARMACIST', 'STOREKEEPER', 'CASHIER', 'INVESTOR', 'COMMERCIAL_MANAGER'],
   'stock.manage': KEEPS_STOCK,
-  'purchasing.view': ['OWNER', 'PHARMACIST', 'STOREKEEPER', 'CASHIER'],
+  'purchasing.view': ['OWNER', 'PHARMACIST', 'STOREKEEPER', 'CASHIER', 'ACCOUNTANT'],
   'purchasing.manage': KEEPS_STOCK,
   'suppliers.manage': ['OWNER', 'PHARMACIST'],
   'imports.manage': KEEPS_STOCK,
   'investor.view': ['OWNER', 'INVESTOR'],
+  // Commerce (ACR-07). Functions for P6-P8 are defined now so roles can be set up ahead.
+  /** Product visibility per channel, drug class, base price lists */
+  'commerce.catalogue.manage': ['OWNER', 'COMMERCIAL_MANAGER'],
+  'reservations.view': ['OWNER', 'PHARMACIST', 'STOREKEEPER', 'COMMERCIAL_MANAGER'],
+  'reservations.manage': ['OWNER', 'STOREKEEPER', 'COMMERCIAL_MANAGER'],
+  /** Review prescriptions on online orders */
+  'rx.review': ['OWNER', 'PHARMACIST'],
+  'online.orders.manage': ['OWNER', 'PHARMACIST', 'STOREKEEPER'],
+  'wholesale.accounts.manage': ['OWNER', 'COMMERCIAL_MANAGER'],
+  /** Every wholesale order is approved by the commercial manager */
+  'wholesale.orders.approve': ['OWNER', 'COMMERCIAL_MANAGER'],
+  'credit.manage': ['OWNER', 'ACCOUNTANT'],
+  'payments.reconcile': ['OWNER', 'ACCOUNTANT'],
+  'deliveries.manage': ['OWNER', 'STOREKEEPER', 'COMMERCIAL_MANAGER'],
+  /** A courier's own deliveries: pick up, deliver, proof, cash on delivery */
+  'deliveries.run': ['COURIER'],
   'settings.manage': ['OWNER'],
   'users.manage': ['OWNER'],
   'demo.reset': ['OWNER'],
@@ -93,7 +117,62 @@ export const FUNCTION_INFO: Record<Permission, FunctionInfo> = {
     description: 'Suppliers, price catalogues, ratings',
   },
   'imports.manage': { group: 'Purchasing', label: 'Imports', description: 'Import orders from foreign suppliers' },
-  'settings.manage': { group: 'Administration', label: 'Settings', description: 'Company name and currency' },
+  'commerce.catalogue.manage': {
+    group: 'Online selling',
+    label: 'Online catalogue',
+    description: 'What is listed online and to wholesale buyers, drug class, base prices',
+  },
+  'reservations.view': {
+    group: 'Online selling',
+    label: 'See reservations',
+    description: 'Stock held for baskets and orders',
+  },
+  'reservations.manage': {
+    group: 'Online selling',
+    label: 'Manage reservations',
+    description: 'Hold and release stock by hand',
+  },
+  'rx.review': {
+    group: 'Online selling',
+    label: 'Review prescriptions',
+    description: 'Approve or reject prescriptions on online orders',
+  },
+  'online.orders.manage': {
+    group: 'Online selling',
+    label: 'Online orders',
+    description: 'Pick, pack and hand over online orders',
+  },
+  'wholesale.accounts.manage': {
+    group: 'Wholesale',
+    label: 'Wholesale accounts',
+    description: 'Approve business buyers, their prices and payment terms',
+  },
+  'wholesale.orders.approve': {
+    group: 'Wholesale',
+    label: 'Approve wholesale orders',
+    description: 'Every wholesale order',
+  },
+  'credit.manage': {
+    group: 'Finance',
+    label: 'Credit and invoices',
+    description: 'Credit limits, holds, invoices, ageing',
+  },
+  'payments.reconcile': { group: 'Finance', label: 'Payments', description: 'Match payments to invoices' },
+  'deliveries.manage': {
+    group: 'Delivery',
+    label: 'Manage deliveries',
+    description: 'Assign couriers, zones and rates',
+  },
+  'deliveries.run': {
+    group: 'Delivery',
+    label: 'Courier',
+    description: 'Own deliveries, proof of delivery, cash collected',
+  },
+  'settings.manage': {
+    group: 'Administration',
+    label: 'Settings',
+    description: 'Company, tax, payments, online selling',
+  },
   'users.manage': { group: 'Administration', label: 'Users and roles', description: 'Add users and define roles' },
   'demo.reset': { group: 'Administration', label: 'Reset the demo', description: 'Load the demo data again' },
   'diagnostics.ping.create': {
@@ -109,7 +188,7 @@ export const FUNCTION_INFO: Record<Permission, FunctionInfo> = {
 };
 
 /** Bump when the map changes, so issued tokens are refreshed (P1). */
-export const PERMISSION_MAP_VERSION = 2;
+export const PERMISSION_MAP_VERSION = 3;
 
 /** The default functions of a built-in role. The owner always holds every function. */
 export function defaultPermissions(role: string | null | undefined): Permission[] {

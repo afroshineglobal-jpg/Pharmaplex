@@ -21,16 +21,52 @@ const COST_PERCENT: Record<string, number> = {
 
 const INVESTOR = { email: 'investor', fullName: 'William Turner', role: 'INVESTOR' as const, locationId: null };
 const LEKKI_PHARMACIST = { email: 'pharmacist.lekki', fullName: 'Charlotte Hughes', role: 'PHARMACIST' as const };
+// ACR-07 roles. They are not tied to one branch.
+const ACCOUNTANT = { email: 'accountant', fullName: 'Olivia Morgan', role: 'ACCOUNTANT' as const, locationId: null };
+const COMMERCIAL = { email: 'commercial', fullName: 'James Mitchell', role: 'COMMERCIAL_MANAGER' as const, locationId: null };
+const COURIER = { email: 'courier', fullName: 'Samuel Green', role: 'COURIER' as const, locationId: null };
 
-/** Demos made before the investor seat and the Lekki pharmacist existed get them on the next start. */
+/** Demos made before a seat existed get it on the next start, and the online catalogue (ACR-07). */
 async function ensureDemoInvestor(prisma: PrismaService, tenantId: string, password: string) {
   await prisma.withTenant(tenantId, async (tx) => {
     const lekki = await tx.location.findFirst({ where: { name: { startsWith: 'Lekki' } } });
-    for (const u of [INVESTOR, { ...LEKKI_PHARMACIST, locationId: lekki?.id ?? null }]) {
+    for (const u of [
+      INVESTOR,
+      { ...LEKKI_PHARMACIST, locationId: lekki?.id ?? null },
+      ACCOUNTANT,
+      COMMERCIAL,
+      COURIER,
+    ]) {
       const email = `${u.email}@${DEMO_EMAIL_DOMAIN}`;
       if (await tx.user.findUnique({ where: { tenantId_email: { tenantId, email } } })) continue;
       await tx.user.create({ data: { ...u, tenantId, email, passwordHash: await argon2.hash(password) } });
     }
+  });
+  await seedCommerceDemo(prisma, tenantId);
+}
+
+/**
+ * The demo's online catalogue: everything listed online and to wholesale
+ * buyers, two controlled lines, and a wholesale base price list at 85% of the
+ * pack price, five packs minimum. Skipped once a wholesale list exists.
+ */
+async function seedCommerceDemo(prisma: PrismaService, tenantId: string) {
+  await prisma.withTenant(tenantId, async (tx) => {
+    if (await tx.priceList.findFirst({ where: { channel: 'WHOLESALE', isBase: true } })) return;
+    await tx.product.updateMany({ data: { visibleOnline: true, visibleWholesale: true } });
+    await tx.product.updateMany({ where: { genericName: 'Tramadol' }, data: { drugClass: 'CONTROLLED' } });
+    await tx.product.updateMany({ where: { genericName: 'Diazepam' }, data: { drugClass: 'PSYCHOTROPIC' } });
+    const list = await tx.priceList.create({ data: { tenantId, channel: 'WHOLESALE', name: 'Wholesale prices' } });
+    const products = await tx.product.findMany({ select: { id: true, packPriceKobo: true } });
+    await tx.priceEntry.createMany({
+      data: products.map((p) => ({
+        tenantId,
+        priceListId: list.id,
+        productId: p.id,
+        packPriceKobo: (p.packPriceKobo * 85n) / 100n || 1n,
+        minPacks: 5,
+      })),
+    });
   });
 }
 
@@ -72,6 +108,9 @@ export async function seedDemo(prisma: PrismaService, password: string): Promise
       { email: 'cashier.lekki', fullName: 'Hannah Wright', role: 'CASHIER' as const, locationId: lekki.id },
       { ...LEKKI_PHARMACIST, locationId: lekki.id },
       INVESTOR,
+      ACCOUNTANT,
+      COMMERCIAL,
+      COURIER,
     ];
     await tx.user.createMany({
       data: users.map((u) => ({ ...t, ...u, email: `${u.email}@${DEMO_EMAIL_DOMAIN}`, passwordHash })),
@@ -103,5 +142,6 @@ export async function seedDemo(prisma: PrismaService, password: string): Promise
       data: [...new Set(DEMO_PRODUCTS.map((p) => p[4]))].map((name) => ({ ...t, name })),
     });
   });
+  await seedCommerceDemo(prisma, tenant.id);
   return 'created';
 }

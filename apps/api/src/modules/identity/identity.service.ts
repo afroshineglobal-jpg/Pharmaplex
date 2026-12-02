@@ -11,7 +11,7 @@ import {
   type UserDto,
 } from '@pharmaplex/contracts';
 import type { Role } from '@pharmaplex/domain';
-import { ROLES } from '@pharmaplex/domain';
+import { needsHomeLocation, ROLES } from '@pharmaplex/domain';
 import { RequestContext } from '@pharmaplex/platform';
 import * as argon2 from 'argon2';
 import { AccessService, permissionsFor, roleLabel } from '../../auth/access';
@@ -19,8 +19,8 @@ import { TenantDb } from '../../platform/db/tenant-db';
 import { AppError } from '../../platform/http/app-error';
 
 const BUILTIN = 'builtin:';
-/** Roles that work at one branch and need a home location. */
-const NEEDS_LOCATION = (role: Role) => role !== 'OWNER' && role !== 'INVESTOR';
+/** Roles that work at one branch and need a home location (the rest see every branch). */
+const NEEDS_LOCATION = (role: Role) => needsHomeLocation(role);
 
 /**
  * Settings, users and roles (ADR 0010). Every change clears the access cache,
