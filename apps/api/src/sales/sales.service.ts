@@ -1,3 +1,4 @@
+import { PAYMENT_METHODS } from '@pharmaplex/contracts';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import type { CreateSaleRequest, PaymentMethod, SaleDto, SaleSummaryDto, SalesReportDto } from '@pharmaplex/contracts';
 import {
@@ -122,6 +123,15 @@ export class SalesService {
       // Codes and prescriptions are judged on the day the sale happened, which for an offline sale may be before today.
       const saleDay = lagosToday(soldAt) > today ? today : lagosToday(soldAt);
       const rules = await loyaltyRules(tx);
+      // The company's tax rate and tenders (Settings, ADR 0012).
+      const company = await tx.tenant.findUniqueOrThrow({ where: { id: auth.tenantId } });
+      const taxBps = company.taxRateBps;
+      const enabled = new Set(
+        (company.paymentMethods as { method: string; enabled: boolean }[]).filter((m) => m.enabled).map((m) => m.method),
+      );
+      // A sale made offline is kept even if a tender was switched off since: the money was taken.
+      const switchedOff = input.payments.find((p) => !enabled.has(p.method));
+      if (switchedOff && !input.offline) throw new BadRequestException(`${switchedOff.method} payments are switched off in Settings`);
 
       const customer = input.customer ? await findOrCreateCustomer(tx, auth.tenantId, input.customer, location.id) : null;
       if (customer && input.redeemPoints) {
@@ -133,7 +143,7 @@ export class SalesService {
       const priced = input.lines.map((l) => {
         const p = byId.get(l.productId)!;
         try {
-          return { line: l, product: p, price: priceLine({ quantity: l.quantity, ...p }) };
+          return { line: l, product: p, price: priceLine({ quantity: l.quantity, ...p, taxBps }) };
         } catch (err) {
           if (err instanceof LooseUnitsNotAllowedError) throw new BadRequestException(`${p.name}: ${err.message}`);
           throw err;
@@ -180,7 +190,7 @@ export class SalesService {
       try {
         basket = priceBasket(
           priced.map((x, i) => ({ amountKobo: x.price.amountKobo, vatExempt: x.product.vatExempt, eligible: eligible[i]!, codeApplies: codeApplies[i]! })),
-          { codeKobo, pointsKobo },
+          { codeKobo, pointsKobo, taxBps },
         );
       } catch (err) {
         if (err instanceof DiscountCodeError) throw new BadRequestException(err.message);
@@ -385,7 +395,7 @@ export class SalesService {
         totals: { salesKobo: totalSales.toString(), costKobo: totalCost.toString(), count, averageBasketKobo: count ? (totalSales / BigInt(count)).toString() : '0' },
         previous: { salesKobo: (prev?.v ?? 0n).toString(), count: Number(prev?.n ?? 0) },
         topProducts: top.map((t) => ({ productId: t.product_id, name: t.name, salesKobo: t.v.toString(), quantity: Number(t.q), unitName: t.unit_name, packSize: t.pack_size })),
-        paymentMix: (['CASH', 'TRANSFER', 'CARD'] as const).map((m) => ({ method: m, amountKobo: (mix.find((x) => x.method === m)?.v ?? 0n).toString() })),
+        paymentMix: PAYMENT_METHODS.map((m) => ({ method: m, amountKobo: (mix.find((x) => x.method === m)?.v ?? 0n).toString() })),
         byLocation: byLocation
           .map((r) => ({ locationId: r.location_id, name: locName.get(r.location_id) ?? 'Other', salesKobo: r.v.toString(), costKobo: r.c.toString(), count: Number(r.n) }))
           .sort((a, b) => a.name.localeCompare(b.name)),

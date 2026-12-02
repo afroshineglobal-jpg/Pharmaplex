@@ -11,6 +11,44 @@ export function setCurrency(code: string | null | undefined) {
 
 export const currentCurrency = () => currency;
 
+const DEFAULT_METHOD_LABEL: Record<string, string> = {
+  CASH: 'Cash',
+  TRANSFER: 'Bank transfer',
+  CARD: 'Card',
+  MOBILE_MONEY: 'Mobile money',
+  INSURANCE: 'Insurance',
+};
+
+interface CompanyInfo {
+  currency?: string;
+  taxName?: string;
+  taxRateBps?: number;
+  paymentMethods?: { method: string; label: string }[];
+}
+
+let tax = { name: 'VAT', bps: 750 };
+let methods: { method: string; label: string }[] = ['CASH', 'TRANSFER', 'CARD'].map((m) => ({ method: m, label: DEFAULT_METHOD_LABEL[m]! }));
+
+/** Called when the session loads: currency, tax and the till's tenders from Settings (ADR 0012). */
+export function setCompany(t: CompanyInfo | null | undefined) {
+  if (!t) return;
+  setCurrency(t.currency);
+  if (t.taxName !== undefined && t.taxRateBps !== undefined) tax = { name: t.taxName, bps: t.taxRateBps };
+  if (t.paymentMethods?.length) methods = t.paymentMethods;
+}
+
+/** The company's tax rate in basis points (750 = 7.5%). */
+export const taxBps = () => tax.bps;
+/** The tax's name: "VAT", "Sales tax". */
+export const taxName = () => tax.name;
+/** "VAT 7.5%" for receipts and totals. */
+export const taxLabel = () => `${tax.name} ${+(tax.bps / 100).toFixed(2)}%`;
+/** The tenders the till offers, in order. */
+export const paymentMethods = () => methods;
+/** The company's name for a tender, or the standard one for a tender since switched off. */
+export const methodLabel = (method: string) =>
+  methods.find((m) => m.method === method)?.label ?? DEFAULT_METHOD_LABEL[method] ?? method;
+
 /** The currency sign, for labels and input prefixes: "$". */
 export const sym = () => currencySymbol(currency);
 

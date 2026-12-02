@@ -8,7 +8,7 @@ import {
   checkCode, codeRuleOf, CustomerHistory, CustomerPanel, DiscountPanel, lagosToday, PrescriptionDialog, QrScanDialog, rulesOf, rxLabel,
   type AttachedRx, type TillCustomer,
 } from './TillCustomer';
-import { formatDateTime, naira, packs, sym } from './format';
+import { currentCurrency, formatDateTime, methodLabel, naira, packs, paymentMethods, sym, taxBps, taxLabel, taxName } from './format';
 import { useLocations } from './StockPage';
 import { toneFor } from './categories';
 import { ShelfChip } from './ui';
@@ -17,7 +17,6 @@ import { Modal } from './Modal';
 
 const ROLE_CAN_SELL = ['OWNER', 'PHARMACIST', 'CASHIER'];
 
-const METHOD_LABEL: Record<PaymentMethod, string> = { CASH: 'Cash', TRANSFER: 'Transfer', CARD: 'Card' };
 
 interface CartLine {
   product: TillProductDto;
@@ -30,7 +29,7 @@ const units = (l: CartLine) => (l.mode === 'pack' ? l.count * l.product.packSize
 const priceOf = (l: CartLine) =>
   priceLine({
     quantity: units(l), packSize: l.product.packSize, packPriceKobo: BigInt(l.product.packPriceKobo),
-    packCostKobo: BigInt(l.product.packCostKobo), sellLooseUnits: l.product.sellLooseUnits, vatExempt: l.product.vatExempt,
+    packCostKobo: BigInt(l.product.packCostKobo), sellLooseUnits: l.product.sellLooseUnits, vatExempt: l.product.vatExempt, taxBps: taxBps(),
   });
 
 /** "4,500" or "4500.50" to minor units; null if it isn't a sum of money. */
@@ -283,11 +282,11 @@ function Till({ user, shift, sync, synced, onSaleDone, onClosed }: {
     const base = basketLines.reduce((t, b) => t + (b.eligible && b.codeApplies ? b.amountKobo : 0n), 0n);
     try { codeKobo = codeDiscountKobo(codeRuleOf(code), base); } catch (e) { codeError = e instanceof DiscountCodeError ? e.message : 'The code can’t be used'; }
   }
-  const room = priceBasket(basketLines, { codeKobo, pointsKobo: 0n }).pointsRoomKobo;
+  const room = priceBasket(basketLines, { codeKobo, pointsKobo: 0n, taxBps: taxBps() }).pointsRoomKobo;
   const balance = customer?.known?.pointsBalance ?? null;
   const maxPoints = balance ? maxRedeemablePoints(balance, room, rules) : 0;
   const points = sync.online ? Math.min(redeem, maxPoints) : 0;
-  const basket: PricedBasket = priceBasket(basketLines, { codeKobo, pointsKobo: BigInt(points) * rules.pointValueKobo });
+  const basket: PricedBasket = priceBasket(basketLines, { codeKobo, pointsKobo: BigInt(points) * rules.pointValueKobo, taxBps: taxBps() });
   const { subtotalKobo: subtotal, vatKobo: vat, totalKobo: total } = basket;
   const needsRx = priced.filter(({ line: l }) => l.product.prescriptionOnly && !rxFor[l.product.productId] && bypass[l.product.productId] === undefined).map(({ line: l }) => l.product);
   const blockReason = priced.some((x) => x.over) ? 'Some items are more than the shelf holds'
@@ -405,7 +404,7 @@ function Till({ user, shift, sync, synced, onSaleDone, onClosed }: {
                   : l.mode === 'unit'
                     ? `${naira(looseUnitPriceKobo(BigInt(l.product.packPriceKobo), l.product.packSize))} each`
                     : `${naira(l.product.packPriceKobo)} ${l.product.packSize > 1 ? 'a pack' : 'each'}`}
-                {price.vatKobo > 0n && ' · plus VAT'}
+                {price.vatKobo > 0n && ` · plus ${taxName()}`}
               </div>
               {l.product.prescriptionOnly && (rxFor[l.product.productId] ? (
                 <div className="mt-1.5 flex items-start justify-between gap-2 rounded-md bg-emerald-50 px-2 py-1 text-xs text-emerald-800 ring-1 ring-emerald-200">
@@ -461,7 +460,7 @@ function Till({ user, shift, sync, synced, onSaleDone, onClosed }: {
           {basket.codeKobo > 0n && <div className="flex justify-between text-fuchsia-700"><dt>Code {code?.code}</dt><dd>−{naira(basket.codeKobo)}</dd></div>}
           {basket.pointsKobo > 0n && <div className="flex justify-between text-teal-700"><dt>{points.toLocaleString()} points</dt><dd>−{naira(basket.pointsKobo)}</dd></div>}
           <div className="flex justify-between text-slate-600"><dt>Subtotal</dt><dd>{naira(subtotal)}</dd></div>
-          <div className="flex justify-between text-slate-600"><dt>VAT 7.5%</dt><dd>{naira(vat)}</dd></div>
+          <div className="flex justify-between text-slate-600"><dt>{taxLabel()}</dt><dd>{naira(vat)}</dd></div>
           <div className="flex items-baseline justify-between pt-1"><dt className="font-semibold">Total</dt><dd className="text-3xl font-black tracking-tight text-teal-800">{naira(total)}</dd></div>
         </dl>
         <div className="p-4 pt-0">
@@ -500,7 +499,7 @@ function Till({ user, shift, sync, synced, onSaleDone, onClosed }: {
       )}
       {historyOf && <CustomerHistory customerId={historyOf} onClose={() => setHistoryOf(null)} />}
       {scanning && <QrScanDialog onClose={() => setScanning(false)} onCode={(t) => { setScanning(false); applyCode(t).then((p) => setNotice(p ?? `Discount code ${t.toUpperCase()} applied.`)); }} />}
-      {receipt && <Receipt sale={receipt.sale} pending={receipt.pending} tenantName={user.tenant.name} onNext={() => { setReceipt(null); searchRef.current?.focus(); }} />}
+      {receipt && <Receipt sale={receipt.sale} pending={receipt.pending} tenantName={user.tenant.name} details={user.tenant.receipt} onNext={() => { setReceipt(null); searchRef.current?.focus(); }} />}
       {reviewing && <NeedsAttention sync={sync} products={serverProducts ?? []} onClose={() => setReviewing(false)} />}
       {closing && <CloseShift shift={shift} onCancel={() => setClosing(false)} onClosed={(s) => { setClosing(false); onClosed(s); }} />}
     </div>
@@ -629,18 +628,24 @@ function PayDialog({ shift, sync, cart, extras, onCancel, onDone }: {
 }) {
   const total = extras.basket.totalKobo;
   const free = total === 0n;
-  const [mode, setMode] = useState<PayMode>('CASH');
+  // The tenders switched on in Settings, in order; Split needs cash and one other.
+  const tenders = paymentMethods().map((m) => m.method as PaymentMethod);
+  const others = tenders.filter((m) => m !== 'CASH');
+  const modes: PayMode[] = [...tenders, ...(tenders.includes('CASH') && others.length ? (['SPLIT'] as const) : [])];
+  const [mode, setMode] = useState<PayMode>(modes[0] ?? 'CASH');
   const [tendered, setTendered] = useState(toNairaInput(total));
   const [reference, setReference] = useState('');
   const [splitCash, setSplitCash] = useState('');
-  const [splitOther, setSplitOther] = useState<'TRANSFER' | 'CARD'>('TRANSFER');
+  const [splitOther, setSplitOther] = useState<PaymentMethod>(others[0] ?? 'TRANSFER');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   // One id per sale: pressing Complete again after a network failure can't charge twice.
   const saleId = useRef(crypto.randomUUID());
   const soldAt = useRef<string | null>(null);
 
-  const notes = [...new Set([total, ...[100000n, 200000n, 500000n, 1000000n].map((n) => ((total + n - 1n) / n) * n)])].slice(0, 4);
+  // Quick cash buttons: the next round amounts in the company's banknotes.
+  const bills = currentCurrency() === 'NGN' ? [100000n, 200000n, 500000n, 1000000n] : [500n, 1000n, 2000n, 5000n];
+  const notes = [...new Set([total, ...bills.map((n) => ((total + n - 1n) / n) * n)])].slice(0, 4);
   const tenderedKobo = parseNaira(tendered);
   const splitCashKobo = parseNaira(splitCash || '0');
 
@@ -713,10 +718,10 @@ function PayDialog({ shift, sync, cart, extras, onCancel, onDone }: {
           )}
         </div>
         {free && <p className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800 ring-1 ring-emerald-200">Points cover the whole sale. Nothing to pay.</p>}
-        {!free && <div className="grid grid-cols-4 gap-1 rounded-xl bg-slate-100 p-1 text-sm" role="group" aria-label="Payment method">
-          {(['CASH', 'TRANSFER', 'CARD', 'SPLIT'] as const).map((m) => (
+        {!free && <div className="grid gap-1 rounded-xl bg-slate-100 p-1 text-sm" style={{ gridTemplateColumns: `repeat(${Math.min(modes.length, 6)}, minmax(0, 1fr))` }} role="group" aria-label="Payment method">
+          {modes.map((m) => (
             <button key={m} onClick={() => { setMode(m); setError(''); }} className={`rounded-lg py-2 ${mode === m ? 'bg-white font-semibold text-teal-800 shadow-sm' : 'text-slate-600'}`}>
-              {m === 'SPLIT' ? 'Split' : METHOD_LABEL[m]}
+              {m === 'SPLIT' ? 'Split' : methodLabel(m)}
             </button>
           ))}
         </div>}
@@ -742,8 +747,8 @@ function PayDialog({ shift, sync, cart, extras, onCancel, onDone }: {
             </div>
           </>
         )}
-        {!free && (mode === 'TRANSFER' || mode === 'CARD') && (
-          <label className="block text-sm font-medium">{mode === 'TRANSFER' ? 'Transfer reference (optional)' : 'Card slip or terminal reference (optional)'}
+        {!free && mode !== 'CASH' && mode !== 'SPLIT' && (
+          <label className="block text-sm font-medium">{mode === 'TRANSFER' ? 'Transfer reference (optional)' : mode === 'CARD' ? 'Card slip or terminal reference (optional)' : mode === 'INSURANCE' ? 'Insurer and claim or member number (optional)' : `${methodLabel(mode)} reference (optional)`}
             <input autoFocus className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2.5" value={reference} onChange={(e) => setReference(e.target.value)} maxLength={60} />
           </label>
         )}
@@ -756,9 +761,8 @@ function PayDialog({ shift, sync, cart, extras, onCancel, onDone }: {
               </div>
             </label>
             <div className="flex items-center justify-between gap-2 text-sm">
-              <select className="rounded-lg border border-slate-300 px-3 py-2" value={splitOther} onChange={(e) => setSplitOther(e.target.value as 'TRANSFER' | 'CARD')} aria-label="Rest paid by">
-                <option value="TRANSFER">Rest by transfer</option>
-                <option value="CARD">Rest by card</option>
+              <select className="rounded-lg border border-slate-300 px-3 py-2" value={splitOther} onChange={(e) => setSplitOther(e.target.value as PaymentMethod)} aria-label="Rest paid by">
+                {others.map((m) => <option key={m} value={m}>Rest by {methodLabel(m).toLowerCase()}</option>)}
               </select>
               <span className="font-semibold">{splitCashKobo !== null && splitCashKobo < total ? naira(total - splitCashKobo) : '—'}</span>
             </div>
@@ -776,7 +780,7 @@ function PayDialog({ shift, sync, cart, extras, onCancel, onDone }: {
 }
 
 /** 80 mm thermal receipt. Printing shows only the receipt, sized for the roll. */
-function Receipt({ sale, pending, tenantName, onNext }: { sale: SaleDto; pending: boolean; tenantName: string; onNext: () => void }) {
+function Receipt({ sale, pending, tenantName, details, onNext }: { sale: SaleDto; pending: boolean; tenantName: string; details?: SessionUser['tenant']['receipt']; onNext: () => void }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Enter') onNext(); };
     window.addEventListener('keydown', onKey);
@@ -799,6 +803,10 @@ function Receipt({ sale, pending, tenantName, onNext }: { sale: SaleDto; pending
       <div className="receipt-80 mx-auto my-4 w-[302px] bg-white px-3 py-4 font-mono text-[12px] leading-snug text-black ring-1 ring-slate-200 print:ring-0">
         <div className="text-center">
           <div className="text-[14px] font-bold">{tenantName}</div>
+          {details?.header && <div className="whitespace-pre-line">{details.header}</div>}
+          {details?.address && <div>{details.address}</div>}
+          {details?.phone && <div>Tel {details.phone}</div>}
+          {details?.taxNumber && <div>{details.taxNumber}</div>}
           <div>{sale.locationName}</div>
           <div>{formatDateTime(sale.soldAt)}</div>
           <div>{pending ? `Ref ${sale.number}` : `Receipt ${sale.number}`} · {sale.cashierName}</div>
@@ -819,10 +827,10 @@ function Receipt({ sale, pending, tenantName, onNext }: { sale: SaleDto; pending
         {BigInt(sale.discountKobo) > 0n && <div className="flex justify-between"><span>Code {sale.discountCode}</span><span>-{naira(sale.discountKobo)}</span></div>}
         {BigInt(sale.pointsKobo) > 0n && <div className="flex justify-between"><span>{sale.pointsRedeemed} points</span><span>-{naira(sale.pointsKobo)}</span></div>}
         <div className="flex justify-between"><span>Subtotal</span><span>{naira(sale.subtotalKobo)}</span></div>
-        <div className="flex justify-between"><span>VAT 7.5%</span><span>{naira(sale.vatKobo)}</span></div>
+        <div className="flex justify-between"><span>{taxLabel()}</span><span>{naira(sale.vatKobo)}</span></div>
         <div className="flex justify-between text-[14px] font-bold"><span>TOTAL</span><span>{naira(sale.totalKobo)}</span></div>
         {sale.payments.map((p, i) => (
-          <div key={i} className="flex justify-between"><span>{METHOD_LABEL[p.method]}{p.reference ? ` ${p.reference}` : ''}</span><span>{naira(p.amountKobo)}</span></div>
+          <div key={i} className="flex justify-between"><span>{methodLabel(p.method)}{p.reference ? ` ${p.reference}` : ''}</span><span>{naira(p.amountKobo)}</span></div>
         ))}
         {BigInt(sale.changeKobo) > 0n && <div className="flex justify-between"><span>Change</span><span>{naira(sale.changeKobo)}</span></div>}
         {sale.customer && (
@@ -837,7 +845,7 @@ function Receipt({ sale, pending, tenantName, onNext }: { sale: SaleDto; pending
           </>
         )}
         <div className="my-2 border-t border-dashed border-black" />
-        <div className="text-center">Thank you. Get well soon!<br />Keep this receipt for returns.</div>
+        <div className="whitespace-pre-line text-center">{details?.footer ?? 'Thank you. Get well soon!\nKeep this receipt for returns.'}</div>
       </div>
       <div className="grid grid-cols-2 gap-2 px-5 pb-5 print:hidden">
         <button onClick={() => window.print()} className="rounded-xl py-3 font-semibold text-slate-700 ring-1 ring-slate-300 hover:bg-slate-50">Print receipt</button>
@@ -910,7 +918,7 @@ export function ShiftReport({ report: r, onDone }: { report: ShiftDto; onDone?: 
         </div>
         <dl className="space-y-1.5 px-6 py-4 text-sm">
           {r.byMethod.map((m) => (
-            <div key={m.method} className="flex justify-between"><dt className="text-slate-600">{METHOD_LABEL[m.method]}{m.method === 'CASH' ? ' (after change)' : ''}</dt><dd className="font-medium">{naira(m.amountKobo)}</dd></div>
+            <div key={m.method} className="flex justify-between"><dt className="text-slate-600">{methodLabel(m.method)}{m.method === 'CASH' ? ' (after change)' : ''}</dt><dd className="font-medium">{naira(m.amountKobo)}</dd></div>
           ))}
           <div className="my-2 border-t border-slate-100" />
           <div className="flex justify-between"><dt className="text-slate-600">Opening float</dt><dd>{naira(r.openingFloatKobo)}</dd></div>

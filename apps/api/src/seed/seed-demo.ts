@@ -45,19 +45,23 @@ export async function seedDemo(prisma: PrismaService, password: string): Promise
     return 'exists';
   }
 
-  const tenant = await prisma.tenant.create({ data: { slug: DEMO_TENANT_SLUG, name: 'Demo Pharmacy Ltd', currency: 'USD' } });
+  const tenant = await prisma.tenant.create({ data: {
+      slug: DEMO_TENANT_SLUG, name: 'Demo Pharmacy Ltd', currency: 'USD',
+      phone: '+234 800 000 1000', email: 'hello@demo.pharmaplex.ng', address: 'Plot 12, Oregun Industrial Estate, Ikeja, Lagos',
+      taxNumber: 'TIN 00000000-0001 (demo)', receiptHeader: 'Your neighbourhood pharmacy', receiptFooter: 'Thank you. Get well soon!\nKeep this receipt for returns.',
+    } });
   const passwordHash = await argon2.hash(password);
 
   await prisma.withTenant(tenant.id, async (tx) => {
     const t = { tenantId: tenant.id };
     const warehouse = await tx.location.create({
-      data: { ...t, name: 'Central Warehouse', kind: 'WAREHOUSE', city: 'Lagos', address: 'Plot 12, Oregun Industrial Estate, Ikeja' },
+      data: { ...t, name: 'Central Warehouse', kind: 'WAREHOUSE', city: 'Lagos', address: 'Plot 12, Oregun Industrial Estate, Ikeja', phone: '+234 800 000 1003', openingHours: 'Mon–Fri 7:00–17:00' },
     });
     const ikeja = await tx.location.create({
-      data: { ...t, name: 'Ikeja Branch', kind: 'BRANCH', city: 'Lagos', address: '45 Allen Avenue, Ikeja' },
+      data: { ...t, name: 'Ikeja Branch', kind: 'BRANCH', city: 'Lagos', address: '45 Allen Avenue, Ikeja', phone: '+234 800 000 1001', openingHours: 'Mon–Sat 8:00–21:00, Sun 12:00–18:00', suppliedById: warehouse.id },
     });
     const lekki = await tx.location.create({
-      data: { ...t, name: 'Lekki Branch', kind: 'BRANCH', city: 'Lagos', address: '8 Admiralty Way, Lekki Phase 1' },
+      data: { ...t, name: 'Lekki Branch', kind: 'BRANCH', city: 'Lagos', address: '8 Admiralty Way, Lekki Phase 1', phone: '+234 800 000 1002', openingHours: 'Mon–Sun 8:00–22:00', suppliedById: warehouse.id },
     });
 
     const users = [
@@ -94,6 +98,9 @@ export async function seedDemo(prisma: PrismaService, password: string): Promise
         vatExempt,
         prescriptionOnly: rx,
       })),
+    });
+    await tx.productCategory.createMany({
+      data: [...new Set(DEMO_PRODUCTS.map((p) => p[4]))].map((name) => ({ ...t, name })),
     });
   });
   return 'created';

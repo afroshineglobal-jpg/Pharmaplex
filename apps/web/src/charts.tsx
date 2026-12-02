@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { SalesReportDto } from '@pharmaplex/contracts';
-import { formatDate, naira, nairaShort, sym } from './format';
+import { formatDate, methodLabel, naira, nairaShort, sym } from './format';
 
 /** Categorical slots in fixed order (validated for colour-blind separation). */
-export const SERIES = ['#257de0', '#f47230', '#00b894'] as const;
+export const SERIES = ['#257de0', '#f47230', '#00b894', '#8b5cf6', '#64748b'] as const;
 const GRID = '#e5e7eb';
 const INK_2 = '#64748b';
 
@@ -172,21 +172,21 @@ export function TopProducts({ items }: { items: SalesReportDto['topProducts'] })
   );
 }
 
-const METHOD_LABEL = { CASH: 'Cash', TRANSFER: 'Bank transfer', CARD: 'Card' } as const;
 
 /** How customers paid: one whole split into parts. */
 export function PaymentMix({ mix }: { mix: SalesReportDto['paymentMix'] }) {
   const total = mix.reduce((t, m) => t + Number(m.amountKobo), 0);
-  const parts = mix.map((m, i) => ({ ...m, share: total ? Number(m.amountKobo) / total : 0, color: SERIES[i]! }));
+  // Tenders nobody used in the period are left out.
+  const parts = mix.map((m, i) => ({ ...m, share: total ? Number(m.amountKobo) / total : 0, color: SERIES[i % SERIES.length]! })).filter((p) => p.share > 0);
   return (
     <div>
-      <div className="flex h-7 gap-0.5" role="img" aria-label={parts.map((p) => `${METHOD_LABEL[p.method]} ${Math.round(p.share * 100)}%`).join(', ')}>
+      <div className="flex h-7 gap-0.5" role="img" aria-label={parts.map((p) => `${methodLabel(p.method)} ${Math.round(p.share * 100)}%`).join(', ')}>
         {parts.filter((p) => p.share > 0).map((p) => (
           <div
             key={p.method}
             className="flex items-center rounded px-2 text-xs font-semibold"
             style={{ width: `${p.share * 100}%`, background: p.color, color: p.method === 'CASH' ? '#ffffff' : '#111827' }}
-            title={`${METHOD_LABEL[p.method]}: ${naira(p.amountKobo)} (${Math.round(p.share * 100)}%)`}
+            title={`${methodLabel(p.method)}: ${naira(p.amountKobo)} (${Math.round(p.share * 100)}%)`}
           >
             {p.share >= 0.12 ? `${Math.round(p.share * 100)}%` : ''}
           </div>
@@ -195,7 +195,7 @@ export function PaymentMix({ mix }: { mix: SalesReportDto['paymentMix'] }) {
       <ul className="mt-3 space-y-1 text-sm">
         {parts.map((p) => (
           <li key={p.method} className="flex items-center justify-between">
-            <span className="flex items-center gap-2 text-slate-600"><span className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: p.color }} aria-hidden />{METHOD_LABEL[p.method]}</span>
+            <span className="flex items-center gap-2 text-slate-600"><span className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: p.color }} aria-hidden />{methodLabel(p.method)}</span>
             <span className="font-medium text-slate-800">{naira(p.amountKobo)}</span>
           </li>
         ))}

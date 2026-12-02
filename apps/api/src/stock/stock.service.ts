@@ -66,7 +66,8 @@ export class StockService {
 
   locations(auth: AuthContext): Promise<LocationDto[]> {
     return this.prisma.withTenant(auth.tenantId, async (tx) => {
-      const rows = await tx.location.findMany({ orderBy: [{ kind: 'desc' }, { name: 'asc' }] });
+      // Closed locations (Settings) keep their history but are not offered anywhere.
+      const rows = await tx.location.findMany({ where: { active: true }, orderBy: [{ kind: 'desc' }, { name: 'asc' }] });
       return rows.map((l) => ({ id: l.id, name: l.name, kind: l.kind, city: l.city }));
     });
   }

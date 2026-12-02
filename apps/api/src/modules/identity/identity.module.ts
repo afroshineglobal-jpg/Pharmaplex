@@ -1,5 +1,12 @@
 import { Module } from '@nestjs/common';
-import { RolesController, SettingsController, UsersController } from './http/identity.controllers';
+import { CompanyService } from './company.service';
+import {
+  CategoriesController,
+  LocationsController,
+  RolesController,
+  SettingsController,
+  UsersController,
+} from './http/identity.controllers';
 import { IdentityService } from './identity.service';
 
 /**
@@ -7,7 +14,7 @@ import { IdentityService } from './identity.service';
  * the roles the owner defines. Routes are checked by the auth guard from @Can().
  */
 @Module({
-  controllers: [SettingsController, RolesController, UsersController],
-  providers: [IdentityService],
+  controllers: [SettingsController, RolesController, UsersController, LocationsController, CategoriesController],
+  providers: [IdentityService, CompanyService],
 })
 export class IdentityModule {}

@@ -13,6 +13,7 @@ describe('navFor', () => {
       'Stock',
       'Customers',
       'Company',
+      'Outlets & warehouses',
       'Users',
       'Roles',
       'Diagnostics',

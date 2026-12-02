@@ -8,6 +8,10 @@ export const selectClass =
 
 const TABS = [
   { to: '/system/settings', label: 'Company' },
+  { to: '/system/locations', label: 'Outlets & warehouses' },
+  { to: '/system/tax', label: 'Tax & receipts' },
+  { to: '/system/payments', label: 'Payment methods' },
+  { to: '/system/categories', label: 'Categories' },
   { to: '/system/users', label: 'Users' },
   { to: '/system/roles', label: 'Roles' },
 ] as const;
@@ -24,13 +28,13 @@ export function SettingsHeader({ title, lead, action }: { title: string; lead: s
         </div>
         {action}
       </div>
-      <nav className="flex gap-1 border-b border-border" aria-label="Settings">
+      <nav className="flex gap-1 overflow-x-auto border-b border-border" aria-label="Settings">
         {TABS.map((t) => (
           <Link
             key={t.to}
             to={t.to}
             className={cn(
-              '-mb-px border-b-2 px-3 py-2 text-sm',
+              '-mb-px border-b-2 px-3 py-2 text-sm whitespace-nowrap',
               path === t.to
                 ? 'border-primary font-semibold text-foreground'
                 : 'border-transparent text-muted-foreground hover:text-foreground',

@@ -18,7 +18,7 @@ import { ReorderPage } from './ReorderPage';
 import { SalePage, SalesPage } from './SalesPage';
 import { ShelfPage, ShelvesPage } from './ShelvesPage';
 import { useRoute } from './router';
-import { setCurrency } from './format';
+import { setCompany } from './format';
 import { StockPage } from './StockPage';
 import { SupplierCataloguePage } from './SupplierCataloguePage';
 import { SuppliersPage } from './SuppliersPage';
@@ -46,7 +46,7 @@ export function App() {
   if (checking) return <div className="p-6 text-sm text-slate-500">Loading…</div>;
   if (!user) return <LoginPage onSignedIn={setUser} />;
 
-  setCurrency(user.tenant.currency);
+  setCompany(user.tenant);
   const signOut = () => { setToken(null); rememberUser(null); setUser(null); };
   const [section = user.role === 'CASHIER' ? 'till' : user.role === 'INVESTOR' ? 'investor' : '', id] = parts;
   // The till is full screen; cashiers start there.

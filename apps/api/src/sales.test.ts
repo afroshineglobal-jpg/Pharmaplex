@@ -164,6 +164,7 @@ describe('selling', () => {
     expect(report.topProducts[0]).toMatchObject({ name: 'Glucometer', salesKobo: '1075000' });
     expect(report.paymentMix).toEqual([
       { method: 'CASH', amountKobo: '450000' }, { method: 'TRANSFER', amountKobo: '1075000' }, { method: 'CARD', amountKobo: '0' },
+      { method: 'MOBILE_MONEY', amountKobo: '0' }, { method: 'INSURANCE', amountKobo: '0' },
     ]);
     const summary = (await call('GET', '/dashboard/summary', f.owner)).json();
     expect(summary).toMatchObject({ todaySalesKobo: '1525000', todaySalesCount: 2 });
@@ -190,6 +191,7 @@ describe('shifts and the till', () => {
     expect(current).toMatchObject({ id: shiftId, salesCount: 2, salesKobo: '1525000', expectedCashKobo: '1450000', closedAt: null });
     expect(current.byMethod).toEqual([
       { method: 'CASH', amountKobo: '450000' }, { method: 'TRANSFER', amountKobo: '1075000' }, { method: 'CARD', amountKobo: '0' },
+      { method: 'MOBILE_MONEY', amountKobo: '0' }, { method: 'INSURANCE', amountKobo: '0' },
     ]);
 
     // The cashier counts ₦200 short.

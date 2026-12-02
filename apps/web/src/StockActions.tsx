@@ -2,7 +2,8 @@ import { Fragment, useEffect, useState } from 'react';
 import { STOCK_IMPORT_COLUMNS, type StockImportResultDto, type StockRowDto } from '@pharmaplex/contracts';
 import { api } from './api';
 import { splitCsv } from './csv';
-import { naira, packs, sym } from './format';
+import { naira, packs, sym, taxName } from './format';
+import { useCategoryNames } from './features/settings/use-categories';
 import { Modal } from './Modal';
 import { go } from './router';
 import { Card, ErrorText, field, primaryBtn, secondaryBtn } from './ui';
@@ -49,6 +50,7 @@ export function AddProductForm({ onCancel }: { onCancel: () => void }) {
   });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const categories = useCategoryNames();
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
   const kobo = (n: string) => { const t = n.replace(/[^\d.]/g, ''); return /^\d+(\.\d{1,2})?$/.test(t) ? String(Math.round(Number(t) * 100)) : null; };
   const save = async () => {
@@ -82,8 +84,15 @@ export function AddProductForm({ onCancel }: { onCancel: () => void }) {
         <label className="text-sm font-medium">Form
           <select className={field} value={f.dosageForm} onChange={set('dosageForm')}>{FORMS.map((x) => <option key={x}>{x}</option>)}</select>
         </label>
-        <label className="text-sm font-medium">Category<input className={field} value={f.category} onChange={set('category')} placeholder="Antibiotic" list="pp-categories" /></label>
-        <datalist id="pp-categories">{['Antibiotic', 'Antimalarial', 'Pain and fever', 'Vitamins', 'Cardiovascular', 'Diabetes', 'Cough and cold', 'Digestive', 'Skin', 'First aid', 'Devices', 'Allergy'].map((c) => <option key={c} value={c} />)}</datalist>
+        <label className="text-sm font-medium">Category
+          {categories.length > 0 ? (
+            <select className={field} value={f.category} onChange={set('category')}>
+              <option value="">Choose…</option>
+              {categories.map((c) => <option key={c}>{c}</option>)}
+            </select>
+          ) : <input className={field} value={f.category} onChange={set('category')} placeholder="Antibiotic" />}
+          <span className="mt-1 block text-xs font-normal text-slate-500">The list is managed in Settings → Categories.</span>
+        </label>
         <label className="text-sm font-medium">Smallest unit sold<input className={field} value={f.unitName} onChange={set('unitName')} placeholder="tablet, bottle, tube" /></label>
         <label className="text-sm font-medium">Units in one pack<input className={field} inputMode="numeric" value={f.packSize} onChange={set('packSize')} /></label>
         <label className="text-sm font-medium">Low stock below (packs, optional)<input className={field} inputMode="numeric" value={f.reorderPacks} onChange={set('reorderPacks')} /></label>
@@ -102,7 +111,7 @@ export function AddProductForm({ onCancel }: { onCancel: () => void }) {
         <div className="flex flex-wrap gap-x-6 gap-y-2 sm:col-span-3">
           {check('prescriptionOnly', 'Prescription only')}
           {check('sellLooseUnits', 'Sell single units out of a pack')}
-          {check('vatExempt', 'VAT exempt (most medicines are)')}
+          {check('vatExempt', `${taxName()} exempt (most medicines are)`)}
         </div>
         <div className="flex items-center gap-2 sm:col-span-3">
           <button className={primaryBtn} disabled={busy} onClick={save}>{busy ? 'Saving…' : 'Save and add stock'}</button>
