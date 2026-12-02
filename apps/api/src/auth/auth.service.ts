@@ -37,7 +37,7 @@ export class AuthService {
         fullName: user.fullName,
         role: user.role,
         locationId: user.locationId,
-        tenant: { id: tenant.id, slug: tenant.slug, name: tenant.name },
+        tenant: { id: tenant.id, slug: tenant.slug, name: tenant.name, currency: tenant.currency },
       },
     };
   }
@@ -52,7 +52,7 @@ export class AuthService {
         fullName: user.fullName,
         role: user.role,
         locationId: user.locationId,
-        tenant: { id: user.tenant.id, slug: user.tenant.slug, name: user.tenant.name },
+        tenant: { id: user.tenant.id, slug: user.tenant.slug, name: user.tenant.name, currency: user.tenant.currency },
       };
     });
   }

@@ -8,18 +8,18 @@ import { DEMO_TENANT_SLUG } from './seed-demo';
  * plainly made up; names are common Nigerian names, not real people.
  */
 export const DEMO_CUSTOMERS: [name: string, phone: string, welcomePoints: number][] = [
-  ['Funmilayo Adebayo', '+2347000000101', 1250],
-  ['Chinedu Okeke', '+2347000000102', 300],
-  ['Aisha Bello', '+2347000000103', 820],
-  ['Emeka Nwosu', '+2347000000104', 0],
-  ['Yetunde Balogun', '+2347000000105', 2100],
-  ['Ibrahim Sani', '+2347000000106', 150],
-  ['Ngozi Eze', '+2347000000107', 640],
-  ['Olumide Ajayi', '+2347000000108', 0],
-  ['Hauwa Abdullahi', '+2347000000109', 980],
-  ['Tobi Oladipo', '+2347000000110', 75],
-  ['Precious Okon', '+2347000000111', 410],
-  ['Segun Adeyemi', '+2347000000112', 1500],
+  ['Olivia Johnson', '+2347000000101', 1250],
+  ['James Wilson', '+2347000000102', 300],
+  ['Amelia Brown', '+2347000000103', 820],
+  ['Oliver Taylor', '+2347000000104', 0],
+  ['Sophie Anderson', '+2347000000105', 2100],
+  ['Henry Thomas', '+2347000000106', 150],
+  ['Emily Clarke', '+2347000000107', 640],
+  ['George Robinson', '+2347000000108', 0],
+  ['Isabella Lewis', '+2347000000109', 980],
+  ['Jack Walker', '+2347000000110', 75],
+  ['Lucy Hall', '+2347000000111', 410],
+  ['Edward Young', '+2347000000112', 1500],
 ];
 
 /** A one-page PDF with a few lines of text, standing in for a scanned prescription. */
@@ -65,6 +65,13 @@ export async function seedDemoLoyalty(prisma: PrismaService): Promise<'created' 
       if (points) await tx.loyaltyEntry.create({ data: { ...t, customerId: c.id, kind: 'ADJUST', points, note: 'Points carried over from the old loyalty card', createdById: owner.id } });
     }
 
+    // Loyalty in dollars: one point per $1 spent, a point is worth 1 cent, spend from 500 points ($5).
+    await tx.loyaltySettings.upsert({
+      where: { tenantId: tenant.id },
+      create: { ...t, earnEveryKobo: 100n, pointValueKobo: 1n, minRedeemPoints: 500 },
+      update: { earnEveryKobo: 100n, pointValueKobo: 1n, minRedeemPoints: 500 },
+    });
+
     const antimalarials = await tx.product.findMany({ where: { category: 'Antimalarial', prescriptionOnly: false }, select: { id: true } });
     const code = (c: { code: string; description: string; kind: 'PERCENT' | 'FIXED'; percentBps?: number; amountKobo?: bigint; maxDiscountKobo?: bigint;
       minSpendKobo?: bigint; startsOn?: string; endsOn?: string; maxUses?: number; maxUsesPerCustomer?: number; productIds?: string[]; locationIds?: string[] }) => ({
@@ -76,10 +83,10 @@ export async function seedDemoLoyalty(prisma: PrismaService): Promise<'created' 
     });
     await tx.discountCode.createMany({
       data: [
-        code({ code: 'WELCOME10', description: '10% off a first visit, up to ₦2,000', kind: 'PERCENT', percentBps: 1000, maxDiscountKobo: 200_000n, maxUsesPerCustomer: 1 }),
-        code({ code: 'SAVE500', description: '₦500 off when you spend ₦5,000', kind: 'FIXED', amountKobo: 50_000n, minSpendKobo: 500_000n, endsOn: addDays(today, 60) }),
+        code({ code: 'WELCOME10', description: '10% off a first visit, up to $5', kind: 'PERCENT', percentBps: 1000, maxDiscountKobo: 500n, maxUsesPerCustomer: 1 }),
+        code({ code: 'SAVE5', description: '$5 off when you spend $25', kind: 'FIXED', amountKobo: 500n, minSpendKobo: 2_500n, endsOn: addDays(today, 60) }),
         code({ code: 'MALARIA15', description: '15% off antimalarials this rainy season', kind: 'PERCENT', percentBps: 1500, productIds: antimalarials.map((p) => p.id), endsOn: addDays(today, 30) }),
-        code({ code: 'LEKKI1000', description: '₦1,000 off at our Lekki branch, first 50 customers', kind: 'FIXED', amountKobo: 100_000n, minSpendKobo: 800_000n, maxUses: 50, locationIds: [lekki.id] }),
+        code({ code: 'LEKKI3', description: '$3 off at our Lekki branch, first 50 customers', kind: 'FIXED', amountKobo: 300n, minSpendKobo: 2_000n, maxUses: 50, locationIds: [lekki.id] }),
         code({ code: 'XMAS2026', description: '5% off over the festive season', kind: 'PERCENT', percentBps: 500, startsOn: '2026-12-15', endsOn: '2027-01-06' }),
       ],
     });

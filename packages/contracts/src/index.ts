@@ -15,7 +15,8 @@ export const sessionUserSchema = z.object({
   fullName: z.string(),
   role: roleSchema,
   locationId: z.string().uuid().nullable(),
-  tenant: z.object({ id: z.string().uuid(), slug: z.string(), name: z.string() }),
+  /** `currency`: ISO 4217 code all of the tenant's amounts are in (minor units). */
+  tenant: z.object({ id: z.string().uuid(), slug: z.string(), name: z.string(), currency: z.string().length(3) }),
 });
 export type SessionUser = z.infer<typeof sessionUserSchema>;
 

@@ -8,7 +8,7 @@ import {
   checkCode, codeRuleOf, CustomerHistory, CustomerPanel, DiscountPanel, lagosToday, PrescriptionDialog, QrScanDialog, rulesOf, rxLabel,
   type AttachedRx, type TillCustomer,
 } from './TillCustomer';
-import { formatDateTime, naira, packs } from './format';
+import { formatDateTime, naira, packs, sym } from './format';
 import { useLocations } from './StockPage';
 import { toneFor } from './categories';
 import { ShelfChip } from './ui';
@@ -33,9 +33,9 @@ const priceOf = (l: CartLine) =>
     packCostKobo: BigInt(l.product.packCostKobo), sellLooseUnits: l.product.sellLooseUnits, vatExempt: l.product.vatExempt,
   });
 
-/** "4,500" or "4500.50" in naira to kobo; null if it isn't a sum of money. */
+/** "4,500" or "4500.50" to minor units; null if it isn't a sum of money. */
 function parseNaira(text: string): bigint | null {
-  const clean = text.replace(/[₦,\s]/g, '');
+  const clean = text.replace(/[^\d.]/g, '');
   if (!/^\d+(\.\d{1,2})?$/.test(clean)) return null;
   const [whole, frac = ''] = clean.split('.');
   return BigInt(whole ?? '0') * 100n + BigInt((frac + '00').slice(0, 2));
@@ -119,7 +119,7 @@ function OpenShift({ user, online, onOpened }: { user: SessionUser; online: bool
 
   const open = async () => {
     const kobo = parseNaira(float);
-    if (kobo === null) return setError('Enter the float in naira, for example 20000');
+    if (kobo === null) return setError('Enter the float, for example 50');
     setBusy(true);
     setError('');
     try {
@@ -150,7 +150,7 @@ function OpenShift({ user, online, onOpened }: { user: SessionUser; online: bool
           )}
           <label className="block text-sm font-medium">Cash in the drawer to start (float)
             <div className="mt-1 flex items-center rounded-lg border border-slate-300 focus-within:ring-2 focus-within:ring-teal-600/30">
-              <span className="pl-3 text-slate-500">₦</span>
+              <span className="pl-3 text-slate-500">{sym()}</span>
               <input className="w-full rounded-lg px-2 py-2.5 text-lg outline-none" inputMode="decimal" value={float} onChange={(e) => setFloat(e.target.value)} />
             </div>
           </label>
@@ -725,7 +725,7 @@ function PayDialog({ shift, sync, cart, extras, onCancel, onDone }: {
           <>
             <label className="block text-sm font-medium">Cash received
               <div className="mt-1 flex items-center rounded-lg border border-slate-300 focus-within:ring-2 focus-within:ring-teal-600/30">
-                <span className="pl-3 text-slate-500">₦</span>
+                <span className="pl-3 text-slate-500">{sym()}</span>
                 <input autoFocus className="w-full rounded-lg px-2 py-2.5 text-xl outline-none" inputMode="decimal" value={tendered} onChange={(e) => setTendered(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && complete()} />
               </div>
             </label>
@@ -751,7 +751,7 @@ function PayDialog({ shift, sync, cart, extras, onCancel, onDone }: {
           <div className="space-y-3">
             <label className="block text-sm font-medium">Cash part
               <div className="mt-1 flex items-center rounded-lg border border-slate-300">
-                <span className="pl-3 text-slate-500">₦</span>
+                <span className="pl-3 text-slate-500">{sym()}</span>
                 <input autoFocus className="w-full rounded-lg px-2 py-2.5 text-lg outline-none" inputMode="decimal" value={splitCash} onChange={(e) => setSplitCash(e.target.value)} />
               </div>
             </label>
@@ -872,7 +872,7 @@ function CloseShift({ shift, onCancel, onClosed }: { shift: ShiftDto; onCancel: 
         <p className="text-sm text-slate-600">Count all the cash in the drawer, including the {naira(shift.openingFloatKobo)} float.</p>
         <label className="block text-sm font-medium">Cash counted
           <div className="mt-1 flex items-center rounded-lg border border-slate-300 focus-within:ring-2 focus-within:ring-teal-600/30">
-            <span className="pl-3 text-slate-500">₦</span>
+            <span className="pl-3 text-slate-500">{sym()}</span>
             <input autoFocus className="w-full rounded-lg px-2 py-2.5 text-xl outline-none" inputMode="decimal" value={counted} onChange={(e) => setCounted(e.target.value)} />
           </div>
         </label>
@@ -882,7 +882,7 @@ function CloseShift({ shift, onCancel, onClosed }: { shift: ShiftDto; onCancel: 
           </p>
         )}
         <label className="block text-sm font-medium">Note (optional)
-          <input className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} placeholder="For example, ₦500 paid out for fuel" />
+          <input className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} placeholder={`For example, ${sym()}20 paid out for fuel`} />
         </label>
         {error && <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
         <button disabled={busy} onClick={close} className="w-full rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 py-3 text-base font-bold text-white shadow hover:brightness-110 disabled:opacity-60">

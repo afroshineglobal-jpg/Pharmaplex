@@ -13,7 +13,7 @@ import { Link, useNavigate } from '@tanstack/react-router';
 import { AlertTriangle, Building2, Lock, ShoppingCart, Store, Truck, Upload } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { PageHeader } from '../routes/placeholder';
-import { BRANCHES, naira, productById } from './data';
+import { BRANCHES, money, productById } from './data';
 import { BackLink, EmptyState, Field, PhoneSignIn, selectClass } from './parts';
 import { cartTotals, creditUsed, newOrderId, type Order, usePreview, usePricing } from './store';
 
@@ -106,7 +106,7 @@ function OrderLines() {
               <span>
                 {l.qty} × {p.name}
               </span>
-              <span className="tabular-nums">{naira(unitPrice(p.id) * l.qty)}</span>
+              <span className="tabular-nums">{money(unitPrice(p.id) * l.qty)}</span>
             </li>
           )
         );
@@ -268,15 +268,15 @@ function RetailCheckout() {
             <div className="space-y-1 text-sm">
               <div className="flex justify-between">
                 <span>Subtotal</span>
-                <span>{naira(totals.subtotal)}</span>
+                <span>{money(totals.subtotal)}</span>
               </div>
               <div className="flex justify-between">
                 <span>Delivery</span>
-                <span>{totals.deliveryFee ? naira(totals.deliveryFee) : 'Free'}</span>
+                <span>{totals.deliveryFee ? money(totals.deliveryFee) : 'Free'}</span>
               </div>
               <div className="flex justify-between pt-1 text-base font-semibold">
                 <span>Total</span>
-                <span>{naira(totals.total)}</span>
+                <span>{money(totals.total)}</span>
               </div>
             </div>
             <Button className="w-full" size="lg" disabled={!ready} onClick={place}>
@@ -373,7 +373,7 @@ function BusinessCheckout() {
                 onSelect={() => setPayment('account')}
                 icon={Building2}
                 title={`On account, ${business.terms}`}
-                text={`Available credit ${naira(available)} of ${naira(business.creditLimit)}`}
+                text={`Available credit ${money(available)} of ${money(business.creditLimit)}`}
               />
               <Choice
                 checked={payment === 'transfer'}
@@ -386,7 +386,7 @@ function BusinessCheckout() {
             {overLimit && (
               <div className="flex gap-2 rounded-md bg-destructive/10 p-3 text-sm text-destructive">
                 <AlertTriangle className="size-5 shrink-0" aria-hidden />
-                This order is {naira(totals.total - available)} over your available credit. Pay now, reduce the order,
+                This order is {money(totals.total - available)} over your available credit. Pay now, reduce the order,
                 or ask your account manager for a higher limit.
               </div>
             )}
@@ -408,7 +408,7 @@ function BusinessCheckout() {
             <Separator />
             <div className="flex justify-between text-base font-semibold">
               <span>Total</span>
-              <span>{naira(totals.total)}</span>
+              <span>{money(totals.total)}</span>
             </div>
             <Button className="w-full" size="lg" disabled={!ready} onClick={place}>
               Place order

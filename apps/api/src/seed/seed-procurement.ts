@@ -6,17 +6,17 @@ import { DEMO_EMAIL_DOMAIN, DEMO_TENANT_SLUG } from './seed-demo';
 
 /** Made-up suppliers; phone numbers and emails are not real. */
 const SUPPLIERS = [
-  { name: 'Marina Pharma Distributors Ltd', contactName: 'Chinedu Eze', city: 'Lagos', address: '14 Broad Street, Lagos Island', leadTimeDays: 2, paymentTermsDays: 30,
+  { name: 'Marina Pharma Distributors Ltd', contactName: 'Robert King', city: 'Lagos', address: '14 Broad Street, Lagos Island', leadTimeDays: 2, paymentTermsDays: 30,
     categories: ['Antibiotic', 'Antifungal', 'Antiparasitic'] },
-  { name: 'Eko Health Supplies Ltd', contactName: 'Funmilayo Adeyemi', city: 'Lagos', address: '7 Creek Road, Apapa', leadTimeDays: 2, paymentTermsDays: 21,
+  { name: 'Eko Health Supplies Ltd', contactName: 'Margaret Scott', city: 'Lagos', address: '7 Creek Road, Apapa', leadTimeDays: 2, paymentTermsDays: 21,
     categories: ['Pain and fever', 'Cough and cold', 'Allergy'] },
-  { name: 'Oregun Medical Wholesale', contactName: 'Segun Ogunleye', city: 'Lagos', address: '3 Kudirat Abiola Way, Oregun', leadTimeDays: 1, paymentTermsDays: 14,
+  { name: 'Oregun Medical Wholesale', contactName: 'Peter Green', city: 'Lagos', address: '3 Kudirat Abiola Way, Oregun', leadTimeDays: 1, paymentTermsDays: 14,
     categories: ['Vitamins', 'First aid', 'Devices', 'Skin'] },
-  { name: 'Unity Cardio and Diabetes Distributors', contactName: 'Halima Yusuf', city: 'Ibadan', address: '22 Ring Road, Ibadan', leadTimeDays: 4, paymentTermsDays: 45,
+  { name: 'Unity Cardio and Diabetes Distributors', contactName: 'Susan Baker', city: 'Ibadan', address: '22 Ring Road, Ibadan', leadTimeDays: 4, paymentTermsDays: 45,
     categories: ['Cardiovascular', 'Diabetes', 'Hormones', 'Nervous system', 'Respiratory'] },
-  { name: 'Savannah Pharma Depot', contactName: 'Musa Abdullahi', city: 'Kano', address: '9 Bompai Road, Kano', leadTimeDays: 6, paymentTermsDays: 30,
+  { name: 'Savannah Pharma Depot', contactName: 'David Adams', city: 'Kano', address: '9 Bompai Road, Kano', leadTimeDays: 6, paymentTermsDays: 30,
     categories: ['Antimalarial', 'Digestive'] },
-  { name: 'Harmony Family Health Ltd', contactName: 'Ngozi Nwosu', city: 'Abuja', address: '5 Aminu Kano Crescent, Wuse 2', leadTimeDays: 5, paymentTermsDays: 30,
+  { name: 'Harmony Family Health Ltd', contactName: 'Helen Nelson', city: 'Abuja', address: '5 Aminu Kano Crescent, Wuse 2', leadTimeDays: 5, paymentTermsDays: 30,
     categories: ["Women's health", "Men's health", 'Eye and ear'] },
 ];
 

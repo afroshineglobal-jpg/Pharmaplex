@@ -101,7 +101,8 @@ model Tenant {
   slug      String   @unique
   name      String
   country   String   @default("NG") @db.Char(2)
-  currency  String   @default("NGN") @db.Char(3)
+  /// ISO 4217 code; every amount of the tenant is in its minor units (cents, kobo). Set in Settings.
+  currency  String   @default("USD") @db.Char(3)
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   locations          Location[]

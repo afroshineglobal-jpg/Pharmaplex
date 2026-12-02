@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatNaira, nairaToKobo, vatOn } from './money.js';
+import { formatAmount, formatMoney, formatNaira, nairaToKobo, vatOn } from './money.js';
 import { InsufficientStockError, pickFefo } from './fefo.js';
 
 describe('money', () => {
@@ -12,6 +12,9 @@ describe('money', () => {
   it('formats kobo as naira', () => {
     expect(formatNaira(123456789n)).toBe('₦1,234,567.89');
     expect(formatNaira(-5n)).toBe('-₦0.05');
+    expect(formatMoney(123456789n, 'USD')).toBe('$1,234,567.89');
+    expect(formatMoney(-250n, 'USD')).toBe('-$2.50');
+    expect(formatAmount(-75000n)).toBe('-750.00');
   });
   it('computes 7.5% VAT rounded to the kobo', () => {
     expect(vatOn(10_000n)).toBe(750n);

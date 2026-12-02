@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type { CustomerDetailDto, CustomerDto, LoyaltySettingsDto, SessionUser } from '@pharmaplex/contracts';
 import { displayPhone, normalisePhone } from '@pharmaplex/domain';
 import { api } from './api';
-import { formatDateTime, naira, packs } from './format';
+import { formatDateTime, naira, packs, sym } from './format';
 import { go } from './router';
 import { BypassNote, CustomerSummary, PrescriptionList } from './TillCustomer';
 import { Badge, Card, ErrorText, field, Loading, PageTitle, primaryBtn, secondaryBtn } from './ui';
@@ -96,10 +96,10 @@ function LoyaltySettings() {
   return (
     <Card title="Loyalty rules">
       <div className="grid gap-3 p-4 sm:grid-cols-3">
-        <label className="text-sm font-medium">One point for every (₦)
+        <label className="text-sm font-medium">One point for every ({sym()})
           <input className={field} inputMode="decimal" value={naira2(s.earnEveryKobo)} onChange={(e) => setS({ ...s, earnEveryKobo: toKobo(e.target.value) })} />
         </label>
-        <label className="text-sm font-medium">One point is worth (₦)
+        <label className="text-sm font-medium">One point is worth ({sym()})
           <input className={field} inputMode="decimal" value={naira2(s.pointValueKobo)} onChange={(e) => setS({ ...s, pointValueKobo: toKobo(e.target.value) })} />
         </label>
         <label className="text-sm font-medium">Fewest points to spend at once

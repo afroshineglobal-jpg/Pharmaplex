@@ -126,7 +126,7 @@ describe('selling', () => {
     const f = await fixture();
     const lines = [{ productId: f.vatItem, quantity: 1 }];
     // ₦10,000 + 7.5% VAT = ₦10,750
-    expect((await call('POST', '/sales', f.cashier, sale(f, lines, [{ method: 'CARD', amountKobo: '1000000' }]))).json().message).toContain('short by ₦750.00');
+    expect((await call('POST', '/sales', f.cashier, sale(f, lines, [{ method: 'CARD', amountKobo: '1000000' }]))).json().message).toContain('short by 750.00');
     expect((await call('POST', '/sales', f.cashier, sale(f, lines, [{ method: 'CARD', amountKobo: '1100000' }]))).json().message).toContain('Only cash');
     const ok = await call('POST', '/sales', f.cashier, sale(f, lines, [{ method: 'CARD', amountKobo: '500000' }, { method: 'CASH', amountKobo: '600000' }]));
     expect(ok.json()).toMatchObject({ subtotalKobo: '1000000', vatKobo: '75000', totalKobo: '1075000', changeKobo: '25000' });

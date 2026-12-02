@@ -15,6 +15,7 @@ import { ImportsListPage } from '../features/imports-preview/imports-list-page';
 import { NewImportPage } from '../features/imports-preview/new-import-page';
 import { AppShell } from '../layout/app-shell';
 import { getToken } from '../api';
+import { setCurrency } from '../format';
 import { queryClient } from './query-client';
 import { useSession } from './session';
 
@@ -43,6 +44,7 @@ function SignedInShell() {
     window.location.hash = '#/';
     return null;
   }
+  setCurrency(session.data.tenant.currency);
   return (
     <AppShell user={session.data}>
       <Outlet />

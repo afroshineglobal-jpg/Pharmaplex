@@ -6,8 +6,8 @@
  */
 export const IMPORTS_PREVIEW = import.meta.env.VITE_ADMIN_PREVIEW === 'true';
 
-/** Sample exchange rate, naira per US dollar. */
-export const FX_RATE = 1_500;
+/** Suppliers invoice in US dollars, the pharmacy's own currency, so no conversion is needed (1.0). */
+export const FX_RATE = 1;
 
 export interface Supplier {
   id: string;
@@ -31,7 +31,7 @@ export interface ImportProduct {
   nafdacExpires: string;
   /** Usual supplier price per pack, USD. */
   unitUsd: number;
-  /** Current retail price per pack, naira. */
+  /** Current retail price per pack, US dollars. */
   sellPrice: number;
 }
 
@@ -43,7 +43,7 @@ export const IMPORT_PRODUCTS: ImportProduct[] = [
     nafdac: 'A4-1234',
     nafdacExpires: '2029-03-31',
     unitUsd: 0.95,
-    sellPrice: 2_900,
+    sellPrice: 1.95,
   },
   {
     id: 'metformin-500',
@@ -52,7 +52,7 @@ export const IMPORT_PRODUCTS: ImportProduct[] = [
     nafdac: 'A4-2210',
     nafdacExpires: '2028-11-30',
     unitUsd: 0.8,
-    sellPrice: 2_600,
+    sellPrice: 1.75,
   },
   {
     id: 'ciprofloxacin-500',
@@ -61,7 +61,7 @@ export const IMPORT_PRODUCTS: ImportProduct[] = [
     nafdac: 'A4-3307',
     nafdacExpires: '2028-06-30',
     unitUsd: 0.7,
-    sellPrice: 2_400,
+    sellPrice: 1.6,
   },
   {
     id: 'artemether-lumefantrine',
@@ -70,7 +70,7 @@ export const IMPORT_PRODUCTS: ImportProduct[] = [
     nafdac: 'A4-0981',
     nafdacExpires: '2029-08-31',
     unitUsd: 1.1,
-    sellPrice: 3_500,
+    sellPrice: 2.4,
   },
   {
     id: 'gloves',
@@ -79,7 +79,7 @@ export const IMPORT_PRODUCTS: ImportProduct[] = [
     nafdac: '03-5521',
     nafdacExpires: '2028-02-28',
     unitUsd: 2.1,
-    sellPrice: 7_500,
+    sellPrice: 5,
   },
   {
     id: 'syringes-5ml',
@@ -88,7 +88,7 @@ export const IMPORT_PRODUCTS: ImportProduct[] = [
     nafdac: '03-6010',
     nafdacExpires: '2029-01-31',
     unitUsd: 2.4,
-    sellPrice: 8_200,
+    sellPrice: 5.5,
   },
   {
     id: 'face-masks',
@@ -97,7 +97,7 @@ export const IMPORT_PRODUCTS: ImportProduct[] = [
     nafdac: '03-6630',
     nafdacExpires: '2028-09-30',
     unitUsd: 0.75,
-    sellPrice: 3_000,
+    sellPrice: 2,
   },
   {
     id: 'bp-monitor',
@@ -106,7 +106,7 @@ export const IMPORT_PRODUCTS: ImportProduct[] = [
     nafdac: '03-7702',
     nafdacExpires: '2028-12-31',
     unitUsd: 9.5,
-    sellPrice: 28_000,
+    sellPrice: 19,
   },
   {
     id: 'glucose-strips',
@@ -115,7 +115,7 @@ export const IMPORT_PRODUCTS: ImportProduct[] = [
     nafdac: '03-7790',
     nafdacExpires: '2028-10-31',
     unitUsd: 3.1,
-    sellPrice: 9_500,
+    sellPrice: 6.4,
   },
   {
     id: 'ibuprofen-400',
@@ -124,7 +124,7 @@ export const IMPORT_PRODUCTS: ImportProduct[] = [
     nafdac: 'A4-1180',
     nafdacExpires: '2026-10-31',
     unitUsd: 0.55,
-    sellPrice: 1_800,
+    sellPrice: 1.2,
   },
 ];
 
@@ -155,8 +155,8 @@ export const DOCS_TO_LEAVE: Record<number, string[]> = {
 };
 
 export const APPROVERS = [
-  { role: 'Superintendent pharmacist', name: 'Pharm. Ngozi Eze', checks: 'Registrations and product suitability' },
-  { role: 'Owner', name: 'Adaeze Okafor', checks: 'Budget and supplier terms' },
+  { role: 'Superintendent pharmacist', name: 'Thomas Bennett', checks: 'Registrations and product suitability' },
+  { role: 'Owner', name: 'Elizabeth Carter', checks: 'Budget and supplier terms' },
 ] as const;
 
 export interface ImportLine {
@@ -197,30 +197,30 @@ export const fobUsd = (o: Pick<ImportOrder, 'lines'>) => o.lines.reduce((s, l) =
 
 export interface Charge {
   name: string;
-  ngn: number;
+  amount: number;
   /** Stage from which the charge is known; before it, it is an estimate. */
   knownFrom: number;
 }
 
-/** Freight, insurance, duty, levies and local costs for an order, in naira. */
+/** Freight, insurance, duty, levies and local costs for an order, in US dollars. */
 export function chargesFor(o: ImportOrder): Charge[] {
   const fob = fobUsd(o) * FX_RATE;
   const freight = (o.mode === 'Sea' ? 2_400 : 3_800) * FX_RATE;
-  const insurance = Math.round(fob * 0.005);
+  const insurance = Math.round(fob * 0.005 * 100) / 100;
   const cif = fob + freight + insurance;
   const list: Charge[] = [
     {
       name: o.incoterm === 'CIF' ? 'Freight (in supplier price)' : 'Freight',
-      ngn: o.incoterm === 'CIF' ? 0 : freight,
+      amount: o.incoterm === 'CIF' ? 0 : freight,
       knownFrom: 4,
     },
-    { name: 'Marine / cargo insurance', ngn: o.incoterm === 'CIF' ? 0 : insurance, knownFrom: 4 },
-    { name: 'Import duty (10% of CIF)', ngn: Math.round(cif * 0.1), knownFrom: 5 },
-    { name: 'CISS and ETLS levies', ngn: Math.round(fob * 0.01 + cif * 0.005), knownFrom: 5 },
-    { name: 'NAFDAC inspection', ngn: 150_000, knownFrom: 5 },
-    { name: 'Port and terminal charges', ngn: o.mode === 'Sea' ? 650_000 : 280_000, knownFrom: 6 },
-    { name: 'Clearing agent', ngn: 450_000, knownFrom: 6 },
-    { name: 'Haulage to warehouse', ngn: o.mode === 'Sea' ? 250_000 : 120_000, knownFrom: 7 },
+    { name: 'Marine / cargo insurance', amount: o.incoterm === 'CIF' ? 0 : insurance, knownFrom: 4 },
+    { name: 'Import duty (10% of CIF)', amount: Math.round(cif * 0.1 * 100) / 100, knownFrom: 5 },
+    { name: 'CISS and ETLS levies', amount: Math.round((fob * 0.01 + cif * 0.005) * 100) / 100, knownFrom: 5 },
+    { name: 'NAFDAC inspection', amount: 100, knownFrom: 5 },
+    { name: 'Port and terminal charges', amount: o.mode === 'Sea' ? 430 : 190, knownFrom: 6 },
+    { name: 'Clearing agent', amount: 300, knownFrom: 6 },
+    { name: 'Haulage to warehouse', amount: o.mode === 'Sea' ? 170 : 80, knownFrom: 7 },
   ];
   return list;
 }
@@ -228,7 +228,7 @@ export function chargesFor(o: ImportOrder): Charge[] {
 export interface LandedLine {
   productId: string;
   qty: number;
-  fobNgn: number;
+  fobHome: number;
   allocated: number;
   landedUnit: number;
   sellPrice: number;
@@ -237,20 +237,21 @@ export interface LandedLine {
 
 /** Allocates all charges to the lines by their share of the goods value. */
 export function landedCost(o: ImportOrder): { lines: LandedLine[]; totalCharges: number; totalLanded: number } {
-  const charges = chargesFor(o).reduce((s, c) => s + c.ngn, 0);
+  const charges = chargesFor(o).reduce((s, c) => s + c.amount, 0);
   const fobTotal = fobUsd(o) * FX_RATE;
   let allocatedSoFar = 0;
   const lines = o.lines.map((l, i) => {
-    const fobNgn = l.qty * l.unitUsd * FX_RATE;
+    const fobHome = l.qty * l.unitUsd * FX_RATE;
     // The last line takes the rounding remainder, so allocations add up exactly to the charges.
-    const allocated = i === o.lines.length - 1 ? charges - allocatedSoFar : Math.round((charges * fobNgn) / fobTotal);
+    const allocated =
+      i === o.lines.length - 1 ? charges - allocatedSoFar : Math.round(((charges * fobHome) / fobTotal) * 100) / 100;
     allocatedSoFar += allocated;
-    const landedUnit = (fobNgn + allocated) / l.qty;
+    const landedUnit = (fobHome + allocated) / l.qty;
     const sellPrice = productById(l.productId)?.sellPrice ?? 0;
     return {
       productId: l.productId,
       qty: l.qty,
-      fobNgn,
+      fobHome,
       allocated,
       landedUnit,
       sellPrice,
@@ -260,11 +261,13 @@ export function landedCost(o: ImportOrder): { lines: LandedLine[]; totalCharges:
   return { lines, totalCharges: charges, totalLanded: fobTotal + charges };
 }
 
-export const naira = (n: number) => `₦${Math.round(n).toLocaleString('en-NG')}`;
+/** An amount in the pharmacy's currency. */
+export const naira = (n: number) =>
+  `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 export const usd = (n: number) =>
   `$${n.toLocaleString('en-US', { minimumFractionDigits: n < 100 ? 2 : 0, maximumFractionDigits: 2 })}`;
 export const day = (iso: string) =>
-  new Date(iso).toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric' });
+  new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 
 const d = (offsetDays: number) => new Date(Date.now() + offsetDays * 86_400_000).toISOString();
 
@@ -290,7 +293,7 @@ export const SAMPLE_ORDERS: ImportOrder[] = [
     approvals: {},
     documents: [],
     milestones: [{ stage: 0, at: d(-1) }],
-    raisedBy: 'Emeka Nwosu (import officer)',
+    raisedBy: 'Daniel Brooks (import officer)',
   },
   {
     id: 'IMP-2026-015',
@@ -314,7 +317,7 @@ export const SAMPLE_ORDERS: ImportOrder[] = [
       eta: d(-3),
       port: 'Apapa, Lagos',
     },
-    raisedBy: 'Emeka Nwosu (import officer)',
+    raisedBy: 'Daniel Brooks (import officer)',
   },
   {
     id: 'IMP-2026-014',
@@ -338,7 +341,7 @@ export const SAMPLE_ORDERS: ImportOrder[] = [
       eta: d(12),
       port: 'Apapa, Lagos',
     },
-    raisedBy: 'Emeka Nwosu (import officer)',
+    raisedBy: 'Daniel Brooks (import officer)',
   },
   {
     id: 'IMP-2026-012',
@@ -359,6 +362,6 @@ export const SAMPLE_ORDERS: ImportOrder[] = [
       port: 'Apapa, Lagos',
     },
     received: [{ productId: 'artemether-lumefantrine', batch: 'AL26-0917', expiry: '2028-08-31', qty: 25_000 }],
-    raisedBy: 'Emeka Nwosu (import officer)',
+    raisedBy: 'Daniel Brooks (import officer)',
   },
 ];

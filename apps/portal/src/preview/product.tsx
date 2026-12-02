@@ -3,7 +3,7 @@ import { Link, useParams } from '@tanstack/react-router';
 import { FileText, ShieldCheck, ShoppingCart, Truck } from 'lucide-react';
 import { useState } from 'react';
 import { NotFoundPage } from '../routes/not-found';
-import { naira, productById } from './data';
+import { money, productById } from './data';
 import { BackLink, ProductArt, QtyStepper, RxBadge } from './parts';
 import { usePreview, usePricing } from './store';
 
@@ -34,10 +34,10 @@ export function PreviewProductPage() {
           <h1 className="text-2xl font-bold tracking-tight">{product.name}</h1>
           <p className="text-muted-foreground">{product.pack}</p>
           <div>
-            <p className="text-3xl font-bold">{naira(unitPrice(product.id))}</p>
+            <p className="text-3xl font-bold">{money(unitPrice(product.id))}</p>
             {group && (
               <p className="text-sm text-muted-foreground">
-                Your {group.toLowerCase()} price · retail {naira(product.price)} · case of {product.casePack} · minimum
+                Your {group.toLowerCase()} price · retail {money(product.price)} · case of {product.casePack} · minimum
                 order {product.moq}
               </p>
             )}

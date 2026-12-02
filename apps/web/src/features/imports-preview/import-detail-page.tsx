@@ -68,7 +68,7 @@ export function ImportDetailPage() {
         </div>
         <div className="text-right">
           <p className="text-2xl font-bold tabular-nums">{usd(fobUsd(order))}</p>
-          <p className="text-sm text-muted-foreground">≈ {naira(fobUsd(order) * FX_RATE)} goods value</p>
+          <p className="text-sm text-muted-foreground">goods value</p>
         </div>
       </div>
 
@@ -221,7 +221,7 @@ function LandedCost({ order }: { order: ImportOrder }) {
         </CardTitle>
         <CardDescription>
           Every cost of bringing the goods in is spread over the products by their share of the value, so each batch
-          carries its true cost and margin. Rate: ₦{FX_RATE.toLocaleString()}/$.
+          carries its true cost and margin.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6 overflow-x-auto">
@@ -258,7 +258,7 @@ function LandedCost({ order }: { order: ImportOrder }) {
                 <TableCell
                   className={cn('text-right tabular-nums', order.stage < c.knownFrom && 'text-muted-foreground')}
                 >
-                  {naira(c.ngn)}
+                  {naira(c.amount)}
                 </TableCell>
               </TableRow>
             ))}
@@ -284,7 +284,7 @@ function LandedCost({ order }: { order: ImportOrder }) {
             {lc.lines.map((l) => (
               <TableRow key={l.productId}>
                 <TableCell>{productById(l.productId)?.name}</TableCell>
-                <TableCell className="text-right tabular-nums">{naira(l.fobNgn)}</TableCell>
+                <TableCell className="text-right tabular-nums">{naira(l.fobHome)}</TableCell>
                 <TableCell className="text-right tabular-nums">{naira(l.allocated)}</TableCell>
                 <TableCell className="text-right font-semibold tabular-nums">{naira(l.landedUnit)}</TableCell>
                 <TableCell className="text-right tabular-nums">{naira(l.sellPrice)}</TableCell>

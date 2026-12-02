@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import type { CreateSaleRequest, PaymentMethod, SaleDto, SaleSummaryDto, SalesReportDto } from '@pharmaplex/contracts';
 import {
-  codeDiscountKobo, codeProblem, DiscountCodeError, formatNaira, InsufficientStockError, LooseUnitsNotAllowedError, pickFefo,
+  codeDiscountKobo, codeProblem, DiscountCodeError, formatAmount, InsufficientStockError, LooseUnitsNotAllowedError, pickFefo,
   pointsEarned, pointsToKobo, priceBasket, priceLine,
 } from '@pharmaplex/domain';
 import type { AuthContext } from '../auth/auth.types';
@@ -190,7 +190,7 @@ export class SalesService {
       const cost = priced.reduce((t, x) => t + x.price.costKobo, 0n);
 
       const paid = input.payments.reduce((t, p) => t + BigInt(p.amountKobo), 0n);
-      if (paid < total) throw new BadRequestException(`Payments are short by ${formatNaira(total - paid)}`);
+      if (paid < total) throw new BadRequestException(`Payments are short by ${formatAmount(total - paid)}`);
       const change = paid - total;
       const cash = input.payments.filter((p) => p.method === 'CASH').reduce((t, p) => t + BigInt(p.amountKobo), 0n);
       if (change > cash) throw new BadRequestException('Only cash can be overpaid and given back as change');

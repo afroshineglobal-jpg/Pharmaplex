@@ -15,7 +15,7 @@ type NewProduct = z.output<typeof createProductSchema>;
 
 /** "4,500", "₦4500.50" -> kobo as a string; null if it isn't money. */
 export function nairaText(text: string): string | null {
-  const t = text.replace(/[₦,\s]/g, '');
+  const t = text.replace(/[^\d.]/g, '');
   if (!/^\d+(\.\d{1,2})?$/.test(t)) return null;
   const [w, f = ''] = t.split('.');
   return (BigInt(w!) * 100n + BigInt((f + '00').slice(0, 2))).toString();

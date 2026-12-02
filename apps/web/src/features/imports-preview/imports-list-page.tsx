@@ -16,7 +16,7 @@ import {
 import { Link } from '@tanstack/react-router';
 import { Anchor, ClipboardCheck, Plane, Plus, Ship, Warehouse } from 'lucide-react';
 import { useState } from 'react';
-import { day, FX_RATE, fobUsd, naira, STAGES, supplierById, usd } from './data';
+import { day, fobUsd, STAGES, supplierById, usd } from './data';
 import { PreviewNote, StageBadge } from './parts';
 import { useImportOrders } from './store';
 
@@ -67,9 +67,6 @@ export function ImportsListPage() {
               <Warehouse className="size-4" aria-hidden /> Open orders value
             </p>
             <p className="text-2xl font-bold tabular-nums">{usd(openUsd)}</p>
-            <p className="text-xs text-muted-foreground">
-              ≈ {naira(openUsd * FX_RATE)} at ₦{FX_RATE.toLocaleString()}/$
-            </p>
           </CardContent>
         </Card>
       </div>

@@ -2,7 +2,7 @@ import { Button, Card, CardContent, CardHeader, CardTitle, Separator } from '@ph
 import { Link } from '@tanstack/react-router';
 import { ShoppingCart, Trash2 } from 'lucide-react';
 import { PageHeader } from '../routes/placeholder';
-import { FREE_DELIVERY_FROM, naira, productById } from './data';
+import { FREE_DELIVERY_FROM, money, productById } from './data';
 import { EmptyState, ProductArt, QtyStepper, RxBadge } from './parts';
 import { cartTotals, usePreview, usePricing } from './store';
 
@@ -52,7 +52,7 @@ export function PreviewCartPage() {
                   <div className="min-w-0 flex-1">
                     <p className="font-medium">{p.name}</p>
                     <p className="text-xs text-muted-foreground">
-                      {p.pack} · {naira(unitPrice(p.id))} each
+                      {p.pack} · {money(unitPrice(p.id))} each
                     </p>
                     {p.rx && <RxBadge />}
                   </div>
@@ -62,7 +62,7 @@ export function PreviewCartPage() {
                     step={step}
                     onChange={(qty) => dispatch({ type: 'cart.set', productId: p.id, qty })}
                   />
-                  <p className="hidden w-24 text-right font-semibold sm:block">{naira(unitPrice(p.id) * l.qty)}</p>
+                  <p className="hidden w-24 text-right font-semibold sm:block">{money(unitPrice(p.id) * l.qty)}</p>
                   <Button
                     variant="ghost"
                     size="icon"
@@ -83,13 +83,13 @@ export function PreviewCartPage() {
           <CardContent className="space-y-3 text-sm">
             <div className="flex justify-between">
               <span>Subtotal</span>
-              <span className="font-semibold">{naira(subtotal)}</span>
+              <span className="font-semibold">{money(subtotal)}</span>
             </div>
             {!group && (
               <p className="text-muted-foreground">
                 {subtotal >= FREE_DELIVERY_FROM
                   ? 'Free delivery on this order.'
-                  : `Free delivery from ${naira(FREE_DELIVERY_FROM)}.`}
+                  : `Free delivery from ${money(FREE_DELIVERY_FROM)}.`}
               </p>
             )}
             {needsRx && (

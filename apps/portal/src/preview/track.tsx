@@ -3,7 +3,7 @@ import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { CheckCircle2, FileText } from 'lucide-react';
 import { useState } from 'react';
 import { PageHeader } from '../routes/placeholder';
-import { naira } from './data';
+import { money } from './data';
 import { StaffAction, Steps } from './parts';
 import { type Order, orderSteps, usePreview } from './store';
 
@@ -110,7 +110,7 @@ function OrderStatus({ order }: { order: Order }) {
                   <span>
                     {l.qty} × {l.name}
                   </span>
-                  <span className="tabular-nums">{naira(l.unit * l.qty)}</span>
+                  <span className="tabular-nums">{money(l.unit * l.qty)}</span>
                 </li>
               ))}
             </ul>
@@ -118,12 +118,12 @@ function OrderStatus({ order }: { order: Order }) {
             {order.deliveryFee > 0 && (
               <div className="flex justify-between">
                 <span>Delivery</span>
-                <span>{naira(order.deliveryFee)}</span>
+                <span>{money(order.deliveryFee)}</span>
               </div>
             )}
             <div className="flex justify-between font-semibold">
               <span>Total</span>
-              <span>{naira(order.total)}</span>
+              <span>{money(order.total)}</span>
             </div>
             <Separator />
             <dl className="grid grid-cols-[110px_1fr] gap-y-1">

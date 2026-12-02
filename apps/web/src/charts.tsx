@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { SalesReportDto } from '@pharmaplex/contracts';
-import { formatDate, naira, nairaShort } from './format';
+import { formatDate, naira, nairaShort, sym } from './format';
 
 /** Categorical slots in fixed order (validated for colour-blind separation). */
 export const SERIES = ['#257de0', '#f47230', '#00b894'] as const;
@@ -26,12 +26,12 @@ function niceMax(v: number): number {
   return ([1, 2, 5, 10].find((m) => m * p >= v) ?? 10) * p;
 }
 
-/** Compact naira for axis ticks, from kobo as a number. */
+/** Compact money for axis ticks, from minor units as a number. */
 const tick = (kobo: number) => {
   const n = kobo / 100;
-  if (n >= 1_000_000) return `₦${+(n / 1_000_000).toFixed(1)}M`;
-  if (n >= 1_000) return `₦${Math.round(n / 1_000)}K`;
-  return `₦${n}`;
+  if (n >= 1_000_000) return `${sym()}${+(n / 1_000_000).toFixed(1)}M`;
+  if (n >= 1_000) return `${sym()}${Math.round(n / 1_000)}K`;
+  return `${sym()}${n}`;
 };
 
 /** A bar segment with 4px rounded top corners when it is the top of its stack. */

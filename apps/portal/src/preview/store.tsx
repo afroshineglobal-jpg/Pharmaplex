@@ -147,7 +147,7 @@ function reducer(state: PreviewState, action: Action): PreviewState {
       return state.business
         ? {
             ...state,
-            business: { ...state.business, status: 'approved', review: 3, creditLimit: 5_000_000, terms: '30 days' },
+            business: { ...state.business, status: 'approved', review: 3, creditLimit: 10_000, terms: '30 days' },
             shopAsBusiness: true,
           }
         : state;
