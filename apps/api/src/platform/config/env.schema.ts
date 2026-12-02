@@ -39,6 +39,8 @@ export const envSchema = z
     DEMO_PASSWORD: z.string().min(8).default('Demo@2026!'),
     LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).optional(),
     SERVICE_VERSION: z.string().default('dev'),
+    /** Optional key for gateway secrets (ADR 0014); otherwise derived from JWT_SECRET */
+    INTEGRATIONS_KEY: optionalText,
   })
   .transform((env, ctx) => {
     const production = env.NODE_ENV === 'production';

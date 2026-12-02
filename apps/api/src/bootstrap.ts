@@ -39,6 +39,8 @@ export async function createApp(config: AppConfig): Promise<NestFastifyApplicati
 
   const app = await NestFactory.create<NestFastifyApplication>(AppModule.forRoot(config, logger), adapter, {
     logger: new NestPinoLogger(logger),
+    // Payment gateways sign the exact bytes they send (ADR 0014): keep them as req.rawBody.
+    rawBody: true,
   });
 
   const fastify = app.getHttpAdapter().getInstance();

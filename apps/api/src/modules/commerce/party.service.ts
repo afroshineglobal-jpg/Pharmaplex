@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import type { AddressDto, OtpRequested, OtpVerified, RequestOtp, SaveAddress, VerifyOtp } from '@pharmaplex/contracts';
 import { saveAddressSchema } from '@pharmaplex/contracts';
 import type { TenantTx } from '@pharmaplex/db';
@@ -7,8 +7,10 @@ import { RequestContext } from '@pharmaplex/platform';
 import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
 import { APP_CONFIG, type AppConfig } from '../../config';
 import { TenantDb } from '../../platform/db/tenant-db';
+import { NotifyService } from '../integrations/notify.service';
 import { AppError } from '../../platform/http/app-error';
 import { PrismaService } from '../../prisma/prisma.service';
+import { DEMO_TENANT_SLUG } from '../../seed/seed-demo';
 
 const OTP_TTL_MS = 5 * 60_000;
 /** Codes one phone may ask for in OTP_WINDOW_MS */
@@ -19,15 +21,15 @@ const OTP_ATTEMPTS = 5;
 /**
  * Parties (ACR-07, party schema): customers' delivery addresses, and
  * one-time codes sent by SMS for sign-up, sign-in, checkout and pickup.
+ * Codes go out through the SMS gateways in Settings → Integrations (ADR 0014).
  * Shop sessions built on these come with the retail portal (P6).
  */
 @Injectable()
 export class PartyService {
-  private readonly log = new Logger('Otp');
-
   constructor(
     private readonly db: TenantDb,
     private readonly prisma: PrismaService,
+    private readonly notify: NotifyService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
@@ -116,13 +118,26 @@ export class PartyService {
       });
       return tx.otpChallenge.update({ where: { id: row.id }, data: { codeHash: this.hash(row.id, code) } });
     });
-    // No SMS provider yet (chosen with the retail portal, P6). Outside
-    // production the code is returned so the flow can be tried end to end.
-    if (!this.config.production) this.log.debug(`OTP for ${phone}: ${code}`);
+    // Sent through the company's SMS gateways (Settings → Integrations). The
+    // code itself is never logged: the message log keeps a masked copy.
+    const sent = await this.notify.sendSms(
+      tenant.id,
+      phone,
+      `${code} is your ${tenant.name} code. It expires in 5 minutes. Do not share it.`,
+      { templateKey: 'otp.code', masked: `****** is your ${tenant.name} code.` },
+    );
+    // Outside production, and for the demo company while it has no real
+    // gateway, the code is also returned so the flow can be tried end to end.
+    const echo =
+      !this.config.production ||
+      (this.config.demoEnabled && tenant.slug === DEMO_TENANT_SLUG && !(await this.notify.canSendSms(tenant.id)));
+    if (!sent.sent && !echo) {
+      throw new AppError('SMS_UNAVAILABLE', 503, 'We could not send the code just now. Try again in a minute');
+    }
     return {
       challengeId: challenge.id,
       expiresAt: challenge.expiresAt.toISOString(),
-      ...(this.config.production ? {} : { devCode: code }),
+      ...(echo ? { devCode: code } : {}),
     };
   }
 
