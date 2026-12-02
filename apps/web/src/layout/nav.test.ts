@@ -15,6 +15,7 @@ describe('navFor', () => {
       'Online catalogue',
       'Company',
       'Outlets & warehouses',
+      'Integrations',
       'Users',
       'Roles',
       'Diagnostics',

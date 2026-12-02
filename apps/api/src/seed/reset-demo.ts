@@ -10,6 +10,8 @@ import { seedDemoStock } from './seed-stock';
 /** Children before parents, so nothing points at a deleted row. */
 const TABLES = [
   'integration.idempotency_keys', 'integration.outbox',
+  'payment.webhook_receipts', 'payment.payment_intents', 'notify.messages',
+  'payment.provider_accounts', 'notify.provider_accounts',
   'party.channel_identities', 'party.otp_challenges', 'party.addresses',
   'inventory.reservation_lines', 'inventory.stock_reservations', 'pricing.price_entries', 'pricing.price_lists',
   'discount_redemptions', 'loyalty_entries', 'sale_payments', 'sale_lines', 'sales', 'shifts',
@@ -26,15 +28,26 @@ const TABLES = [
  * ledger rows.
  */
 export async function resetDemo(prisma: PrismaService, password: string): Promise<void> {
+  // SMS and payment gateways the owner connected survive a reset (keys stay encrypted).
+  let gateways: { sms: Record<string, unknown>[]; pay: Record<string, unknown>[] } = { sms: [], pay: [] };
   await prisma.$transaction(async (tx) => {
     // One reset at a time.
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('pharmaplex.reset-demo'))`;
     const tenant = await tx.tenant.findUnique({ where: { slug: DEMO_TENANT_SLUG } });
     if (!tenant) return;
+    gateways = {
+      sms: await tx.notifyProviderAccount.findMany({ where: { tenantId: tenant.id } }),
+      pay: await tx.paymentProviderAccount.findMany({ where: { tenantId: tenant.id } }),
+    };
     for (const table of TABLES) await tx.$executeRawUnsafe(`DELETE FROM ${table} WHERE tenant_id = $1::uuid`, tenant.id);
     await tx.tenant.delete({ where: { id: tenant.id } });
   }, { timeout: 60_000 });
   await seedDemo(prisma, password);
+  const fresh = await prisma.tenant.findUniqueOrThrow({ where: { slug: DEMO_TENANT_SLUG } });
+  const moved = (rows: Record<string, unknown>[]) =>
+    rows.map((r) => ({ ...r, tenantId: fresh.id, settings: r.settings ?? {} })) as never[];
+  if (gateways.sms.length) await prisma.notifyProviderAccount.createMany({ data: moved(gateways.sms) });
+  if (gateways.pay.length) await prisma.paymentProviderAccount.createMany({ data: moved(gateways.pay) });
   await seedDemoStock(prisma);
   await seedDemoProcurement(prisma);
   await seedDemoShelves(prisma);

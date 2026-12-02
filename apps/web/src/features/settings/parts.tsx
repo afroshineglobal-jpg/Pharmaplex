@@ -13,6 +13,7 @@ const TABS = [
   { to: '/system/payments', label: 'Payment methods' },
   { to: '/system/categories', label: 'Categories' },
   { to: '/system/online-selling', label: 'Online selling' },
+  { to: '/system/integrations', label: 'Integrations' },
   { to: '/system/users', label: 'Users' },
   { to: '/system/roles', label: 'Roles' },
 ] as const;

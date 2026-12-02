@@ -907,3 +907,4 @@ export * from './events.js';
 export * from './identity.js';
 export * from './purchasing.js';
 export * from './commerce.js';
+export * from './integrations.js';

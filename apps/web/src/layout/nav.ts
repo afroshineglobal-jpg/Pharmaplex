@@ -4,6 +4,7 @@ import {
   Boxes,
   Globe,
   LayoutDashboard,
+  Plug,
   type LucideIcon,
   Receipt,
   Settings,
@@ -63,6 +64,7 @@ export const NAV: NavGroup[] = [
     items: [
       { label: 'Company', icon: Settings, to: '/system/settings', permission: 'settings.manage' },
       { label: 'Outlets & warehouses', icon: Store, to: '/system/locations', permission: 'settings.manage' },
+      { label: 'Integrations', icon: Plug, to: '/system/integrations', permission: 'integrations.manage' },
       { label: 'Users', icon: UserCog, to: '/system/users', permission: 'users.manage' },
       { label: 'Roles', icon: Shield, to: '/system/roles', permission: 'users.manage' },
     ],

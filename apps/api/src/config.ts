@@ -17,6 +17,8 @@ export interface AppConfig {
   logLevel: 'fatal' | 'error' | 'warn' | 'info' | 'debug' | 'trace' | 'silent';
   /** Shown by GET /api/v1/meta; set to the image tag in deployments */
   serviceVersion: string;
+  /** Key for gateway secrets; null means derived from jwtSecret (ADR 0014) */
+  integrationsKey: string | null;
 }
 
 /**
@@ -42,6 +44,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     demoPassword: e.DEMO_PASSWORD,
     logLevel: e.LOG_LEVEL ?? (e.NODE_ENV === 'test' ? 'warn' : 'info'),
     serviceVersion: e.SERVICE_VERSION,
+    integrationsKey: e.INTEGRATIONS_KEY ?? null,
   };
 }
 

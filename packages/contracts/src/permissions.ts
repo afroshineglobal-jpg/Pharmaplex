@@ -58,6 +58,8 @@ export const PERMISSIONS = {
   /** A courier's own deliveries: pick up, deliver, proof, cash on delivery */
   'deliveries.run': ['COURIER'],
   'settings.manage': ['OWNER'],
+  /** SMS and payment gateways, and their keys */
+  'integrations.manage': ['OWNER'],
   'users.manage': ['OWNER'],
   'demo.reset': ['OWNER'],
   /** Record a diagnostic ping event (checks the command pipeline and outbox end to end). */
@@ -173,6 +175,11 @@ export const FUNCTION_INFO: Record<Permission, FunctionInfo> = {
     label: 'Settings',
     description: 'Company, tax, payments, online selling',
   },
+  'integrations.manage': {
+    group: 'Administration',
+    label: 'Integrations',
+    description: 'Connect SMS and payment gateways',
+  },
   'users.manage': { group: 'Administration', label: 'Users and roles', description: 'Add users and define roles' },
   'demo.reset': { group: 'Administration', label: 'Reset the demo', description: 'Load the demo data again' },
   'diagnostics.ping.create': {
@@ -188,7 +195,7 @@ export const FUNCTION_INFO: Record<Permission, FunctionInfo> = {
 };
 
 /** Bump when the map changes, so issued tokens are refreshed (P1). */
-export const PERMISSION_MAP_VERSION = 3;
+export const PERMISSION_MAP_VERSION = 4;
 
 /** The default functions of a built-in role. The owner always holds every function. */
 export function defaultPermissions(role: string | null | undefined): Permission[] {

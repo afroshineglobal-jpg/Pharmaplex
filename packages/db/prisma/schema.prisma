@@ -10,7 +10,7 @@ generator client {
 datasource db {
   provider = "postgresql"
   // One Postgres schema per bounded context (approved database architecture).
-  schemas  = ["public", "integration", "party", "inventory", "pricing"]
+  schemas  = ["public", "integration", "party", "inventory", "pricing", "notify", "payment"]
 }
 
 enum Role {
@@ -162,6 +162,11 @@ model Tenant {
   reservationLines   ReservationLine[]
   priceLists         PriceList[]
   priceEntries       PriceEntry[]
+  notifyAccounts     NotifyProviderAccount[]
+  notifyMessages     NotifyMessage[]
+  paymentAccounts    PaymentProviderAccount[]
+  paymentIntents     PaymentIntent[]
+  webhookReceipts    WebhookReceipt[]
   supplierPrices     SupplierPrice[]
   productCategories  ProductCategory[]
 
@@ -1215,4 +1220,147 @@ model PriceEntry {
   @@unique([priceListId, productId])
   @@map("price_entries")
   @@schema("pricing")
+}
+
+// ---------------------------------------------------------------------------
+// Provider plug-ins (ADR 0014)
+
+enum IntegrationMode {
+  TEST
+  LIVE
+
+  @@schema("public")
+}
+
+/// An SMS (later email, WhatsApp) gateway. Secrets are encrypted by the API.
+model NotifyProviderAccount {
+  id               String          @id @default(uuid(7)) @db.Uuid
+  tenantId         String          @map("tenant_id") @db.Uuid
+  channel          String          @default("SMS")
+  provider         String
+  displayName      String          @map("display_name")
+  mode             IntegrationMode @default(TEST)
+  settings         Json            @default("{}")
+  secretCiphertext String?         @map("secret_ciphertext")
+  priority         Int             @default(10) @db.SmallInt
+  active           Boolean         @default(true)
+  createdAt        DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant   Tenant          @relation(fields: [tenantId], references: [id])
+  messages NotifyMessage[]
+
+  @@map("provider_accounts")
+  @@schema("notify")
+}
+
+model NotifyMessage {
+  id                String    @id @default(uuid(7)) @db.Uuid
+  tenantId          String    @map("tenant_id") @db.Uuid
+  templateKey       String    @map("template_key")
+  channel           String
+  toAddress         String    @map("to_address")
+  bodyRendered      String    @map("body_rendered")
+  status            String
+  provider          String?
+  providerAccountId String?   @map("provider_account_id") @db.Uuid
+  providerRef       String?   @map("provider_ref")
+  error             String?
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  sentAt            DateTime? @map("sent_at") @db.Timestamptz(3)
+
+  tenant          Tenant                 @relation(fields: [tenantId], references: [id])
+  providerAccount NotifyProviderAccount? @relation(fields: [providerAccountId], references: [id])
+
+  @@map("messages")
+  @@schema("notify")
+}
+
+/// A payment gateway. Secrets are encrypted by the API.
+model PaymentProviderAccount {
+  id               String          @id @default(uuid(7)) @db.Uuid
+  tenantId         String          @map("tenant_id") @db.Uuid
+  provider         String
+  displayName      String          @map("display_name")
+  methods          String[]        @default(["card"])
+  mode             IntegrationMode @default(TEST)
+  settings         Json            @default("{}")
+  secretCiphertext String?         @map("secret_ciphertext")
+  priority         Int             @default(10) @db.SmallInt
+  active           Boolean         @default(true)
+  createdAt        DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant   Tenant           @relation(fields: [tenantId], references: [id])
+  intents  PaymentIntent[]
+  receipts WebhookReceipt[]
+
+  @@unique([tenantId, provider, mode, displayName])
+  @@map("provider_accounts")
+  @@schema("payment")
+}
+
+enum PaymentStatus {
+  CREATED
+  PENDING
+  SUCCEEDED
+  FAILED
+  CANCELLED
+  EXPIRED
+  PARTLY_REFUNDED
+  REFUNDED
+
+  @@map("payment_status")
+  @@schema("payment")
+}
+
+model PaymentIntent {
+  id                String        @id @db.Uuid
+  tenantId          String        @map("tenant_id") @db.Uuid
+  purpose           String
+  sourceRef         String        @map("source_ref")
+  customerEmail     String?       @map("customer_email")
+  customerPhone     String?       @map("customer_phone")
+  amountKobo        BigInt        @map("amount_kobo")
+  currency          String        @db.Char(3)
+  providerAccountId String        @map("provider_account_id") @db.Uuid
+  status            PaymentStatus @default(CREATED)
+  providerRef       String?       @map("provider_ref")
+  checkoutUrl       String?       @map("checkout_url")
+  returnUrl         String?       @map("return_url")
+  succeededAt       DateTime?     @map("succeeded_at") @db.Timestamptz(3)
+  expiresAt         DateTime?     @map("expires_at") @db.Timestamptz(3)
+  refundedKobo      BigInt        @default(0) @map("refunded_kobo")
+  version           Int           @default(1)
+  createdAt         DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant          Tenant                 @relation(fields: [tenantId], references: [id])
+  providerAccount PaymentProviderAccount @relation(fields: [providerAccountId], references: [id])
+  receipts        WebhookReceipt[]
+
+  @@index([tenantId, purpose, sourceRef], map: "payment_intents_source_idx")
+  @@map("payment_intents")
+  @@schema("payment")
+}
+
+model WebhookReceipt {
+  id                String    @id @default(uuid(7)) @db.Uuid
+  tenantId          String    @map("tenant_id") @db.Uuid
+  providerAccountId String    @map("provider_account_id") @db.Uuid
+  providerEventId   String    @map("provider_event_id")
+  signatureValid    Boolean   @map("signature_valid")
+  payload           Json
+  paymentIntentId   String?   @map("payment_intent_id") @db.Uuid
+  outcome           String?
+  receivedAt        DateTime  @default(now()) @map("received_at") @db.Timestamptz(3)
+  processedAt       DateTime? @map("processed_at") @db.Timestamptz(3)
+
+  tenant          Tenant                 @relation(fields: [tenantId], references: [id])
+  providerAccount PaymentProviderAccount @relation(fields: [providerAccountId], references: [id])
+  paymentIntent   PaymentIntent?         @relation(fields: [paymentIntentId], references: [id])
+
+  @@unique([tenantId, providerAccountId, providerEventId])
+  @@map("webhook_receipts")
+  @@schema("payment")
 }
